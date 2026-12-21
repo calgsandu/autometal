@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nadin Auto
 
-## Getting Started
+Internal CRM and public catalog for an auto parts business in Moldova. Covers the daily work of the shop: stock, sales, purchasing, documents and finance.
 
-First, run the development server:
+**Live:** [nadin-auto.netlify.app](https://nadin-auto.netlify.app)
+
+## What it does
+
+- Products with brands, models, types and vehicle compatibility, in Romanian and Russian
+- Stock across multiple warehouses, transfers, inventory counts, out-of-stock and to-order lists
+- Sales, returns, goods receipts from suppliers, proforma invoices
+- Clients, suppliers and supplier debts
+- Finance: expenses, cash and bank accounts, VAT, end-of-day closing, month locking, weighted average cost
+- Reports and statistics computed in SQL, Excel export
+- Price labels with PDF printing
+- e-Factura integration with the Moldovan tax service (SOAP)
+- Staff accounts with roles, approvals and TOTP two-factor authentication
+- Command palette (Ctrl+K) for searching parts and jumping between sections; light and dark theme
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Database | Neon Postgres, Prisma 7 |
+| Auth | Neon Auth, TOTP 2FA |
+| Documents | PDFKit, SheetJS |
+| Styling | Tailwind CSS v4 |
+| Hosting | Netlify |
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+cp .env.example .env   # fill in the required values
+pnpm install
+pnpm prisma:generate
+pnpm db:push
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+All environment variables are documented in `.env.example`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Start the dev server over HTTPS |
+| `pnpm build` | Production build |
+| `pnpm test` | Run the test suite |
+| `pnpm import:products` | Import products from a price list |
+| `pnpm staff:bootstrap` | Create the initial staff accounts |
