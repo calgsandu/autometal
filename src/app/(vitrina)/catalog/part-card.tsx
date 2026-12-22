@@ -13,7 +13,7 @@ export async function PartCard({
   locale,
   part,
   meta,
-  priority = false,
+  eager = false,
 }: {
   locale: CatalogLocale;
   part: {
@@ -26,7 +26,8 @@ export async function PartCard({
   };
   /** Rândul mic de sub denumire: compatibilitatea sau mașina + tipul. */
   meta?: string;
-  priority?: boolean;
+  /** Cardurile din primul ecran: poza pornește odată cu pagina. */
+  eager?: boolean;
 }) {
   const image = (await getPhotoOf())(part);
   const subtitle = meta ?? part.fitLabel;
@@ -43,7 +44,7 @@ export async function PartCard({
             src={image}
             alt={part.description}
             fill
-            priority={priority}
+            loading={eager ? "eager" : "lazy"}
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             className="object-contain p-2.5 md:p-3"
           />

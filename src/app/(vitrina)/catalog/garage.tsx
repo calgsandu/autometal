@@ -110,7 +110,14 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
         .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
         .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
         .fromTo("[data-guide]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.6)
-        .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))), undefined, 1.9);
+        .call(
+          () =>
+            vehicles
+              .flatMap(({ id, rims }) => [id, ...rims.map((_, position) => `${id}-janta-${position + 1}`)])
+              .forEach((name) => (new window.Image().src = layer(name))),
+          undefined,
+          1.9,
+        );
     },
     { scope: root, dependencies: [round], revertOnUpdate: true },
   );
@@ -218,7 +225,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           <Image src={layer(vehicle.id)} alt="" fill unoptimized priority={index === 0} />
           {vehicle.rims.map((rim, position) => (
             <span key={rim.x} data-rim aria-hidden className="absolute" style={place([rim.x - rim.r, rim.y - rim.r, rim.r * 2, rim.r * 2])}>
-              <Image src={layer(`${vehicle.id}-janta-${position + 1}`)} alt="" fill unoptimized />
+              <Image src={layer(`${vehicle.id}-janta-${position + 1}`)} alt="" fill unoptimized loading="eager" />
             </span>
           ))}
 
