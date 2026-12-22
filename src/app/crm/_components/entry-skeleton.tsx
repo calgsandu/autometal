@@ -1,9 +1,12 @@
 /**
- * Feedback la navigare, cât timp serverul verifică sesiunea. Nu e `loading.tsx` în
- * rădăcină dinadins: ar trimite „200 OK” înainte să știm dacă pagina există, iar
- * catalogul ar răspunde la fel și pentru piesele șterse, și pentru `/`.
+ * Feedback la intrarea în CRM, cât timp layoutul așteaptă sesiunea și contoarele
+ * ÎNAINTE de a randa ceva; `crm/loading.tsx` acoperă doar paginile din el.
+ *
+ * Nu-l pune înapoi în `app/loading.tsx`: acolo acoperea și vitrina, iar React ține
+ * un schelet deja afișat ~0,3 s, deci pozele apăreau târziu chiar și din cache.
+ * În plus, un link vechi ar răspunde „200 OK” în loc de 404.
  */
-export function PageLoading() {
+export function EntrySkeleton() {
   return (
     <div aria-busy="true" aria-live="polite" className="min-h-[100dvh] bg-(--c-hover)">
       <span className="sr-only">Se încarcă</span>

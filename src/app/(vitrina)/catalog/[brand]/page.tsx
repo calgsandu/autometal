@@ -93,6 +93,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
               width={224}
               height={160}
               loading="eager"
+              decoding="sync"
               className="h-16 w-24 justify-self-end object-contain md:h-36 md:w-56"
             />
           ) : null
@@ -105,15 +106,17 @@ export default async function BrandPage({ params, searchParams }: Props) {
             const photo = modelImage(brand.slug, model.slug);
             return (
               <Link key={model.slug} href={catalogHref(locale, modelSuffix(model.slug))} className="group flex flex-col">
-                <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-white">
+                <div className={`relative aspect-[4/3] overflow-hidden rounded-lg ${photo ? "bg-[#b3b1b1]" : "bg-white"}`}>
                   {photo ? (
                     <Image
                       src={photo}
                       alt={`${brand.name} ${model.name}`}
                       fill
                       sizes="33vw"
-                      // Primele rânduri se văd din prima: nu așteaptă așezarea paginii.
+                      // Primele rânduri se văd din prima: nu așteaptă așezarea paginii și,
+                      // dacă sunt deja în browser, se pictează odată cu ea, fără o clipă goală.
                       loading={index < 9 ? "eager" : "lazy"}
+                      decoding={index < 9 ? "sync" : "async"}
                       className="object-cover"
                     />
                   ) : (

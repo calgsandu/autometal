@@ -4,7 +4,7 @@ import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { UPDATED, type InfoDoc } from "@/lib/vitrina/info";
 import { Trail } from "./trail";
 
-/** Paginile de citit: titlul în stânga, textul în dreapta, pe alb. */
+/** Paginile de citit: titlul în stânga, textul în dreapta, pe alb până la subsol (`data-paper`). */
 export function TextPage({
   locale,
   suffix,
@@ -19,7 +19,7 @@ export function TextPage({
   children: ReactNode;
 }) {
   return (
-    <div className="bg-white">
+    <div data-paper className="bg-white">
       <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-7 px-5 pb-14 pt-22 sm:px-8 md:gap-y-12 md:pb-32 md:pt-36 lg:grid-cols-[1fr_1.7fr]">
         <div className="self-start lg:sticky lg:top-36">
           <Trail locale={locale} crumbs={[{ name: title, suffix }]} />

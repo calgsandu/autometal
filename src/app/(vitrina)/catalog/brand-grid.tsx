@@ -12,7 +12,9 @@ export function BrandGrid({ brands }: { brands: { name: string; slug: string; hr
           <li key={brand.slug}>
             <Link
               href={brand.href}
-              className="flex h-full flex-col items-center justify-end gap-1.5 rounded-lg bg-white px-1 pb-2.5 pt-3 text-center text-sm font-semibold leading-tight md:gap-3 md:px-3 md:pb-4 md:pt-6 md:text-[1.0625rem] transition-[background-color,color] hover:bg-(--c-accent) hover:text-white"
+              className={`flex h-full flex-col items-center gap-1.5 rounded-lg bg-white px-1 pb-2.5 pt-3 text-center text-sm font-semibold leading-tight transition-[background-color,color] hover:bg-(--c-accent) hover:text-white md:gap-3 md:px-3 md:pb-4 md:text-[1.0625rem] ${
+                logo ? "justify-end md:pt-6" : "justify-center md:pt-4"
+              }`}
             >
               {logo ? (
                 <span className="grid h-10 w-full place-items-center rounded-md bg-white md:h-14">

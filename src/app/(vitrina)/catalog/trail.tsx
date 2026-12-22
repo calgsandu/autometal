@@ -20,7 +20,7 @@ export function Trail({ locale, crumbs }: { locale: CatalogLocale; crumbs: Crumb
               /
             </span>
           ) : null}
-          <Link href={catalogHref(locale, suffix)} className="transition-colors hover:text-(--c-ink)">
+          <Link href={catalogHref(locale, suffix)} className="-my-1.5 py-1.5 transition-colors hover:text-(--c-ink)">
             {name}
           </Link>
         </span>

@@ -43,18 +43,18 @@ export function PageHead({
           )}
           <h1 className="v-display text-[clamp(1.95rem,5.6vw,5rem)] leading-[0.98]">
             {brand ? (
-              <Link href={brand.href} className={`block pb-1 text-[0.6em] leading-[1.05] md:pb-2 ${link}`}>
+              <Link href={brand.href} className={`-mt-2 block pb-1 pt-2 text-[0.6em] leading-[1.05] md:pb-2 ${link}`}>
                 {`${brand.name} `}
               </Link>
             ) : null}
             {title}
             {car ? (
-              <Link href={car.href} className={`block pt-1 text-[0.6em] leading-[1.05] md:pt-2 ${link}`}>
+              <Link href={car.href} className={`-mb-2 block pb-2 pt-1 text-[0.6em] leading-[1.05] md:pt-2 ${link}`}>
                 {` ${car.name}`}
               </Link>
             ) : null}
           </h1>
-          {note ? <p className="mt-2 text-lg text-(--c-muted) md:mt-3 md:text-xl">{note}</p> : null}
+          {note ? <p className="mt-2.5 text-lg text-(--c-muted) md:mt-3 md:text-xl">{note}</p> : null}
         </div>
         {picture}
       </div>

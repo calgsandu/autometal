@@ -32,6 +32,7 @@ export function Tile({
             alt={name}
             fill
             loading={eager ? "eager" : "lazy"}
+            decoding={eager ? "sync" : "async"}
             sizes={sizes}
             className="object-contain p-2.5 md:p-4"
           />

@@ -124,8 +124,8 @@ export default async function ModelPage({ params, searchParams }: Props) {
         note={car ? model.years : null}
         picture={
           photo ? (
-            <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-(--c-surface-2)">
-              <Image src={photo} alt={name} fill priority sizes="45vw" className="object-cover" />
+            <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-[#b3b1b1]">
+              <Image src={photo} alt={name} fill priority decoding="sync" sizes="45vw" className="object-cover" />
             </div>
           ) : null
         }

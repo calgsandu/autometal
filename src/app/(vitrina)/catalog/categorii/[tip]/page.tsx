@@ -73,7 +73,7 @@ export default async function CategoryPage({ params }: Params) {
         picture={
           picture ? (
             <div className="relative aspect-[2/1]">
-              <Image src={picture} alt="" fill priority sizes="45vw" className="object-contain" />
+              <Image src={picture} alt="" fill priority decoding="sync" sizes="45vw" className="object-contain" />
             </div>
           ) : null
         }

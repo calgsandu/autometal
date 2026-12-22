@@ -1,1 +1,1 @@
-export { PageLoading as default } from "@/app/components/page-loading";
+export { EntrySkeleton as default } from "@/app/crm/_components/entry-skeleton";

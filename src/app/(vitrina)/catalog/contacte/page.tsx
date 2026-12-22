@@ -26,7 +26,7 @@ export default async function ContactPage() {
   ];
 
   return (
-    <div className="bg-white pt-16">
+    <div data-paper className="bg-white pt-16">
       <JsonLd nodes={[breadcrumbNode(locale, [{ name: info.contact, suffix }])]} />
       <Place locale={locale} heading="h1" />
 

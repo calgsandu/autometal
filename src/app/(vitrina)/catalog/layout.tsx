@@ -62,6 +62,7 @@ export default async function VitrinaLayout({
               width={48}
               height={32}
               loading="eager"
+              decoding="sync"
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
             <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">Autometal</span>
@@ -110,7 +111,7 @@ export default async function VitrinaLayout({
         </nav>
       </header>
 
-      <main id="continut" className="w-full flex-1 max-w-full overflow-x-clip">
+      <main id="continut" className="w-full max-w-full flex-1 overflow-x-clip has-[[data-paper]]:bg-white">
         {children}
       </main>
 
@@ -136,12 +137,12 @@ export default async function VitrinaLayout({
               </div>
             </div>
           </CatalogOnly>
-          <nav aria-label={copy.footer.pages} className="flex flex-wrap gap-x-7 gap-y-3 font-medium">
+          <nav aria-label={copy.footer.pages} className="-my-1.5 flex flex-wrap gap-x-7 font-medium">
             {pages.map((page) => (
               <Link
                 key={page.suffix}
                 href={catalogHref(locale, page.suffix)}
-                className="text-white/90 transition-colors hover:text-white hover:underline hover:underline-offset-4"
+                className="py-1.5 text-white/90 transition-colors hover:text-white hover:underline hover:underline-offset-4"
               >
                 {page.name}
               </Link>
