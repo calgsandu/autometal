@@ -7,6 +7,8 @@ type CatalogDictionary = {
     lead: string;
     chooseCar: string;
     hint: string;
+    promise: string;
+    fresh: string;
     replace: (part: string) => string;
     seePart: string;
     done: string;
@@ -132,7 +134,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       title: "Unde a ruginit?",
       lead: "Piese de caroserie pentru mașina ta.",
       chooseCar: "Alege mașina",
-      hint: "Apasă pe rugină",
+      hint: "Apasă pe piesa de care ai nevoie",
+      promise: "Tabla ruginită se schimbă cu una nouă, zincată.",
+      fresh: "Nouă, zincată",
       replace: (part) => `Schimbă: ${part}`,
       seePart: "Vezi piesa",
       done: "Gata de drum.",
@@ -263,7 +267,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       title: "Где заржавело?",
       lead: "Кузовные детали для вашего автомобиля.",
       chooseCar: "Выберите автомобиль",
-      hint: "Нажмите на ржавчину",
+      hint: "Нажмите на нужную деталь",
+      promise: "Ржавый металл сменится новым, оцинкованным.",
+      fresh: "Новая, оцинкованная",
       replace: (part) => `Заменить: ${part}`,
       seePart: "Смотреть деталь",
       done: "Можно ехать.",

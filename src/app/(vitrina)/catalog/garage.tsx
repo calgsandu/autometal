@@ -22,7 +22,37 @@ function title(part: GaragePart) {
   return { name: name.replace(/ (stânga|левая сторона)$/, ""), detail: detail.join(", ") };
 }
 
+const area = (part: GaragePart) => part.box[2] * part.box[3];
+
+/** Mijlocul muchiei de sus: acolo se prinde eticheta piesei. */
+function anchor(part: GaragePart) {
+  const points = part.outline.split(" ").map((point) => point.split(",").map(Number));
+  const top = Math.min(...points.map(([, y]) => y));
+  const edge = points.filter(([, y]) => y <= top + 4).map(([x]) => x);
+  return { x: (Math.min(...edge) + Math.max(...edge)) / 2, y: top };
+}
+
+/** Când s-a terminat demonstrația și mouse-ul poate lua locul prezentării. */
+const DEMO_END = 5.4;
+
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Eticheta de pe mașină, cu o linie până la piesă. Nu iese niciodată din lățimea mașinii. */
+function Tag({ part, height, text }: { part: GaragePart; height: number; text: string }) {
+  const { x, y } = anchor(part);
+  const at = { left: `${x / 10}%`, top: `${(y / height) * 100}%` };
+  return (
+    <div aria-hidden className="v-tag pointer-events-none absolute inset-0">
+      <span className="absolute -mt-4 h-5 w-0.5 -translate-x-1/2 bg-(--c-accent)" style={at} />
+      <span
+        className="absolute whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1 font-semibold text-white shadow-[0_3px_14px_rgb(5_12_32/0.4)] md:px-3.5 md:py-1.5 md:text-lg"
+        style={{ ...at, transform: `translate(-${x / 10}%, calc(-100% - 1rem))` }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
 
 /**
  * „Unde a ruginit?”: mașina intră în cadru, clientul apasă pe tabla ruginită,
@@ -41,12 +71,19 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
   const side = useRef<1 | -1>(1);
   const leaving = useRef(false);
   const intro = useRef<gsap.core.Timeline>(null);
+  const tour = useRef<gsap.core.Timeline>(null);
   const [fixed, setFixed] = useState<string[]>([]);
+  // Piesele noi deja așezate pe caroserie, după animație.
+  const [landed, setLanded] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
+  // Piesa pe care stă eticheta: arătată de prezentare, de mouse sau apăsată.
+  const [spot, setSpot] = useState<string | null>(null);
 
   const vehicle = vehicles[index];
   const part = vehicle.parts.find((entry) => entry.code === active) ?? null;
   const done = vehicle.parts.every((entry) => fixed.includes(entry.code));
+  const demo = vehicle.parts.reduce((big, entry) => (area(entry) > area(big) ? entry : big));
+  const tagged = vehicle.parts.find((entry) => entry.code === spot) ?? null;
 
   const place = ([x, y, width, height]: Box) => ({
     left: `${x / 10}%`,
@@ -58,8 +95,6 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
   const { contextSafe } = useGSAP(
     () => {
       if (reducedMotion()) return;
-      const area = (entry: GaragePart) => entry.box[2] * entry.box[3];
-      const demo = vehicle.parts.reduce((big, entry) => (area(entry) > area(big) ? entry : big));
       const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
       // Cauciucul e de vreo 1,6 ori mai mare decât janta.
       const tyre = (vehicle.rims[0].r * 1.6 * car.current!.clientWidth) / 1000;
@@ -68,15 +103,21 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
         .timeline()
         .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
         .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
-        // Prima piesă se schimbă singură, ca demonstrație.
-        .call(() => fix(demo.code), undefined, 1.9)
-        .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))), undefined, 1.9)
-        // Apoi conturul celorlalte piese se aprinde pe rând: și ele se pot apăsa.
-        .to(
-          `[data-outline]:not([data-outline="${demo.code}"])`,
-          { keyframes: [{ opacity: 0.9, duration: 0.2 }, { opacity: 0, duration: 0.55 }], stagger: 0.13, clearProps: "opacity" },
-          3.5,
-        );
+        .fromTo("[data-outlines]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.7)
+        .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))), undefined, 1.9);
+
+      // Demonstrația: o atingere pe piesa cea mai mare o schimbă, apoi
+      // celelalte își spun numele pe rând. Prima apăsare a clientului o oprește.
+      tour.current = gsap
+        .timeline()
+        .call(() => setSpot(demo.code), undefined, 1.9)
+        .fromTo("[data-tap]", { autoAlpha: 0, scale: 1.7 }, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "power2.out" }, 2.2)
+        .to("[data-tap]", { scale: 0.7, duration: 0.14, ease: "power2.in" }, 2.85)
+        .call(() => fix(demo.code), undefined, 3)
+        .to("[data-tap]", { scale: 2, autoAlpha: 0, duration: 0.45, ease: "power2.out" }, 3);
+      const rest = vehicle.parts.filter((entry) => entry !== demo).sort((a, b) => anchor(a).x - anchor(b).x);
+      rest.forEach((entry, position) => tour.current!.call(() => setSpot(entry.code), undefined, DEMO_END + position * 0.85));
+      tour.current.call(() => setSpot(null), undefined, DEMO_END + rest.length * 0.85);
     },
     { scope: root, dependencies: [round], revertOnUpdate: true },
   );
@@ -86,24 +127,31 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
     () => {
       if (!done) return;
       if (reducedMotion()) return void gsap.set("[data-metal]", { autoAlpha: 0 });
-      gsap.fromTo(
-        "[data-metal]",
-        { maskImage: "linear-gradient(90deg, transparent 46%, #000 54%)", maskSize: "230% 100%", maskPosition: "100% 0%" },
-        { maskPosition: "0% 0%", duration: 2.4, delay: 1.5, ease: "power1.inOut" },
-      );
+      gsap
+        .timeline()
+        .call(() => setSpot(null), undefined, 2.4)
+        .fromTo(
+          "[data-metal]",
+          { maskImage: "linear-gradient(90deg, transparent 46%, #000 54%)", maskSize: "230% 100%", maskPosition: "100% 0%" },
+          { maskPosition: "0% 0%", duration: 2.4, ease: "power1.inOut" },
+          2.4,
+        );
     },
     { scope: root, dependencies: [done], revertOnUpdate: true },
   );
 
   const swap = contextSafe((entry: GaragePart) => {
-    if (reducedMotion()) return;
+    const settle = () => setLanded((codes) => [...codes, entry.code]);
+    if (reducedMotion()) return settle();
     const find = (name: string) => car.current!.querySelector<HTMLElement>(`[data-${name}="${entry.code}"]`);
+    if (gsap.isTweening([find("old"), find("fresh")])) return;
+    setLanded((codes) => codes.filter((code) => code !== entry.code));
     const unit = car.current!.clientWidth / 1000;
     const [, y, , height] = entry.box;
     const floor = (vehicle.height - y - height) * unit;
     gsap
       .timeline()
-      .set(find("old"), { opacity: 1 })
+      .set(find("old"), { opacity: 1, y: 0, rotation: 0 })
       .set(find("hole"), { opacity: 1 })
       // Tabla veche se desprinde, cade și rămâne o clipă jos.
       .to(find("old"), { y: 5 * unit, rotation: 0.6, duration: 0.18, ease: "power1.out" })
@@ -117,18 +165,31 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
         0.5,
       )
       .set(find("hole"), { opacity: 0 })
-      .fromTo(find("sheen"), { backgroundPositionX: "130%" }, { backgroundPositionX: "-30%", duration: 0.9, ease: "power1.inOut" }, 1.05);
+      .fromTo(find("sheen"), { backgroundPositionX: "130%" }, { backgroundPositionX: "-30%", duration: 0.9, ease: "power1.inOut" }, 1.05)
+      .call(settle, undefined, 1.15);
   });
 
   function fix(code: string) {
-    if (fixed.includes(code)) return;
     setFixed((codes) => (codes.includes(code) ? codes : [...codes, code]));
     swap(vehicle.parts.find((entry) => entry.code === code)!);
   }
 
   function replace(code: string) {
+    tour.current?.kill();
+    gsap.set("[data-tap]", { autoAlpha: 0 });
     setActive(code);
-    fix(code);
+    setSpot(code);
+    // Apăsată din nou, piesa se schimbă încă o dată, cât timp mașina nu e vopsită.
+    if (!done) fix(code);
+  }
+
+  /** Mouse-ul sau tastatura arată o piesă, fără să taie demonstrația. */
+  function point(code: string | null) {
+    if (tour.current?.isActive()) {
+      if (tour.current.time() < DEMO_END) return;
+      tour.current.kill();
+    }
+    setSpot(code);
   }
 
   /** Săgețile: mașina iese din cadru, iar din partea săgeții intră vecina ei. */
@@ -141,13 +202,16 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
     const change = () => {
       leaving.current = false;
       setFixed([]);
+      setLanded([]);
       setActive(null);
+      setSpot(null);
       setIndex(goal.current);
       setRound((count) => count + 1);
     };
     if (reducedMotion()) return change();
     leaving.current = true;
     intro.current?.kill();
+    tour.current?.kill();
     const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
     gsap
       .timeline({ onComplete: change })
@@ -218,33 +282,53 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           {vehicle.parts.map((entry) => {
             const points = entry.outline.split(" ").map((point) => point.split(",").map(Number));
             return (
-              <div key={entry.code} className="group contents">
-                <button
-                  type="button"
-                  aria-label={fixed.includes(entry.code) ? entry.title : copy.replace(entry.title)}
-                  onClick={() => replace(entry.code)}
-                  className="absolute inset-0 cursor-pointer"
-                  style={{
-                    clipPath: `polygon(${points.map(([x, y]) => `${x / 10}% ${((y / vehicle.height) * 100).toFixed(2)}%`).join(",")})`,
-                  }}
-                />
-                <svg
-                  data-outline={entry.code}
-                  aria-hidden
-                  viewBox={`0 0 1000 ${vehicle.height}`}
-                  className="pointer-events-none absolute inset-0 size-full overflow-visible opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-has-focus-visible:opacity-100"
-                >
-                  <polygon points={entry.outline} fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                </svg>
-              </div>
+              <button
+                key={entry.code}
+                type="button"
+                aria-label={fixed.includes(entry.code) ? entry.title : copy.replace(entry.title)}
+                onClick={() => replace(entry.code)}
+                onPointerEnter={(event) => event.pointerType === "mouse" && point(entry.code)}
+                onPointerLeave={(event) => event.pointerType === "mouse" && point(active)}
+                onFocus={() => point(entry.code)}
+                onBlur={() => point(active)}
+                className="absolute inset-0 cursor-pointer"
+                style={{
+                  clipPath: `polygon(${points.map(([x, y]) => `${x / 10}% ${((y / vehicle.height) * 100).toFixed(2)}%`).join(",")})`,
+                }}
+              />
             );
           })}
+
+          <svg
+            data-outlines
+            aria-hidden
+            viewBox={`0 0 1000 ${vehicle.height}`}
+            className="pointer-events-none absolute inset-0 size-full overflow-visible"
+          >
+            {vehicle.parts.map((entry) => (
+              <polygon
+                key={entry.code}
+                points={entry.outline}
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="v-outline"
+                data-state={landed.includes(entry.code) ? "nou" : spot === entry.code ? "ales" : fixed.includes(entry.code) ? "nou" : "ruginit"}
+              />
+            ))}
+          </svg>
+          <span
+            data-tap
+            aria-hidden
+            className="pointer-events-none invisible absolute -ml-5 -mt-5 size-10 rounded-full border-2 border-white! bg-(--c-accent)/60 shadow-[0_2px_12px_rgb(5_12_32/0.5)]"
+            style={{ left: `${(demo.box[0] + demo.box[2] / 2) / 10}%`, top: `${((demo.box[1] + demo.box[3] / 2) / vehicle.height) * 100}%` }}
+          />
+          {tagged ? <Tag key={`${tagged.code}-${landed.includes(tagged.code)}`} part={tagged} height={vehicle.height} text={landed.includes(tagged.code) ? copy.fresh : title(tagged).name} /> : null}
         </div>
       </div>
 
       {/* Trei zone despărțite: ce mașină, ce piesă, toate piesele ei. */}
       <div className="relative bg-(--c-deep) text-white">
-        <div className="mx-auto grid w-full max-w-7xl gap-y-4 px-5 py-5 sm:px-8 md:grid-cols-[18rem_1fr] md:items-center md:py-6 lg:min-h-36 lg:grid-cols-[18rem_1fr_auto]">
+        <div className="mx-auto grid w-full max-w-7xl gap-y-4 px-5 py-5 sm:px-8 md:grid-cols-[18rem_1fr] md:items-center md:py-6 lg:min-h-40 lg:grid-cols-[18rem_1fr_auto]">
           <div role="group" aria-label={copy.chooseCar} className="flex items-center justify-between gap-3 md:pr-6">
             {vehicles.length > 1 ? (
               <ArrowButton side="left" label={copy.previous} onClick={() => drive(-1)} className="shrink-0" />
@@ -258,17 +342,15 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           </div>
 
           <div
-            className={`flex min-h-[4.75rem] items-center gap-4 border-white/15! pt-4 max-md:border-t md:border-l md:px-6 md:pt-0 ${
-              part ? "justify-between" : "max-md:justify-center"
-            }`}
+            className="flex min-h-[6rem] md:min-h-[4.75rem] items-center justify-between gap-4 border-white/15! pt-4 max-md:border-t md:border-l md:px-6 md:pt-0"
           >
             <p aria-live="polite" className="min-w-0 leading-snug">
               <span className="block text-xl font-semibold leading-tight">
                 {done ? copy.done : part ? title(part).name : copy.hint}
               </span>
-              {part && (done || title(part).detail) ? (
-                <span className="mt-1 block text-white/75">{done ? title(part).name : title(part).detail}</span>
-              ) : null}
+              <span className={`mt-1 block text-white/75 ${part ? "max-md:truncate" : ""}`}>
+                {part ? (done ? title(part).name : title(part).detail || copy.fresh) : copy.promise}
+              </span>
             </p>
             {part ? (
               <Link

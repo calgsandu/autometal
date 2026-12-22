@@ -641,6 +641,50 @@ details > summary svg {
   filter: drop-shadow(0 0 1px rgb(10 14 22 / 0.7));
 }
 
+/* Conturul pieselor: albastru, ca să se vadă pe caroseria albă. Cele ruginite
+   rămân conturate; cea arătată sau apăsată se și umple. */
+.v-outline {
+  fill: transparent;
+  stroke: var(--c-accent);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition:
+    opacity 200ms,
+    fill 200ms;
+}
+
+.v-outline[data-state="ruginit"] {
+  opacity: 0.75;
+}
+
+.v-outline[data-state="ales"] {
+  fill: rgb(28 73 200 / 0.3);
+  stroke-width: 3;
+  opacity: 1;
+}
+
+@media (min-width: 768px) {
+  .v-outline {
+    stroke-width: 2.5;
+  }
+
+  .v-outline[data-state="ales"] {
+    stroke-width: 4;
+  }
+}
+
+.v-tag {
+  animation: v-tag 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes v-tag {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* O dungă de lumină trece peste panou după ce s-a așezat. */
 .v-sheen {
   position: absolute;
