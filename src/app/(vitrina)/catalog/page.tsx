@@ -10,11 +10,10 @@ import { brandLogo, modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { Exploded, type CategoryItem } from "./exploded";
 import { Garage, type GarageVehicle } from "./garage";
-import { Rail, type RailItem } from "./rail";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
-import { Variants } from "./variants";
 import { VehicleFinder } from "./vehicle-finder";
 import { VEHICLES } from "./vehicles";
 import { Wall, type WallGroup } from "./wall";
@@ -22,8 +21,8 @@ import { Years, type YearModel } from "./years";
 
 export const revalidate = 3600;
 
-/** Categoriile de pe șină: numele din baza de date și piesa decupată care le reprezintă. */
-const HUNG: { type: string; slug: string }[] = [
+/** Categoriile principale: numele din baza de date și piesa decupată care le reprezintă. */
+const MAIN_TYPES: { type: string; slug: string }[] = [
   { type: "Panou", slug: "p41711-1w" },
   { type: "Arcă", slug: "p45113-1" },
   { type: "Aripă", slug: "p41723-1d" },
@@ -64,7 +63,7 @@ export default async function CatalogPage() {
 
   const searchHref = (query: string) =>
     `${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(query)}`;
-  const rail: RailItem[] = HUNG.flatMap(({ type: sourceName, ...item }) => {
+  const categories: CategoryItem[] = MAIN_TYPES.flatMap(({ type: sourceName, ...item }) => {
     const type = types.find((entry) => entry.sourceName === sourceName);
     return type
       ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: searchHref(type.name) }]
@@ -81,8 +80,8 @@ export default async function CatalogPage() {
     if (!name || !parts.length) return [];
     return [{ id, at, outline, name, parts, href: model ? catalogHref(locale, model.path) : searchHref(name) }];
   });
-  const hungNames = new Set(HUNG.map((item) => item.type));
-  const otherTypes = types.filter((type) => !hungNames.has(type.sourceName)).slice(0, 18);
+  const mainNames = new Set(MAIN_TYPES.map((item) => item.type));
+  const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 18);
 
   const thisYear = new Date().getFullYear();
   const years: YearModel[] = modelYears.map((model) => ({
@@ -108,11 +107,7 @@ export default async function CatalogPage() {
       </section>
 
       <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
-        {process.env.NODE_ENV === "production" ? (
-          <Rail items={rail} label={copy.nav.categories} locale={locale} />
-        ) : (
-          <Variants items={rail} label={copy.nav.categories} locale={locale} />
-        )}
+        <Exploded items={categories} label={copy.nav.categories} />
         <div className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-8">
           <ul className="flex flex-wrap gap-x-5 gap-y-2.5 md:gap-x-7 md:gap-y-3 md:text-lg">
             {otherTypes.map((type) => (
