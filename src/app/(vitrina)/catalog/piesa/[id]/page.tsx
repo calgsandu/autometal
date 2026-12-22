@@ -8,7 +8,7 @@ import { slugify } from "@/lib/vitrina/slug";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
-import { STORE } from "@/lib/company";
+import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 

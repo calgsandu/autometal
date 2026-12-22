@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { STORE } from "@/lib/company";
+import { STORE } from "@/lib/store";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { SHOPS } from "./place-data";
 import type { createPlace, Pin } from "./place-scene";
