@@ -15,3 +15,26 @@ export function typeCutout(sourceName: string) {
   const main = MAIN_TYPES.find((entry) => entry.type === sourceName);
   return main ? `/vitrina/piese/${main.slug}.webp` : null;
 }
+
+/**
+ * Mașina care se desface în piese pe prima pagină: Sprinter 95–06 cu bază medie, văzut din
+ * stânga. Toate piesele sunt ale lui, de pe stânga (L), cu poză proprie decupată în
+ * public/vitrina/piese/. Unde stă fiecare pe mașină: `SPREAD` din exploded.tsx.
+ */
+export const EXPLODED = {
+  path: "/mercedes-benz/sprinter",
+  car: "Mercedes-Benz Sprinter",
+  image: "/vitrina/masini/sprinter-curat.webp",
+  parts: [
+    { code: "P14921 1W", slug: "p14921-1w", name: { ro: "Panou ușă față", ru: "Панель передней двери" } },
+    { code: "P14911 1W", slug: "p14911-1w", name: { ro: "Panou lateral", ru: "Боковая панель" } },
+    { code: "P14952 1", slug: "p14952-1", name: { ro: "Panou înainte de roată", ru: "Панель перед колесом" } },
+    { code: "P14962 1", slug: "p14962-1", name: { ro: "Panou după roată", ru: "Панель за колесом" } },
+    { code: "P14981 1", slug: "p14981-1", name: { ro: "Panou ușă spate", ru: "Панель задней двери" } },
+    { code: "P14903 1", slug: "p14903-1", name: { ro: "Arcă față", ru: "Передняя арка" } },
+    { code: "P14922 1", slug: "p14922-1", name: { ro: "Scară ușă față", ru: "Подножка передней двери" } },
+    { code: "P14902 1", slug: "p14902-1", name: { ro: "Prag ușă față", ru: "Порог передней двери" } },
+    { code: "P14911 1M", slug: "p14911-1m", name: { ro: "Prag lateral", ru: "Боковой порог" } },
+    { code: "P14913 0", slug: "p14913-0", name: { ro: "Arcă spate", ru: "Задняя арка" } },
+  ],
+};

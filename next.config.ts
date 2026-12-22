@@ -14,7 +14,19 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // „/ru” scris de mână: catalogul în rusă, nu pagina de autentificare.
-    return [{ source: "/ru", destination: "/ru/catalog", permanent: true }];
+    return [
+      { source: "/ru", destination: "/ru/catalog", permanent: true },
+      // Transit e împărțit pe generații: adresa veche nu poate ști care e a clientului,
+      // deci duce unde le vede pe toate, iar cea cu categorie la Ford-urile care o au.
+      ...["", "/ru"].flatMap((locale) => [
+        { source: `${locale}/catalog/ford/transit`, destination: `${locale}/catalog/ford`, permanent: true },
+        {
+          source: `${locale}/catalog/ford/transit/:tip`,
+          destination: `${locale}/catalog/categorii/:tip/ford`,
+          permanent: true,
+        },
+      ]),
+    ];
   },
   async headers() {
     return [

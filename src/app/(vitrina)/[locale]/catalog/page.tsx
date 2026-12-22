@@ -9,9 +9,9 @@ import { modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { BrandGrid } from "./brand-grid";
-import { Exploded, type CategoryItem } from "./exploded";
+import { Exploded } from "./exploded";
 import { Garage, type GarageVehicle } from "./garage";
-import { MAIN_TYPES } from "./main-types";
+import { EXPLODED } from "./main-types";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
 import { Strip } from "./strip";
@@ -41,6 +41,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
       [
         ...VEHICLES.flatMap((vehicle) => vehicle.parts.map((part) => part.code)),
         ...SHELF_GROUPS.flatMap((group) => group.codes),
+        ...EXPLODED.parts.map((part) => part.code),
       ],
       locale,
     ),
@@ -57,12 +58,12 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
   })).filter((vehicle) => vehicle.parts.length > 0);
 
   const typeHref = (type: { slug: string }) => catalogHref(locale, `/categorii/${type.slug}`);
-  const categories: CategoryItem[] = MAIN_TYPES.flatMap(({ type: sourceName, ...item }) => {
-    const type = types.find((entry) => entry.sourceName === sourceName);
-    return type
-      ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: typeHref(type) }]
-      : [];
+  // Doar piese care sunt și acum ale mașinii din poză; fiecare duce la fișa ei.
+  const exploded = EXPLODED.parts.flatMap(({ code, slug, name }) => {
+    const part = picked.get(code);
+    return part?.car === EXPLODED.car ? [{ slug, name: name[locale], href: catalogHref(locale, `/piesa/${part.id}`) }] : [];
   });
+  const explodedYears = modelYears.find((model) => `/${model.brandSlug}/${model.slug}` === EXPLODED.path);
   const wall: WallGroup[] = SHELF_GROUPS.flatMap(({ id, at, outline, model, type: sourceName, codes }) => {
     const type = types.find((entry) => entry.sourceName === sourceName);
     const name = model?.name ?? type?.name;
@@ -76,8 +77,6 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
     if (!name || !href || !parts.length) return [];
     return [{ id, at, outline, name, parts, href }];
   });
-  const mainNames = new Set(MAIN_TYPES.map((item) => item.type));
-  const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 8);
 
   const thisYear = new Date().getFullYear();
   const years: YearModel[] = modelYears.map((model) => ({
@@ -103,14 +102,24 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
       </section>
 
       <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
-        <Exploded items={categories} label={copy.nav.categories} />
+        {exploded.length > 0 ? (
+          <>
+            <h2 className="v-display mb-6 px-5 text-center text-3xl leading-none md:text-5xl">
+              <Link href={catalogHref(locale, EXPLODED.path)} className="hover:text-(--c-accent)">
+                {EXPLODED.car}
+                {explodedYears ? <span className="whitespace-nowrap font-normal"> {explodedYears.from}–{explodedYears.to}</span> : null}
+              </Link>
+            </h2>
+            <Exploded items={exploded} image={EXPLODED.image} label={EXPLODED.car} />
+          </>
+        ) : null}
         <Strip
           locale={locale}
           label={copy.nav.categories}
           className="mx-auto max-w-7xl pb-11 pt-5 [--arrow-y:calc(1.25rem+max(1.375rem,19px))] md:pb-24 md:pt-8 md:[--arrow-y:calc(2rem+1.375rem)]"
           listClassName="gap-2 px-5 sm:px-8 xl:justify-center"
         >
-          {otherTypes.map((type) => (
+          {types.slice(0, 8).map((type) => (
             <li key={type.slug} className="shrink-0">
               <Link href={typeHref(type)} className="v-chip">
                 {type.name}
