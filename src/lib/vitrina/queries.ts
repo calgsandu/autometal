@@ -345,6 +345,9 @@ export const getModelData = catalogQuery(
   },
 );
 
+/** Doar cuvintele: „bază medie; 1950mm” din note e același lucru cu „bază medie, 1950mm” din titlu. */
+const words = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 export type ProductDetails = {
   id: string;
   code: string | null;
@@ -452,7 +455,7 @@ export const getProductDetails = catalogQuery(
       id: product.id,
       code: product.externalCode,
       description,
-      notes: notes && !fold(description).includes(fold(notes)) ? notes : null,
+      notes: notes && !words(description).includes(words(notes)) ? notes : null,
       priceLei,
       pairPriceLei: priceLei != null && otherPrice != null ? priceLei + otherPrice : null,
       isLocal: product.isLocal,
