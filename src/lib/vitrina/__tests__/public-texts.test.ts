@@ -43,6 +43,10 @@ for (const file of readdirSync(catalogDir, { recursive: true, encoding: "utf8" }
 // Fără program sau e-mail completate, nu le inventăm.
 assert.equal("openingHoursSpecification" in storeNode("ro"), STORE.hours.length > 0);
 assert.equal("email" in storeNode("ro"), STORE.email !== null);
+for (const { days, opens, closes } of STORE.hours) {
+  assert.ok(days.length > 0 && opens < closes);
+  for (const locale of LOCALES) assert.ok(faqItems(locale, facts).some(({ answer }) => answer.includes(`${opens}–${closes}`)));
+}
 
 // Cu prețuri pe site, întrebarea „cum aflu prețul” dispare.
 assert.equal(faqItems("ro", facts).length - faqItems("ro", { ...facts, pricesShown: true }).length, 1);

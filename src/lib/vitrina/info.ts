@@ -314,6 +314,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
   const brands = new Intl.ListFormat(locale, { type: "conjunction" }).format(facts.brands);
   const parts = copy.common.parts(facts.products);
   const models = copy.common.models(facts.models);
+  const hours = STORE.hours.map((row) => `${row.label[locale]}: ${row.opens}–${row.closes}.`).join(" ");
   const place = `${address(locale)}. ${copy.shop.place}`;
   const items =
     locale === "ru"
@@ -350,6 +351,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
             answer: `Нет, на сайте нет корзины и оплаты. Найдите деталь в каталоге, а затем позвоните ${phone} или приезжайте в магазин.`,
           },
           { question: "Где находится магазин?", answer: place },
+          hours ? { question: "Когда магазин открыт?", answer: hours } : null,
           {
             question: "Что делать, если детали нет в каталоге?",
             answer: `Позвоните ${phone}. Скажите, какая у вас машина и какая деталь нужна, и мы ответим, есть ли она у нас.`,
@@ -388,6 +390,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
             answer: `Nu, site-ul nu are coș sau plată. Găsește piesa în catalog, apoi sună la ${phone} sau vino la magazin.`,
           },
           { question: "Unde e magazinul?", answer: place },
+          hours ? { question: "Când e deschis magazinul?", answer: hours } : null,
           {
             question: "Ce fac dacă nu găsesc piesa în catalog?",
             answer: `Sună la ${phone}. Spune-ne ce mașină ai și ce piesă cauți și îți răspundem dacă o avem.`,

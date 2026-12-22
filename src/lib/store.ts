@@ -15,10 +15,20 @@ export const STORE = {
   phoneHref: "tel:+37368677885",
   /** Adresa de e-mail pentru clienți; null = nu apare nicăieri pe site. */
   email: null as string | null,
-  /**
-   * Programul, rând cu rând. Cât timp e gol, site-ul nu afișează niciun program.
-   * Ex.: { days: ["Mo", "Tu", "We", "Th", "Fr"], label: { ro: "Luni–vineri", ru: "Пн–пт" }, opens: "08:00", closes: "17:00" }
-   */
-  hours: [] as StoreHours[],
+  /** Programul, rând cu rând: pe hartă, la întrebări și în datele pentru Google. Gol = nu apare nicăieri. */
+  hours: [
+    {
+      days: ["Mo", "Tu", "We", "Th", "Fr"],
+      label: { ro: "Luni–vineri", ru: "Пн–пт" },
+      opens: "09:00",
+      closes: "17:00",
+    },
+    {
+      days: ["Sa", "Su"],
+      label: { ro: "Sâmbătă–duminică", ru: "Сб–вс" },
+      opens: "09:00",
+      closes: "16:00",
+    },
+  ] as StoreHours[],
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
 };
