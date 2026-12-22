@@ -28,7 +28,7 @@ export async function generateMetadata({
   if (!brand) return {};
   const suffix = `/${brandSlug}`;
   return {
-    title: locale === "ru" ? `${brand.name}: кузовные детали — MetalAuto` : `${brand.name}: piese de caroserie — MetalAuto`,
+    title: locale === "ru" ? `${brand.name}: кузовные детали — Autometal` : `${brand.name}: piese de caroserie — Autometal`,
     description: catalogCopy(locale).metadata.carDescription(brand.name),
     alternates: {
       canonical: catalogHref(locale, suffix),

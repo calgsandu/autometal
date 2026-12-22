@@ -105,5 +105,5 @@ function orderText(group: ReorderGroup) {
     const vehicle = vehicleLabel(item.fitment);
     return `${index + 1}. ${item.externalCode ? `${item.externalCode} ` : ""}${item.description}${vehicle ? ` (${vehicle})` : ""}: ${item.sold} buc.`;
   });
-  return ["Bună ziua! Aș dori să comand:", ...lines, "Mulțumesc, MetalAuto"].join("\n");
+  return ["Bună ziua! Aș dori să comand:", ...lines, "Mulțumesc, Autometal"].join("\n");
 }

@@ -120,12 +120,12 @@ export function TopBar({
 
   return (
     <div className="flex h-16 items-center gap-3 px-4 lg:gap-3 lg:px-6 xl:gap-5">
-      <Link href="/crm/azi" className="flex shrink-0 items-center gap-2.5" aria-label="MetalAuto">
+      <Link href="/crm/azi" className="flex shrink-0 items-center gap-2.5" aria-label="Autometal">
         <span className="grid size-9 place-items-center rounded-full bg-(--c-accent-soft) dark:bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="" className="h-4 w-6 object-contain" />
         </span>
-        <span className="text-[1.125rem] font-semibold tracking-tight text-(--c-ink) lg:max-xl:hidden">MetalAuto</span>
+        <span className="text-[1.125rem] font-semibold tracking-tight text-(--c-ink) lg:max-xl:hidden">Autometal</span>
       </Link>
 
       <nav aria-label="Meniu principal" className="mobile-nav-scroll hidden min-w-0 flex-1 overflow-x-auto lg:block">

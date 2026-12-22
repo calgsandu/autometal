@@ -26,7 +26,7 @@ export async function generateMetadata({
   const copy = catalogCopy(locale);
   const suffix = `/piesa/${id}`;
   return {
-    title: `${product.description}, ${product.brand.name} ${product.model.name} — MetalAuto`,
+    title: `${product.description}, ${product.brand.name} ${product.model.name} — Autometal`,
     description: [
       `${product.brand.name} ${product.model.name}`,
       product.years,
