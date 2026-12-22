@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { revalidateVitrina } from "@/lib/vitrina/revalidate";
 import { logAudit } from "@/lib/audit";
 import {
   parseFitment,
@@ -46,6 +47,7 @@ function id(formData: FormData) {
 
 function done(message: string, created?: { id: string; name: string }): AdminActionState {
   revalidatePath("/crm", "layout");
+  revalidateVitrina();
   return { ok: true, message, created };
 }
 

@@ -4,8 +4,7 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
 import { COMPANY, STORE } from "@/lib/company";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { LanguageSwitcher } from "./language-switcher";
 
 // O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
@@ -16,8 +15,10 @@ const font = IBM_Plex_Sans({
   axes: ["wdth"],
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getRequestCatalogLocale();
+type Params = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const locale = await localeOf(params);
   const copy = catalogCopy(locale).metadata;
   return {
     title: copy.title,
@@ -31,14 +32,19 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function VitrinaLayout({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const locale = await getRequestCatalogLocale();
+  params,
+}: Readonly<{ children: React.ReactNode }> & Params) {
+  const locale = await localeOf(params);
   const copy = catalogCopy(locale);
   return (
     <div
       lang={locale}
       className={`vitrina ${font.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
+      {/* Layoutul rădăcină e comun și gata făcut, deci scrie mereu `lang="ro"`. */}
+      {locale === "ru" ? (
+        <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.lang="ru"' }} />
+      ) : null}
       <header className="fixed inset-x-0 top-0 z-50 bg-white">
         <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">

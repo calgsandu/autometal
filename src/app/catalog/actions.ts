@@ -6,6 +6,7 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { PHOTOS_TAG, removePhoto, savePhoto } from "@/lib/vitrina/photos";
+import { revalidateVitrina } from "@/lib/vitrina/revalidate";
 import { logAudit, logAuditRequired } from "@/lib/audit";
 import { computeSalePrice } from "@/lib/catalog/pricing";
 import { recordPriceChange } from "@/lib/catalog/price-history";
@@ -113,6 +114,7 @@ export async function createProductAction(
     });
 
     revalidatePath("/crm", "layout");
+    revalidateVitrina();
     return {
       ok: true,
       message: "Produsul a fost adăugat.",
@@ -224,6 +226,7 @@ export async function updateProductAction(
     });
 
     revalidatePath("/crm", "layout");
+    revalidateVitrina();
     return { ok: true, message: "Produsul a fost salvat." };
   } catch (error) {
     return toActionError(error);
@@ -274,6 +277,7 @@ export async function deleteProductAction(
     updateTag(PHOTOS_TAG);
 
     revalidatePath("/crm", "layout");
+    revalidateVitrina();
     return { ok: true, message: "Produsul a fost șters." };
   } catch (error) {
     return toActionError(error);
@@ -342,6 +346,7 @@ async function photoChanged(
   });
   updateTag(PHOTOS_TAG);
   revalidatePath("/crm", "layout");
+  revalidateVitrina();
 }
 
 async function parseWarehouseAssignments(formData: FormData) {

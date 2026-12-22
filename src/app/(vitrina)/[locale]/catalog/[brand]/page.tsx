@@ -1,27 +1,26 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { getBrandData, getShowroomData } from "@/lib/vitrina/queries";
+import { getBrandData } from "@/lib/vitrina/queries";
 import { brandLogo, modelImage } from "@/lib/vitrina/images";
 import type { Metadata } from "next";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const revalidate = 3600;
 
-export async function generateStaticParams() {
-  const { brands } = await getShowroomData("ro");
-  return brands.map((brand) => ({ brand: brand.slug }));
+// Se fac la prima vizită, ca în pagina catalogului.
+export function generateStaticParams() {
+  return [];
 }
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ brand: string }>;
+  params: Promise<{ locale: string; brand: string }>;
 }): Promise<Metadata> {
   const [{ brand: brandSlug }, locale] = await Promise.all([
     params,
-    getRequestCatalogLocale(),
+    localeOf(params),
   ]);
   const brand = await getBrandData(brandSlug, locale);
   if (!brand) return {};
@@ -39,11 +38,11 @@ export async function generateMetadata({
 export default async function BrandPage({
   params,
 }: {
-  params: Promise<{ brand: string }>;
+  params: Promise<{ locale: string; brand: string }>;
 }) {
   const [{ brand: brandSlug }, locale] = await Promise.all([
     params,
-    getRequestCatalogLocale(),
+    localeOf(params),
   ]);
   const copy = catalogCopy(locale);
   const brand = await getBrandData(brandSlug, locale);
