@@ -1,6 +1,9 @@
 /**
  * Datele firmei pentru documentele oficiale (facturi, registre).
  * Completează IDNO/adresa reale înainte de a folosi documentele fiscal.
+ *
+ * Doar pentru server: ce importă o componentă din browser ajunge întreg în
+ * JavaScript-ul public, cu tot cu contul bancar. Site-ul ia magazinul din `store.ts`.
  */
 export const COMPANY = {
   name: "AUTOMETAL",
@@ -20,16 +23,6 @@ export const COMPANY = {
    * facturi, registru și UI — confirmă cu contabilul înainte de a schimba.
    */
   vatPayer: true,
-} as const;
-
-/**
- * Magazinul, așa cum îl vede clientul (site și reclame). Separat de `COMPANY`:
- * firma juridică și adresa ei rămân cele din acte.
- */
-export const STORE = {
-  phone: "068 677 885",
-  phoneHref: "tel:+37368677885",
-  mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
 } as const;
 
 /**

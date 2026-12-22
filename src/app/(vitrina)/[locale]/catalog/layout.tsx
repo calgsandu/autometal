@@ -3,7 +3,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
-import { COMPANY, STORE } from "@/lib/company";
+import { COMPANY } from "@/lib/company";
+import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { LanguageSwitcher } from "./language-switcher";
 

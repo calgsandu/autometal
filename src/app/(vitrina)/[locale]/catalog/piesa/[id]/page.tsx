@@ -8,7 +8,7 @@ import { slugify } from "@/lib/vitrina/slug";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
-import { STORE } from "@/lib/company";
+import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const revalidate = 3600;
