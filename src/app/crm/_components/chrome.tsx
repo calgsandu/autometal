@@ -445,7 +445,8 @@ function ThemeToggle() {
     const main = document.querySelector(".crm-main");
     const next = main?.getAttribute("data-theme") === "dark" ? "light" : "dark";
     main?.setAttribute("data-theme", next);
-    document.cookie = `nadin-theme=${next}; path=/; max-age=31536000; samesite=lax`;
+    const secureFlag = window.location.protocol === "https:" ? "; secure" : "";
+    document.cookie = `nadin-theme=${next}; path=/; max-age=31536000; samesite=lax${secureFlag}`;
   };
   return (
     <button

@@ -1,6 +1,7 @@
 "use server";
 
 import { requireCurrentAppUser } from "@/lib/auth/access";
+import { canWriteCatalog } from "@/lib/roles";
 import { labelCompatibility, loadLabelProducts } from "@/lib/labels/request";
 
 /**
@@ -8,7 +9,8 @@ import { labelCompatibility, loadLabelProducts } from "@/lib/labels/request";
  * (din recepție, inventar, fișa produsului) — o singură cerere pentru toate.
  */
 export async function stickerDetailsAction(ids: string[]) {
-  await requireCurrentAppUser();
+  const user = await requireCurrentAppUser();
+  if (!canWriteCatalog(user.role)) return [];
   const products = await loadLabelProducts(ids.slice(0, 200));
   return products.map((product) => ({
     id: product.id,

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getAuthAccessState } from "@/lib/auth/two-factor/access-state";
+import { canWriteCatalog } from "@/lib/roles";
 import {
   LABEL_BRAND,
   LABEL_COMPATIBILITY_PREFIX,
@@ -29,6 +30,7 @@ export default async function LabelsPage({ searchParams }: LabelsProps) {
   const authState = await getAuthAccessState();
   if (authState.kind === "UNAUTHENTICATED") redirect("/auth/sign-in");
   if (authState.kind !== "AUTHENTICATED") redirect("/auth/2fa/continue");
+  if (!canWriteCatalog(authState.primary.appUser.role)) redirect("/crm/azi");
 
   const params = await searchParams;
   const request = parseLabelRequest((key) => params[key]);
