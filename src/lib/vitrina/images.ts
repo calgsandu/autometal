@@ -37,6 +37,21 @@ export function productImage(code: string | null, id?: string): string | null {
   return null;
 }
 
+/** Ordinea din liste: întâi piesele cu poză, restul rămân în ordinea lor. */
+export function photosFirst<T>(photoOf: (part: T) => string | null) {
+  return (a: T, b: T) => Number(!photoOf(a)) - Number(!photoOf(b));
+}
+
+/** O poză încărcată: `<id produs>/<moment>.jpg`, nimic altceva. */
+export function isPhotoKey(key: string) {
+  return /^[\w-]+\/[a-z0-9]+\.jpg$/.test(key);
+}
+
+/** Cheile `<id produs>/<moment>.jpg` → cea mai nouă poză a fiecărui produs. */
+export function latestPhotos(keys: string[]): Record<string, string> {
+  return Object.fromEntries(keys.toSorted().map((key) => [key.split("/")[0], key]));
+}
+
 // ponytail: cache brand-logo filenames per process like product files
 let logoCache: Set<string> | null = null;
 const LOGO_DIR = path.join(process.cwd(), "public", "branduri");

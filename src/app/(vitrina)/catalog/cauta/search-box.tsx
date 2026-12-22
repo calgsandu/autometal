@@ -32,7 +32,7 @@ export function SearchBox({
         router.push(query ? `${base}?q=${encodeURIComponent(query)}` : base);
       }}
     >
-      <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-(--c-line) bg-(--c-surface) pl-4 pr-1.5 transition-colors focus-within:border-(--c-accent)/70">
+      <label className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-lg border-2 border-(--c-line-strong)! bg-white pl-4 pr-1.5 transition-colors focus-within:border-(--c-accent)!">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -54,7 +54,7 @@ export function SearchBox({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder={copy.placeholder}
-          className="w-full min-w-0 bg-transparent text-base text-(--c-ink) outline-none placeholder:text-(--c-muted-2) [&::-webkit-search-cancel-button]:hidden"
+          className="w-full min-w-0 bg-transparent text-lg text-(--c-ink) outline-none! placeholder:text-(--c-muted-2) [&::-webkit-search-cancel-button]:hidden"
         />
         {value ? (
           <button
@@ -63,7 +63,7 @@ export function SearchBox({
               setValue("");
               inputRef.current?.focus();
             }}
-            className="grid size-8 shrink-0 place-items-center rounded-full text-(--c-muted-2) transition-colors hover:bg-(--c-hover) hover:text-(--c-ink)"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-(--c-muted-2) transition-colors hover:bg-(--c-hover) hover:text-(--c-ink)"
             aria-label={copy.clear}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4" aria-hidden>
@@ -74,7 +74,7 @@ export function SearchBox({
       </label>
       <button
         type="submit"
-        className="h-12 shrink-0 rounded-full bg-(--c-accent) px-6 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+        className="h-14 shrink-0 rounded-lg bg-(--c-accent) px-5 font-semibold sm:px-7 text-white transition-colors hover:bg-(--c-accent-hover)"
       >
         {copy.button}
       </button>

@@ -1,303 +1,180 @@
 import Link from "next/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
 import {
-  getPopularModels,
+  getModelYears,
+  getPartsByCode,
   getShowroomData,
-  getTypeSampleCodes,
   getVehicleIndex,
 } from "@/lib/vitrina/queries";
-import { brandLogo, modelImage, productImage } from "@/lib/vitrina/images";
-import { VehicleFinder } from "./vehicle-finder";
-import { PartPlaceholder } from "./part-card";
+import { brandLogo, modelImage } from "@/lib/vitrina/images";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
-import { HeroIntro, Reveal, ScaleImage, ScrubWords, StaggerGroup } from "./motion";
+import { Garage, type GarageVehicle } from "./garage";
+import { Rail, type RailItem } from "./rail";
+import { Place } from "./place";
+import { SHELF_GROUPS } from "./shelf";
+import { Variants } from "./variants";
+import { VehicleFinder } from "./vehicle-finder";
+import { VEHICLES } from "./vehicles";
+import { Wall, type WallGroup } from "./wall";
+import { Years, type YearModel } from "./years";
 
 export const revalidate = 3600;
 
-/** Câte categorii primesc card cu poză; restul rămân ca listă simplă dedesubt. */
-const CATEGORY_TILES = 8;
+/** Categoriile de pe șină: numele din baza de date și piesa decupată care le reprezintă. */
+const HUNG: { type: string; slug: string }[] = [
+  { type: "Panou", slug: "p41711-1w" },
+  { type: "Arcă", slug: "p45113-1" },
+  { type: "Aripă", slug: "p41723-1d" },
+  { type: "Prag", slug: "p14902-1" },
+  { type: "Podea", slug: "p13735-1z" },
+  { type: "Prag + arcă", slug: "p23536-1" },
+  { type: "Scară", slug: "p23522-3" },
+  { type: "Jgheab", slug: "p14971-1" },
+];
 
-/** Titlul unei secțiuni, ca antetele din CRM: greutate medie, o frază de context. */
-function SectionHeading({
-  title,
-  lead,
-  action,
-}: {
-  title: string;
-  lead?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <Reveal>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="max-w-2xl">
-          <h2 className="text-[1.625rem] font-medium leading-tight tracking-tight lg:text-[2rem]">
-            {title}
-          </h2>
-          {lead ? <p className="mt-1.5 text-[15px] text-(--c-muted)">{lead}</p> : null}
-        </div>
-        {action}
-      </div>
-    </Reveal>
-  );
-}
+const FIRST_YEAR = 1980;
 
 export default async function CatalogPage() {
   const locale = await getRequestCatalogLocale();
   const copy = catalogCopy(locale);
-  const [{ brands, types }, popularRows, vehicleIndex, sampleCodes] = await Promise.all([
+  const [photoOf, { brands, types }, vehicleIndex, picked, modelYears] = await Promise.all([
+    getPhotoOf(),
     getShowroomData(locale),
-    getPopularModels(locale, 40),
     getVehicleIndex(),
-    getTypeSampleCodes(),
+    getPartsByCode(
+      [
+        ...VEHICLES.flatMap((vehicle) => vehicle.parts.map((part) => part.code)),
+        ...SHELF_GROUPS.flatMap((group) => group.codes),
+      ],
+      locale,
+    ),
+    getModelYears(),
   ]);
-  // Doar modelele cu poză (e o vitrină, un card gol ar strica rândul) și cel
-  // mult două pe marcă, altfel primele opt ar fi aproape numai Mercedes.
-  const perBrand = new Map<string, number>();
-  const popular = popularRows
-    .map((model) => ({ ...model, photo: modelImage(model.brandSlug, model.slug) }))
-    .filter((model): model is typeof model & { photo: string } => {
-      if (model.photo == null) return false;
-      const used = perBrand.get(model.brandSlug) ?? 0;
-      if (used >= 2) return false;
-      perBrand.set(model.brandSlug, used + 1);
-      return true;
-    })
-    .slice(0, 8);
-  const quickTypes = types.slice(0, 5);
-  // Fiecare categorie principală primește poza reală a uneia dintre piesele ei.
-  const tileTypes = types.slice(0, CATEGORY_TILES).map((type) => {
-    const codes = sampleCodes.get(type.sourceName) ?? [];
-    let photo: string | null = null;
-    for (const code of codes) {
-      photo = productImage(code);
-      if (photo) break;
-    }
-    return { ...type, photo };
-  });
-  const listTypes = types.slice(CATEGORY_TILES, CATEGORY_TILES + 18);
+
+  // O piesă scoasă din catalog dispare și din scenă; o mașină fără piese la fel.
+  const vehicles: GarageVehicle[] = VEHICLES.map((vehicle) => ({
+    ...vehicle,
+    parts: vehicle.parts.flatMap((part) => {
+      const product = picked.get(part.code);
+      return product ? [{ ...part, ...product }] : [];
+    }),
+  })).filter((vehicle) => vehicle.parts.length > 0);
+
   const searchHref = (query: string) =>
     `${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(query)}`;
+  const rail: RailItem[] = HUNG.flatMap(({ type: sourceName, ...item }) => {
+    const type = types.find((entry) => entry.sourceName === sourceName);
+    return type
+      ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: searchHref(type.name) }]
+      : [];
+  });
+  const wall: WallGroup[] = SHELF_GROUPS.flatMap(({ id, at, outline, model, type: sourceName, codes }) => {
+    const type = types.find((entry) => entry.sourceName === sourceName);
+    const name = model?.name ?? type?.name;
+    const parts = codes.flatMap((code) => {
+      const part = picked.get(code);
+      const image = photoOf({ id: part?.id, code });
+      return part && image ? [{ ...part, code, image }] : [];
+    });
+    if (!name || !parts.length) return [];
+    return [{ id, at, outline, name, parts, href: model ? catalogHref(locale, model.path) : searchHref(name) }];
+  });
+  const hungNames = new Set(HUNG.map((item) => item.type));
+  const otherTypes = types.filter((type) => !hungNames.has(type.sourceName)).slice(0, 18);
+
+  const thisYear = new Date().getFullYear();
+  const years: YearModel[] = modelYears.map((model) => ({
+    brand: model.brand,
+    name: model.name,
+    path: `/${model.brandSlug}/${model.slug}`,
+    from: model.from,
+    to: model.to,
+    photo: modelImage(model.brandSlug, model.slug),
+  }));
 
   return (
     <>
-      <section className="relative flex min-h-[88svh] items-end overflow-hidden">
-        <Image
-          src="/vitrina/hero.jpg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-        />
-        {/* Un voal uniform, doar cât textul alb să se citească pe poza deschisă. */}
-        <div className="absolute inset-0 bg-[#16202c]/45" />
-        <HeroIntro className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-32 text-center md:pb-28">
-          <h1
-            data-hero
-            className="mx-auto max-w-4xl text-balance text-[clamp(2.25rem,5vw,4rem)] font-medium leading-[1.08] tracking-tight text-white"
-          >
-            {copy.home.title}
-          </h1>
-          <div data-hero className="mx-auto mt-10 max-w-3xl">
-            <VehicleFinder locale={locale} brands={vehicleIndex} />
-          </div>
-          <div
-            data-hero
-            className="mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm"
-          >
-            <span className="text-white/70">{copy.home.quickSearch}</span>
-            {quickTypes.map((type) => (
-              <Link
-                key={type.slug}
-                href={searchHref(type.name)}
-                className="text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white"
-              >
-                {type.name}
-              </Link>
-            ))}
-          </div>
-        </HeroIntro>
+      <section className="v-blue v-studio">
+        {vehicles.length > 0 ? <Garage locale={locale} vehicles={vehicles} /> : null}
       </section>
 
-      <section className="overflow-hidden border-b border-(--c-line) py-8" aria-hidden>
-        <div className="flex w-max animate-[vitrina-marquee_70s_linear_infinite] gap-4">
-          {[0, 1].map((copy) => (
-            <div key={copy} className="flex gap-4">
-              {brands.map((brand) => {
-                const logo = brandLogo(brand.slug);
-                return (
-                  <span
-                    key={`${copy}-${brand.slug}`}
-                    className="grid h-16 w-28 shrink-0 place-items-center rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) p-3.5"
-                    title={brand.name}
-                  >
-                    {logo ? (
-                      <Image
-                        src={logo}
-                        alt={brand.name}
-                        width={112}
-                        height={64}
-                        className="h-9 w-full object-contain"
-                      />
-                    ) : (
-                      <span className="text-base font-medium">{brand.name}</span>
-                    )}
-                  </span>
-                );
-              })}
-            </div>
-          ))}
+      <section className="bg-white">
+        <div className="mx-auto grid max-w-7xl gap-x-10 gap-y-4 px-5 py-8 sm:px-8 md:py-14 lg:grid-cols-[22rem_1fr] lg:items-center">
+          <h2 className="v-display text-3xl leading-none md:text-5xl">{copy.garage.otherCar}</h2>
+          <VehicleFinder locale={locale} brands={vehicleIndex} />
         </div>
       </section>
 
-      {popular.length > 0 ? (
-        <section className="mx-auto max-w-6xl px-6 pt-16 md:pt-24">
-          <SectionHeading
-            title={copy.home.popularTitle}
-            lead={copy.home.popularLead}
-            action={
-              <Link
-                href="#marci"
-                className="text-sm font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
-              >
-                {copy.home.allBrands} →
-              </Link>
-            }
-          />
-          <StaggerGroup className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {popular.map((model, index) => (
-              <Link
-                key={`${model.brandSlug}/${model.slug}`}
-                href={catalogHref(locale, `/${model.brandSlug}/${model.slug}`)}
-                data-stagger
-                className="group flex flex-col overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) transition-colors hover:border-(--c-accent)/50"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden bg-(--c-surface-2)">
-                  <Image
-                    src={model.photo}
-                    alt={`${model.brand} ${model.name}`}
-                    fill
-                    priority={index < 4}
-                    sizes="(min-width: 1024px) 25vw, 50vw"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="p-4">
-                  <p className="truncate text-[13px] text-(--c-muted)">{model.brand}</p>
-                  <p className="truncate text-[17px] font-medium tracking-tight group-hover:text-(--c-accent)">
-                    {model.name}
-                  </p>
-                  <p className="mt-0.5 truncate text-[13px] text-(--c-muted-2)">
-                    {model.years ?? copy.common.allYears}
-                  </p>
-                </div>
-              </Link>
+      <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
+        {process.env.NODE_ENV === "production" ? (
+          <Rail items={rail} label={copy.nav.categories} locale={locale} />
+        ) : (
+          <Variants items={rail} label={copy.nav.categories} locale={locale} />
+        )}
+        <div className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-8">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2.5 md:gap-x-7 md:gap-y-3 md:text-lg">
+            {otherTypes.map((type) => (
+              <li key={type.slug}>
+                <Link
+                  href={searchHref(type.name)}
+                  className="font-medium underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
+                >
+                  {type.name}
+                </Link>
+              </li>
             ))}
-          </StaggerGroup>
-        </section>
-      ) : null}
+          </ul>
+        </div>
+      </section>
 
-      <section id="marci" className="mx-auto max-w-6xl scroll-mt-24 px-6 pt-16 md:pt-24">
-        <SectionHeading title={copy.home.brandsTitle} lead={copy.home.brandsLead} />
-        <StaggerGroup className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <section id="despre" className="v-steel scroll-mt-16 text-white">
+        <div aria-hidden className="v-rib" />
+        <div className="mx-auto max-w-7xl px-5 pb-7 pt-11 sm:px-8 md:pb-16 md:pt-28">
+          <h2 className="v-display text-[clamp(2.2rem,8.2vw,7rem)] leading-none">
+            {copy.story.title.map((line) => (
+              <span key={line} className="v-write block">
+                {line}{" "}
+              </span>
+            ))}
+          </h2>
+          <p className="mt-3 max-w-2xl text-lg leading-snug text-white/90 md:mt-6 md:text-3xl">{copy.story.text}</p>
+        </div>
+        <Wall locale={locale} groups={wall} />
+        <div aria-hidden className="v-rib" />
+        <div className="mx-auto max-w-7xl px-5 pb-12 pt-10 sm:px-8 md:pb-28 md:pt-20">
+          <Years locale={locale} models={years} first={FIRST_YEAR} last={thisYear} initial={thisYear - 20} />
+        </div>
+        <div aria-hidden className="v-rib" />
+      </section>
+
+      <section id="marci" className="mx-auto max-w-7xl scroll-mt-16 px-5 py-11 sm:px-8 md:py-24">
+        <h2 className="v-display text-3xl leading-none md:text-6xl">{copy.home.brandsTitle}</h2>
+        <ul className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-2 md:mt-12 md:grid-cols-5 md:gap-3 lg:grid-cols-6">
           {brands.map((brand) => {
             const logo = brandLogo(brand.slug);
             return (
-              <Link
-                key={brand.slug}
-                href={catalogHref(locale, `/${brand.slug}`)}
-                data-stagger
-                className="group flex items-center gap-3 rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) px-4 py-4 transition-colors hover:border-(--c-accent)/50"
-              >
-                {logo ? (
-                  <span className="grid size-10 shrink-0 place-items-center">
-                    <Image
-                      src={logo}
-                      alt=""
-                      width={40}
-                      height={40}
-                      className="h-8 w-full object-contain"
-                    />
-                  </span>
-                ) : null}
-                <span className="min-w-0 text-[15px] font-medium leading-tight group-hover:text-(--c-accent)">
+              <li key={brand.slug}>
+                <Link
+                  href={catalogHref(locale, `/${brand.slug}`)}
+                  className="flex h-full flex-col items-center justify-end gap-1.5 rounded-lg bg-white px-1 pb-2.5 pt-3 text-center text-sm font-semibold leading-tight md:gap-3 md:px-3 md:pb-4 md:pt-6 md:text-[1.0625rem] transition-[background-color,color] hover:bg-(--c-accent) hover:text-white"
+                >
+                  {logo ? (
+                    <span className="grid h-10 w-full place-items-center rounded-md bg-white md:h-14">
+                      <Image src={logo} alt="" width={112} height={56} className="h-9 w-full object-contain md:h-12" />
+                    </span>
+                  ) : null}
                   {brand.name}
-                </span>
-              </Link>
+                </Link>
+              </li>
             );
           })}
-        </StaggerGroup>
+        </ul>
       </section>
 
-      <section id="categorii" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-16 md:py-24">
-        <SectionHeading title={copy.home.categoriesTitle} lead={copy.home.categoriesLead} />
-        <StaggerGroup className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-          {tileTypes.map((type) => (
-            <Link
-              key={type.slug}
-              href={searchHref(type.name)}
-              data-stagger
-              className="group flex flex-col overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) transition-colors hover:border-(--c-accent)/50"
-            >
-              <div className="relative aspect-[4/3] overflow-hidden border-b border-(--c-line-2) bg-white">
-                {type.photo ? (
-                  <Image
-                    src={type.photo}
-                    alt={type.name}
-                    fill
-                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-                    className="object-contain p-4"
-                  />
-                ) : (
-                  <PartPlaceholder locale={locale} />
-                )}
-              </div>
-              <p className="truncate p-4 text-[15px] font-medium group-hover:text-(--c-accent)">
-                {type.name}
-              </p>
-            </Link>
-          ))}
-        </StaggerGroup>
-        {listTypes.length > 0 ? (
-          <Reveal
-            className="mt-8 grid grid-cols-2 gap-x-8 border-t border-(--c-line) sm:grid-cols-3 lg:grid-cols-4"
-            delay={0.1}
-          >
-            {listTypes.map((type) => (
-              <Link
-                key={type.slug}
-                href={searchHref(type.name)}
-                className="truncate border-b border-(--c-line) py-3 text-[15px] transition-colors hover:text-(--c-accent)"
-              >
-                {type.name}
-              </Link>
-            ))}
-          </Reveal>
-        ) : null}
-      </section>
-
-      <section className="mx-auto max-w-4xl px-6 pb-16 text-center md:pb-24">
-        <ScrubWords
-          className="text-2xl font-medium leading-snug tracking-tight md:text-4xl"
-          text={copy.home.explainer}
-        />
-      </section>
-
-      <section className="relative pb-16 md:pb-24">
-        <ScaleImage className="mx-auto max-w-7xl px-4 md:px-6">
-          <div className="relative aspect-video overflow-hidden rounded-[1.25rem] border border-(--c-line) md:aspect-[21/9]">
-            <Image
-              src="/vitrina/depozit.jpg"
-              alt={copy.home.warehouseAlt}
-              fill
-              sizes="100vw"
-              className="object-cover"
-            />
-          </div>
-        </ScaleImage>
+      <section id="magazin" className="scroll-mt-16">
+        <Place locale={locale} />
       </section>
     </>
   );

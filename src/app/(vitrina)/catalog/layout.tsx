@@ -2,10 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
+import { IBM_Plex_Sans } from "next/font/google";
 import { COMPANY, STORE } from "@/lib/company";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { LanguageSwitcher } from "./language-switcher";
+
+// O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
+// Are și chirilice, deci rusa arată la fel ca româna.
+const font = IBM_Plex_Sans({
+  variable: "--font-vitrina",
+  subsets: ["latin", "latin-ext", "cyrillic"],
+  axes: ["wdth"],
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestCatalogLocale();
@@ -28,12 +37,10 @@ export default async function VitrinaLayout({
   return (
     <div
       lang={locale}
-      // Același font și aceeași paletă ca CRM-ul (Outfit n-are chirilice: rusa cade pe Manrope).
-      style={{ fontFamily: "var(--font-crm), var(--font-app), ui-sans-serif, system-ui, sans-serif" }}
-      className="min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white"
+      className={`vitrina ${font.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-(--c-line) bg-(--c-bg)/95 backdrop-blur">
-        <nav className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="fixed inset-x-0 top-0 z-50 bg-white">
+        <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
             <Image
               src="/logo.png"
@@ -42,9 +49,9 @@ export default async function VitrinaLayout({
               height={32}
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
-            <span className="whitespace-nowrap text-base font-medium">MetalAuto</span>
+            <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">MetalAuto</span>
           </Link>
-          <div className="hidden items-center gap-6 text-[15px] text-(--c-muted) sm:flex">
+          <div className="hidden items-center gap-6 font-medium text-(--c-muted) md:flex">
             <Link
               href={catalogHref(locale, "#marci")}
               className="transition-colors hover:text-(--c-ink)"
@@ -57,11 +64,17 @@ export default async function VitrinaLayout({
             >
               {copy.nav.categories}
             </Link>
+            <Link
+              href={catalogHref(locale, "#magazin")}
+              className="transition-colors hover:text-(--c-ink)"
+            >
+              {copy.nav.shop}
+            </Link>
           </div>
           <div className="flex items-center gap-4">
             <a
               href={STORE.phoneHref}
-              className="hidden whitespace-nowrap text-[15px] font-medium transition-colors hover:text-(--c-accent) md:block"
+              className="hidden whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) lg:block"
             >
               {STORE.phone}
             </a>
@@ -70,7 +83,7 @@ export default async function VitrinaLayout({
             </Suspense>
             <Link
               href={catalogHref(locale, "/cauta")}
-              className="whitespace-nowrap rounded-full bg-(--c-accent) px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+              className="whitespace-nowrap rounded-lg bg-(--c-accent) px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-(--c-accent-hover)"
             >
               {copy.nav.search}
             </Link>
@@ -78,39 +91,27 @@ export default async function VitrinaLayout({
         </nav>
       </header>
 
-      <main className="w-full max-w-full overflow-x-hidden">{children}</main>
+      <main className="w-full max-w-full overflow-x-clip">{children}</main>
 
-      <footer className="border-t border-(--c-line)">
-        <div className="mx-auto max-w-6xl px-6 py-12 md:py-16">
-          <p className="max-w-2xl text-2xl font-medium tracking-tight md:text-[2rem] md:leading-tight">
-            {copy.footer.question} {copy.footer.answer}
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-4">
+      <footer className="v-blue bg-(--c-deep) text-white">
+        <div className="mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-8 md:pt-24">
+          <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
+          <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
             <a
               href={STORE.phoneHref}
-              className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+              className="v-display whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) transition-colors hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
             >
-              {copy.common.call} {STORE.phone}
+              {STORE.phone}
             </a>
             <Link
               href={catalogHref(locale, "/cauta")}
-              className="rounded-full border border-(--c-line-strong) bg-(--c-surface) px-6 py-3 text-sm font-medium transition-colors hover:bg-(--c-hover)"
+              className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
             >
               {copy.footer.search}
             </Link>
           </div>
-          <p className="mt-6 text-[15px] text-(--c-muted)">
-            {STORE.street}, {STORE.city}.{" "}
-            <a
-              href={STORE.mapsUrl}
-              target="_blank"
-              rel="noopener"
-              className="whitespace-nowrap font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
-            >
-              {copy.common.directions}
-            </a>
-          </p>
-          <div className="mt-16 flex flex-col gap-2 border-t border-(--c-line) pt-8 text-sm text-(--c-muted) md:flex-row md:items-center md:justify-between">
+          <div className="mt-10 flex flex-col gap-2 border-t border-white/25 pt-6 text-base text-white/80 md:mt-24 md:flex-row md:items-center md:justify-between">
             <p>
               © {new Date().getFullYear()} {COMPANY.legalName}
             </p>
@@ -119,7 +120,7 @@ export default async function VitrinaLayout({
                 in CRM sau pe fluxul de autentificare. */}
             <a
               href="https://tasta.dev"
-              className="group inline-flex items-center gap-1.5 transition-colors hover:text-(--c-ink)"
+              className="group inline-flex items-center gap-1.5 transition-colors hover:text-white"
             >
               <span>Aplicație de</span>
               <svg

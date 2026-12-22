@@ -1,10 +1,11 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { PHOTOS_TAG, removePhoto, savePhoto } from "@/lib/vitrina/photos";
 import { logAudit, logAuditRequired } from "@/lib/audit";
 import { computeSalePrice } from "@/lib/catalog/pricing";
 import { recordPriceChange } from "@/lib/catalog/price-history";
@@ -268,11 +269,79 @@ export async function deleteProductAction(
       details: { deleted: productAuditSnapshot(deleted) },
     });
 
+    // Fără produs, poza lui n-ar mai fi văzută de nimeni; ștergerea ei nu blochează.
+    await removePhoto(productId).catch(() => {});
+    updateTag(PHOTOS_TAG);
+
     revalidatePath("/crm", "layout");
     return { ok: true, message: "Produsul a fost șters." };
   } catch (error) {
     return toActionError(error);
   }
+}
+
+// Browserul trimite deja poza micșorată (vezi `product-photo.tsx`), de obicei sub 500 KB.
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+
+export async function saveProductPhotoAction(formData: FormData): Promise<CatalogActionState> {
+  try {
+    const user = await requireCatalogWrite();
+    const photo = formData.get("photo");
+    if (!(photo instanceof File) || !(await isJpeg(photo))) {
+      throw new Error("Fișierul ales nu e o poză.");
+    }
+    if (photo.size > MAX_PHOTO_BYTES) throw new Error("Poza e prea mare.");
+    const product = await findPhotoProduct(formData);
+
+    await savePhoto(product.id, photo);
+    await photoChanged(user, product, "Poză încărcată");
+    return { ok: true, message: "Poza a fost salvată. Apare deja pe site." };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function removeProductPhotoAction(formData: FormData): Promise<CatalogActionState> {
+  try {
+    const user = await requireCatalogWrite();
+    const product = await findPhotoProduct(formData);
+
+    await removePhoto(product.id);
+    await photoChanged(user, product, "Poză ștearsă");
+    return { ok: true, message: "Poza a fost ștearsă." };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** Primii octeți ai unui JPEG; numele și tipul declarate vin de la client. */
+async function isJpeg(file: File) {
+  const [a, b, c] = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+  return a === 0xff && b === 0xd8 && c === 0xff;
+}
+
+async function findPhotoProduct(formData: FormData) {
+  const product = await prisma.product.findUnique({
+    where: { id: readString(formData, "productId") },
+    select: { id: true, externalCode: true, description: true },
+  });
+  if (!product) throw new Error("Produsul nu mai există.");
+  return product;
+}
+
+async function photoChanged(
+  user: Awaited<ReturnType<typeof requireCatalogWrite>>,
+  product: Awaited<ReturnType<typeof findPhotoProduct>>,
+  what: string,
+) {
+  await logAudit(prisma, user, {
+    action: "UPDATE",
+    entity: "Product",
+    entityId: product.id,
+    summary: `${what}: ${product.externalCode ? `${product.externalCode} · ` : ""}${product.description}`,
+  });
+  updateTag(PHOTOS_TAG);
+  revalidatePath("/crm", "layout");
 }
 
 async function parseWarehouseAssignments(formData: FormData) {

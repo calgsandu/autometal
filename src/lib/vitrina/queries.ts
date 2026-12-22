@@ -2,6 +2,8 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/vitrina/slug";
 import { displayName } from "@/lib/vitrina/display-name";
+import { photosFirst } from "@/lib/vitrina/images";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
 import { buildMatcher, fold, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
 import {
@@ -83,79 +85,56 @@ export const getShowroomData = cache(async (locale: CatalogLocale = "ro"): Promi
   };
 });
 
-/**
- * Codurile pieselor din fiecare categorie (după numele din baza de date), ca
- * prima pagină să-și aleagă pentru fiecare categorie o poză reală de piesă.
- */
-export const getTypeSampleCodes = cache(async (): Promise<Map<string, string[]>> => {
+/** Piesele alese de mână pentru prima pagină, după codul lor din catalog. */
+export const getPartsByCode = cache(async (codes: string[], locale: CatalogLocale = "ro") => {
   const rows = await prisma.product.findMany({
-    where: { externalCode: { not: null } },
-    select: { externalCode: true, type: { select: { name: true } } },
-    orderBy: { description: "asc" },
+    where: { externalCode: { in: codes } },
+    select: {
+      id: true,
+      externalCode: true,
+      description: true,
+      descriptionRu: true,
+      fitment: { select: { carModel: { select: { name: true, brand: { select: { name: true } } } } } },
+    },
   });
-  const codes = new Map<string, string[]>();
-  for (const row of rows) {
-    if (!row.externalCode) continue;
-    const list = codes.get(row.type.name) ?? [];
-    list.push(row.externalCode);
-    codes.set(row.type.name, list);
-  }
-  return codes;
+  return new Map(
+    rows.map((row) => [
+      row.externalCode!,
+      {
+        id: row.id,
+        title: partTitle(localizedValue(locale, row.description, row.descriptionRu), locale),
+        car: `${displayName(row.fitment.carModel.brand.name)} ${displayName(row.fitment.carModel.name)}`,
+      },
+    ]),
+  );
 });
 
-export type PopularModel = {
-  brand: string;
-  brandSlug: string;
-  name: string;
-  slug: string;
-  productCount: number;
-  years: string | null;
-};
-
-/** Modelele cu cele mai multe piese, pentru vitrina de pe prima pagină. */
-export const getPopularModels = cache(
-  async (locale: CatalogLocale = "ro", limit = 12): Promise<PopularModel[]> => {
-    const rows = await prisma.$queryRaw<
-      {
-        brand: string;
-        model: string;
-        products: bigint;
-        y0: number | null;
-        y1: number | null;
-        open: boolean | null;
-      }[]
-    >`
-      SELECT b.name AS brand, cm.name AS model,
-        COUNT(DISTINCT pf."productId") AS products,
-        MIN(vf."yearStart") AS y0,
-        MAX(vf."yearEnd") AS y1,
-        BOOL_OR(vf."yearOpenEnded") AS open
-      FROM "CarModel" cm
-      JOIN "Brand" b ON b.id = cm."brandId"
-      JOIN "VehicleFitment" vf ON vf."carModelId" = cm.id
-      JOIN "ProductFitment" pf ON pf."fitmentId" = vf.id
-      GROUP BY b.name, cm.name
-      ORDER BY products DESC, cm.name ASC
-      LIMIT ${limit}
-    `;
-    const copy = catalogCopy(locale).common;
-    return rows.map((row) => {
-      let years: string | null = null;
-      if (row.y0 != null) {
-        const to = row.open ? copy.present : row.y1 != null ? String(row.y1) : null;
-        years = to ? `${row.y0} – ${to}` : copy.fromYear(row.y0);
-      }
-      return {
-        brand: displayName(row.brand),
-        brandSlug: slugify(row.brand),
-        name: displayName(row.model),
-        slug: slugify(row.model),
-        productCount: Number(row.products),
-        years,
-      };
-    });
-  },
-);
+/** Anii de fabricație ai fiecărui model cu piese, cele cu mai multe piese primele. */
+export const getModelYears = cache(async () => {
+  const rows = await prisma.$queryRaw<
+    { brand: string; model: string; y0: number; y1: number | null; open: boolean }[]
+  >`
+    SELECT b.name AS brand, cm.name AS model,
+      MIN(vf."yearStart") AS y0,
+      MAX(COALESCE(vf."yearEnd", vf."yearStart")) AS y1,
+      BOOL_OR(vf."yearOpenEnded") AS open
+    FROM "CarModel" cm
+    JOIN "Brand" b ON b.id = cm."brandId"
+    JOIN "VehicleFitment" vf ON vf."carModelId" = cm.id
+    JOIN "ProductFitment" pf ON pf."fitmentId" = vf.id
+    WHERE vf."yearStart" IS NOT NULL
+    GROUP BY b.name, cm.name
+    ORDER BY COUNT(DISTINCT pf."productId") DESC, cm.name ASC
+  `;
+  return rows.map((row) => ({
+    brand: displayName(row.brand),
+    brandSlug: slugify(row.brand),
+    name: displayName(row.model),
+    slug: slugify(row.model),
+    from: row.y0,
+    to: row.open ? new Date().getFullYear() : (row.y1 ?? row.y0),
+  }));
+});
 
 export type VehicleIndexBrand = {
   name: string;
@@ -491,7 +470,8 @@ function getSearchIndex(): Promise<SearchIndex> {
 }
 
 async function loadSearchIndex(): Promise<SearchIndex> {
-  const [products, fitments] = await Promise.all([
+  const [photoOf, products, fitments] = await Promise.all([
+    getPhotoOf(),
     prisma.product.findMany({
       select: {
         id: true,
@@ -517,6 +497,8 @@ async function loadSearchIndex(): Promise<SearchIndex> {
     }),
   ]);
   const byId = new Map(fitments.map((fitment) => [fitment.id, fitment]));
+  // Căutarea arată primele 80 de potriviri: cele cu poză să fie printre ele.
+  products.sort(photosFirst(({ id, externalCode }) => photoOf({ id, code: externalCode })));
   return products.map((product) => {
     const cars = [product.fitmentId, ...product.productFitments.map((entry) => entry.fitmentId)]
       .map((id) => byId.get(id))
@@ -546,8 +528,8 @@ export async function searchPublicProducts(
   const products = await prisma.product.findMany({
     where: { id: { in: ids } },
     include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
-    orderBy: { description: "asc" },
   });
+  products.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   return products.map((product) => ({
     ...localizePublicProduct(product, locale),
     type: localizedValue(locale, product.type.name, product.type.nameRu),

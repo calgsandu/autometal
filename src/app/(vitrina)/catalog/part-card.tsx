@@ -1,15 +1,15 @@
 import Link from "next/link";
 import Image from "next/image";
-import { productImage } from "@/lib/vitrina/images";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
 
 /**
  * Cardul unei piese din vitrină (model, căutare, „alte piese”). Toate cardurile
- * au aceeași formă — zonă de imagine fixă, apoi cod, denumire, compatibilitate, preț —
+ * au aceeași formă — zonă de imagine fixă, apoi denumire, cod, compatibilitate, preț —
  * ca grila să stea dreaptă și când doar unele piese au poză. Fără etichete,
  * puncte sau contoare: doar textul de care are nevoie cumpărătorul.
  */
-export function PartCard({
+export async function PartCard({
   locale,
   part,
   meta,
@@ -28,17 +28,16 @@ export function PartCard({
   meta?: string;
   priority?: boolean;
 }) {
-  const image = productImage(part.code, part.id);
+  const image = (await getPhotoOf())(part);
   const subtitle = meta ?? part.fitLabel;
   const copy = catalogCopy(locale).common;
 
   return (
     <Link
       href={catalogHref(locale, `/piesa/${part.id}`)}
-      data-stagger
-      className="group flex h-full flex-col overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) transition-colors hover:border-(--c-accent)/50"
+      className="group flex h-full flex-col overflow-hidden rounded-lg bg-white transition-shadow hover:shadow-[0_0_0_3px_var(--c-accent)]"
     >
-      <div className="relative aspect-[4/3] overflow-hidden border-b border-(--c-line-2) bg-white">
+      <div className="relative aspect-[3/2] overflow-hidden bg-white md:aspect-[4/3]">
         {image ? (
           <Image
             src={image}
@@ -46,26 +45,22 @@ export function PartCard({
             fill
             priority={priority}
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-            className="object-contain p-3"
+            className="object-contain p-2.5 md:p-3"
           />
         ) : (
           <PartPlaceholder locale={locale} />
         )}
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <p className="truncate font-mono text-xs text-(--c-muted)">{part.code ?? "—"}</p>
-        <p className="mt-1 line-clamp-2 text-[15px] font-medium leading-snug text-(--c-ink) group-hover:text-(--c-accent)">
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-2 md:p-4">
+        <p className="line-clamp-2 text-base font-semibold leading-snug text-(--c-ink) group-hover:text-(--c-accent) md:text-lg md:leading-snug">
           {part.description}
         </p>
-        <div className="mt-auto pt-2">
-          {subtitle ? (
-            <p className="line-clamp-1 text-[13px] text-(--c-muted-2)">{subtitle}</p>
-          ) : null}
-          {part.isLocal ? (
-            <p className="mt-1 text-[13px] text-(--c-muted)">{copy.local}</p>
-          ) : null}
+        <div className="mt-auto pt-1.5 text-sm md:pt-2 md:text-[0.9375rem] text-(--c-muted)">
+          {part.code ? <p className="truncate">{part.code}</p> : null}
+          {subtitle ? <p className="line-clamp-1">{subtitle}</p> : null}
+          {part.isLocal ? <p>{copy.local}</p> : null}
           {part.priceLei != null ? (
-            <p className="mt-2 text-[17px] font-semibold tabular-nums text-(--c-ink)">
+            <p className="mt-2 text-lg font-bold tabular-nums text-(--c-ink)">
               {copy.price(part.priceLei)}
             </p>
           ) : null}
@@ -87,7 +82,7 @@ export function PartPlaceholder({ locale }: { locale: CatalogLocale }) {
           height={48}
           className="h-9 w-auto opacity-[0.18] grayscale"
         />
-        <span className="text-xs text-(--c-faint)">{catalogCopy(locale).common.noPhoto}</span>
+        <span className="text-sm text-(--c-muted-2)">{catalogCopy(locale).common.noPhoto}</span>
       </div>
     </div>
   );

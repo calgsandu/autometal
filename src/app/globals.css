@@ -509,10 +509,196 @@ details > summary svg {
   }
 }
 
-@keyframes vitrina-marquee {
-  to {
-    transform: translateX(-50%);
+/*
+ * Vitrina publică: tablă, oțel și albastru închis. Paleta rescrie variabilele
+ * comune doar în interiorul ei, deci CRM-ul rămâne neatins.
+ */
+/* Tot site-ul crește și scade din rădăcina în rem: ~13px pe telefon, 16px pe
+   laptop, mai mult pe monitoarele mari. În procente, ca să respecte mărimea de
+   text aleasă de vizitator în browser. */
+:root:has(.vitrina) {
+  font-size: clamp(81%, 73% + 0.337vw, 100%);
+}
+
+@media (min-width: 1700px) {
+  :root:has(.vitrina) {
+    font-size: min(0.94vw, 137%);
   }
+}
+
+/* Sub 16px, iPhone-ul mărește singur pagina când atingi un câmp. */
+@media (pointer: coarse) {
+  .vitrina :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+.vitrina {
+  /* Textul mic nu coboară sub cât se citește ușor pe telefon. */
+  --text-xs: max(0.75rem, 11px);
+  --text-sm: max(0.875rem, 12px);
+  --c-bg: #e8ebee;
+  --c-surface: #ffffff;
+  --c-surface-2: #f3f5f7;
+  --c-hover: #edf0f3;
+  --c-line-2: #e0e5ea;
+  --c-line: #d2d9e0;
+  --c-line-strong: #aeb8c3;
+  --c-ink: #131a26;
+  --c-ink-2: #2a3346;
+  --c-muted: #4a5565;
+  --c-muted-2: #5d6877;
+  --c-faint: #8c97a5;
+  --c-accent: #1c49c8;
+  --c-accent-hover: #153a9f;
+  --c-deep: #0c1c45;
+  --neon-border: var(--c-line);
+  --neon-radius: 0.25rem;
+  font-family: var(--font-vitrina), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.0625rem;
+}
+
+.vitrina :focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: 3px;
+}
+
+.v-blue :focus-visible,
+.v-steel :focus-visible {
+  outline-color: #fff;
+}
+
+/* Titlurile fără clasă proprie (ecranele 404 și eroare) iau tot stilul vitrinei. */
+.v-display,
+:where(.vitrina h1, .vitrina h2) {
+  font-stretch: 82%;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+.vitrina :is(.button-primary, .button-secondary) {
+  border-radius: 0.25rem;
+}
+
+/* Studioul foto din spatele mașinii: lumină pe perete, podea mai închisă. */
+.v-studio {
+  background: radial-gradient(75% 85% at 50% 58%, #2c509e 0%, #18346f 50%, var(--c-deep) 100%);
+}
+
+/* Scena cu mașina: aceeași înălțime pentru toate, fiecare mașină la scara ei. */
+.v-stage {
+  --wide: 97vw;
+  height: calc(var(--wide) * 0.46 + 1.75rem);
+  padding-bottom: 1rem;
+  background: linear-gradient(180deg, transparent 86%, rgb(5 12 32 / 0.5) 86.5%, rgb(5 12 32 / 0.15) 100%);
+}
+
+.v-car {
+  width: calc(var(--wide) * var(--w));
+}
+
+@media (min-width: 768px) {
+  .v-stage {
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 30.5rem) * 2.2), 72rem);
+  }
+}
+
+.v-shadow {
+  position: absolute;
+  inset: auto 1% -2.2% 1%;
+  height: 7%;
+  border-radius: 50%;
+  background: rgb(3 8 24 / 0.75);
+  filter: blur(10px);
+}
+
+.v-metal {
+  filter: drop-shadow(0 0 1px rgb(10 14 22 / 0.7));
+}
+
+/* O dungă de lumină trece peste panou după ce s-a așezat. */
+.v-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.75) 50%, transparent 62%) 130% 0 / 300% 100% no-repeat;
+  mask-size: 100% 100%;
+}
+
+/* Șina de oțel de care atârnă piesele: profil laminat, luminat de sus. */
+.v-beam {
+  height: 12px;
+  background: linear-gradient(180deg, #8b949f, #5b646f 2px, #434b56 8px, #20262e 10px, #343b45);
+  box-shadow: 0 3px 6px rgb(18 26 43 / 0.25);
+}
+
+/* Panou grafit, cu o nervură presată la margini. */
+.v-steel {
+  background: linear-gradient(180deg, #232b38, #181e29);
+}
+
+.v-rib {
+  height: 6px;
+  background: linear-gradient(180deg, #0e131b, #0e131b 2px, #465163 3px, #2b3443);
+}
+
+/* Titlul se luminează odată cu derularea, rând cu rând; fără suport, e deja alb. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v-write {
+      /* Fundalul cuprinde și virgulele de sub ș și ț. */
+      margin-bottom: -0.25em;
+      padding-bottom: 0.25em;
+      background: linear-gradient(90deg, #fff 48%, rgb(255 255 255 / 0.2) 52%) 0 0 / 210% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: v-write linear both;
+      animation-timeline: view();
+      animation-range: entry 70% cover 36%;
+    }
+    .v-write + .v-write {
+      animation-range: entry 130% cover 46%;
+    }
+  }
+}
+
+@keyframes v-write {
+  from {
+    background-position-x: 100%;
+  }
+  to {
+    background-position-x: 0;
+  }
+}
+
+.v-range {
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.v-range::-webkit-slider-runnable-track {
+  height: 100%;
+  background: linear-gradient(#fff, #fff) no-repeat 0 calc(100% - 10px) / 100% 2px;
+}
+
+.v-range::-moz-range-track {
+  height: 100%;
+  background: linear-gradient(#fff, #fff) no-repeat 0 calc(100% - 10px) / 100% 2px;
+}
+
+.v-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 100%;
+  background: linear-gradient(#fff, #fff) no-repeat 50% 100% / 4px 21px;
+}
+
+.v-range::-moz-range-thumb {
+  width: 22px;
+  height: 100%;
+  border: 0;
+  background: linear-gradient(#fff, #fff) no-repeat 50% 100% / 4px 21px;
 }
 
 /* Listă compactă în rând de tabel (casă, plată): arată ca eticheta, cu săgeată. */
@@ -751,7 +937,7 @@ details > summary svg {
     padding-inline: 1.25rem;
   }
 
-  .crm-table td :is(button, a).size-8 {
+  .crm-table td :is(button, a, label).size-8 {
     width: 1.625rem;
     height: 1.625rem;
   }

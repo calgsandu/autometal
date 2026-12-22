@@ -2,8 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getProductDetails } from "@/lib/vitrina/queries";
-import { productImage } from "@/lib/vitrina/images";
-import { Reveal, StaggerGroup } from "../../motion";
+import { getPhotoOf } from "@/lib/vitrina/photos";
+import { StaggerGroup } from "../../motion";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -52,7 +52,7 @@ export default async function ProductPage({
   const product = await getProductDetails(id, locale);
   if (!product) notFound();
 
-  const realImage = productImage(product.code, product.id);
+  const realImage = (await getPhotoOf())(product);
   const modelHref = catalogHref(locale, `/${product.brand.slug}/${product.model.slug}`);
 
   const specs: [string, ReactNode][] = [
@@ -93,124 +93,113 @@ export default async function ProductPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
       ) : null}
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-28 md:pt-32">
-        <Reveal>
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-(--c-muted)">
-            <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
-              {copy.common.catalog}
-            </Link>
-            <span aria-hidden className="text-(--c-faint)">/</span>
-            <Link
-              href={catalogHref(locale, `/${product.brand.slug}`)}
-              className="transition-colors hover:text-(--c-ink)"
-            >
-              {product.brand.name}
-            </Link>
-            <span aria-hidden className="text-(--c-faint)">/</span>
-            <Link href={modelHref} className="transition-colors hover:text-(--c-ink)">
-              {product.model.name}
-            </Link>
-          </nav>
-        </Reveal>
+      <section className="mx-auto max-w-7xl px-5 pb-16 pt-24 sm:px-8 md:pb-24 md:pt-28">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-(--c-muted)">
+          <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
+            {copy.common.catalog}
+          </Link>
+          <span aria-hidden className="text-(--c-faint)">/</span>
+          <Link
+            href={catalogHref(locale, `/${product.brand.slug}`)}
+            className="transition-colors hover:text-(--c-ink)"
+          >
+            {product.brand.name}
+          </Link>
+          <span aria-hidden className="text-(--c-faint)">/</span>
+          <Link href={modelHref} className="transition-colors hover:text-(--c-ink)">
+            {product.model.name}
+          </Link>
+        </nav>
 
-        <div className="mt-8 grid grid-cols-1 gap-8 md:mt-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
-          <Reveal className="relative">
-            <div
-              className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-white"
-            >
-              {realImage ? (
-                <Image
-                  src={realImage}
-                  alt={product.description}
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  className="object-contain p-6 md:p-10"
-                />
-              ) : (
-                <PartPlaceholder locale={locale} />
-              )}
+        <div className="mt-5 grid grid-cols-1 gap-5 md:mt-8 md:gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+          {/* Poza atârnă pe aceeași șină ca piesele de pe prima pagină. */}
+          <div className="relative">
+            <div aria-hidden className="v-beam absolute -left-[50vw] right-0 top-0 max-lg:-right-[50vw]" />
+            <div className="relative pt-11">
+              <span aria-hidden className="absolute left-[22%] top-3 h-8 w-px bg-[#59626f]" />
+              <span aria-hidden className="absolute right-[22%] top-3 h-8 w-px bg-[#59626f]" />
+              <div className="relative aspect-[8/5] overflow-hidden rounded-lg bg-white md:aspect-[4/3]">
+                {realImage ? (
+                  <Image
+                    src={realImage}
+                    alt={product.description}
+                    fill
+                    priority
+                    sizes="(min-width: 1024px) 55vw, 100vw"
+                    className="object-contain p-5 md:p-10"
+                  />
+                ) : (
+                  <PartPlaceholder locale={locale} />
+                )}
+              </div>
             </div>
-          </Reveal>
+          </div>
 
-          <Reveal delay={0.1}>
-            <h1 className="text-[1.75rem] font-medium leading-tight tracking-tight md:text-[2.5rem]">
-              {product.description}
-            </h1>
-            <p className="mt-2 text-[15px] text-(--c-muted)">
-              {copy.product.code} <span className="font-mono text-(--c-ink)">{product.code ?? "—"}</span>
+          <div>
+            <h1 className="v-display text-[clamp(2.1rem,4vw,3.5rem)] leading-[1.02]">{product.description}</h1>
+            <p className="mt-2 text-lg text-(--c-muted) md:mt-4 md:text-xl">
+              {product.code ? (
+                <>
+                  {copy.product.code} <span className="font-semibold text-(--c-ink)">{product.code}</span>
+                </>
+              ) : null}
+              {product.isLocal ? <span className="block">{copy.common.local}</span> : null}
             </p>
-            {product.isLocal ? (
-              <p className="mt-1 text-[15px] text-(--c-muted)">{copy.common.local}</p>
-            ) : null}
 
             {product.priceLei != null ? (
               <div className="mt-6">
-                <p className="text-[2rem] font-semibold leading-none tracking-tight tabular-nums">
-                  {copy.common.price(product.priceLei)}
-                </p>
+                <p className="v-display text-5xl leading-none tabular-nums">{copy.common.price(product.priceLei)}</p>
                 {product.pairPriceLei != null ? (
-                  <p className="mt-2 text-[15px] text-(--c-muted)">
+                  <p className="mt-2 text-(--c-muted)">
                     {copy.product.pairPrice(copy.common.price(product.pairPriceLei))}
                   </p>
                 ) : null}
               </div>
             ) : null}
 
-            <dl className="mt-6 divide-y divide-(--c-line) rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) text-[15px]">
+            <dl className="mt-5 divide-y divide-(--c-line) border-y border-(--c-line)">
               {specs.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-6 px-5 py-3.5">
+                <div key={label} className="flex justify-between gap-6 py-2.5 md:py-3.5">
                   <dt className="shrink-0 text-(--c-muted)">{label}</dt>
-                  <dd className="text-right font-medium">{value}</dd>
+                  <dd className="text-right font-semibold">{value}</dd>
                 </div>
               ))}
             </dl>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
               <a
                 href={STORE.phoneHref}
-                className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+                className="v-display whitespace-nowrap rounded-lg bg-(--c-accent) px-5 py-3.5 text-xl leading-none text-white md:px-7 md:py-4 md:text-2xl transition-colors hover:bg-(--c-accent-hover)"
               >
                 {copy.common.call} {STORE.phone}
               </a>
-              <Link
-                href={modelHref}
-                className="rounded-full border border-(--c-line-strong) bg-(--c-surface) px-6 py-3 text-sm font-medium transition-colors hover:bg-(--c-hover)"
-              >
-                {copy.product.allPartsFor(product.model.name)}
-              </Link>
-            </div>
-            <p className="mt-5 text-[15px] text-(--c-muted)">
-              {STORE.street}, {STORE.city}.{" "}
               <a
                 href={STORE.mapsUrl}
                 target="_blank"
                 rel="noopener"
-                className="whitespace-nowrap font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
+                className="font-semibold underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
               >
-                {copy.common.directions}
+                {copy.shop.address}
               </a>
-            </p>
-          </Reveal>
+            </div>
+          </div>
         </div>
       </section>
 
       {product.related.length > 0 ? (
-        <section className="mx-auto max-w-6xl border-t border-(--c-line) px-6 pb-20 pt-12 md:pb-24">
-          <Reveal>
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
-              <h2 className="text-[1.375rem] font-medium tracking-tight md:text-2xl">
-                {copy.product.otherPartsFor} {product.brand.name} {product.model.name}
-              </h2>
-              <Link
-                href={modelHref}
-                className="text-sm font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
-              >
-                {copy.common.all} →
-              </Link>
-            </div>
-          </Reveal>
-          <StaggerGroup className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <section className="mx-auto max-w-7xl px-5 pb-12 sm:px-8 md:pb-28">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
+            <h2 className="v-display text-[1.75rem] leading-none md:text-5xl">
+              {copy.product.otherPartsFor} {product.brand.name} {product.model.name}
+            </h2>
+            <Link
+              href={modelHref}
+              className="text-lg font-semibold underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
+            >
+              {copy.common.all}
+            </Link>
+          </div>
+          <StaggerGroup className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
             {product.related.map((entry) => (
               <PartCard key={entry.id} locale={locale} part={entry} meta={entry.type} />
             ))}

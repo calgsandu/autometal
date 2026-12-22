@@ -41,12 +41,10 @@ export default async function SearchPage({
   const showroom = hits.length === 0 ? await getShowroomData(locale) : null;
 
   return (
-    <section className="mx-auto max-w-6xl px-6 pb-24 pt-28 md:pt-36">
+    <section className="mx-auto max-w-7xl px-5 pb-14 pt-20 sm:px-8 md:pb-24 md:pt-32">
       <div className="max-w-3xl">
-        <h1 className="text-[1.625rem] font-medium leading-tight tracking-tight lg:text-[2rem]">
-          {copy.search.title}
-        </h1>
-        <p className="mt-1.5 text-[15px] text-(--c-muted)">{copy.search.description}</p>
+        <h1 className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.search.title}</h1>
+        <p className="mt-3 text-lg text-(--c-muted)">{copy.search.description}</p>
         <div className="mt-6">
           <Suspense>
             <SearchBox key={query} locale={locale} />
@@ -55,13 +53,13 @@ export default async function SearchPage({
       </div>
 
       {query && hits.length === 0 ? (
-        <p className="mt-8 text-[15px] text-(--c-muted)" aria-live="polite">
+        <p className="mt-8 text-lg text-(--c-muted)" aria-live="polite">
           {copy.search.noResultsFor(query)}
         </p>
       ) : null}
 
       {hits.length > 0 ? (
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-2.5 md:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {hits.map((hit, index) => (
             <PartCard
               key={hit.id}
@@ -75,15 +73,15 @@ export default async function SearchPage({
       ) : null}
 
       {showroom ? (
-        <div className="mt-12 space-y-12 border-t border-(--c-line) pt-10">
+        <div className="mt-9 space-y-9 md:mt-14 md:space-y-14">
           <div>
-            <h2 className="text-lg font-medium tracking-tight">{copy.search.tryCategory}</h2>
-            <div className="mt-3 grid grid-cols-2 gap-x-8 border-t border-(--c-line) sm:grid-cols-3 lg:grid-cols-4">
+            <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryCategory}</h2>
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2.5 md:gap-x-7 md:gap-y-3 md:text-lg">
               {showroom.types.slice(0, 16).map((type) => (
                 <Link
                   key={type.slug}
                   href={`${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(type.name)}`}
-                  className="truncate border-b border-(--c-line) py-3 text-[15px] transition-colors hover:text-(--c-accent)"
+                  className="font-medium underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
                 >
                   {type.name}
                 </Link>
@@ -91,8 +89,8 @@ export default async function SearchPage({
             </div>
           </div>
           <div>
-            <h2 className="text-lg font-medium tracking-tight">{copy.search.tryBrand}</h2>
-            <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+            <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryBrand}</h2>
+            <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-2 md:mt-5 md:grid-cols-6 md:gap-3">
               {showroom.brands.map((brand) => {
                 const logo = brandLogo(brand.slug);
                 return (
@@ -100,7 +98,7 @@ export default async function SearchPage({
                     key={brand.slug}
                     href={catalogHref(locale, `/${brand.slug}`)}
                     title={brand.name}
-                    className="group flex h-20 flex-col items-center justify-center gap-1.5 rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) p-3 transition-colors hover:border-(--c-accent)/50"
+                    className="flex h-18 flex-col items-center justify-center gap-1.5 rounded-lg bg-white p-1.5 md:h-24 md:gap-2 md:p-3 transition-shadow hover:shadow-[0_0_0_3px_var(--c-accent)]"
                   >
                     {logo ? (
                       <Image
@@ -111,7 +109,7 @@ export default async function SearchPage({
                         className="h-7 w-full object-contain"
                       />
                     ) : null}
-                    <span className="max-w-full truncate text-xs font-medium text-(--c-muted) group-hover:text-(--c-accent)">
+                    <span className="max-w-full truncate text-sm font-semibold">
                       {brand.name}
                     </span>
                   </Link>

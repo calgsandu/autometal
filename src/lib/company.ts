@@ -29,8 +29,6 @@ export const COMPANY = {
 export const STORE = {
   phone: "068 677 885",
   phoneHref: "tel:+37368677885",
-  street: "Calea Orheiului 112, buticul 110A",
-  city: "Chișinău",
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
 } as const;
 

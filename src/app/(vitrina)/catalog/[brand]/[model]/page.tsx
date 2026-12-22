@@ -2,9 +2,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getModelData } from "@/lib/vitrina/queries";
-import { modelImage } from "@/lib/vitrina/images";
-import { Reveal, StaggerGroup } from "../../motion";
+import { modelImage, photosFirst } from "@/lib/vitrina/images";
+import { getPhotoOf } from "@/lib/vitrina/photos";
+import { StaggerGroup } from "../../motion";
 import { PartCard } from "../../part-card";
+import { Strip } from "../../strip";
 import type { Metadata } from "next";
 import {
   catalogCopy,
@@ -51,7 +53,10 @@ export default async function ModelPage({
     getRequestCatalogLocale(),
   ]);
   const copy = catalogCopy(locale);
-  const data = await getModelData(brandSlug, modelSlug, locale);
+  const [photoOf, data] = await Promise.all([
+    getPhotoOf(),
+    getModelData(brandSlug, modelSlug, locale),
+  ]);
   if (!data) notFound();
 
   // Un tip necunoscut în URL (link vechi) arată toate piesele, nu o pagină goală.
@@ -62,20 +67,21 @@ export default async function ModelPage({
   const hrefFor = (nextTip: string | null) =>
     nextTip ? `${base}?tip=${encodeURIComponent(nextTip)}` : base;
   const activeTip = selected.length > 0 ? tip : undefined;
-  // Filtrele sunt taburi de text cu linie sub cel activ, nu pastile.
+  // Filtrele sunt taburi de text cu linie sub cel activ, nu pastile. Linia e umbră:
+  // `border-transparent` nu trece de regula nelayerizată din UI-ul Neon Auth.
   const tab = (active: boolean) =>
-    `-mb-px shrink-0 whitespace-nowrap border-b-2 py-3.5 text-[15px] transition-colors ${
+    `block whitespace-nowrap py-4 font-semibold transition-colors ${
       active
-        ? "border-(--c-accent) font-medium text-(--c-ink)"
-        : "border-transparent text-(--c-muted) hover:text-(--c-ink)"
+        ? "text-(--c-ink) shadow-[inset_0_-4px_0_var(--c-accent)]"
+        : "text-(--c-muted) hover:text-(--c-ink)"
     }`;
 
   return (
     <>
-      <section className="border-b border-(--c-line)">
-        <div className="mx-auto grid max-w-6xl items-center gap-8 px-6 pb-12 pt-28 md:grid-cols-[1.1fr_1fr] md:pb-16 md:pt-32">
-          <Reveal>
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-(--c-muted)">
+      <section className="bg-white">
+        <div className="mx-auto grid max-w-7xl grid-cols-[1.15fr_1fr] items-center gap-4 px-5 pb-5 pt-18 sm:px-8 md:gap-10 md:pb-12 md:pt-28">
+          <div className="only:col-span-full">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-(--c-muted)">
               <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
                 {copy.common.catalog}
               </Link>
@@ -87,62 +93,56 @@ export default async function ModelPage({
                 {data.brand.name}
               </Link>
             </nav>
-            <h1 className="mt-3 text-[2rem] font-medium leading-tight tracking-tight md:text-5xl">
+            <h1 className="v-display mt-2 text-[clamp(1.95rem,5.6vw,5rem)] leading-[0.98] md:mt-3">
               {data.brand.name} {data.model.name}
             </h1>
-            <p className="mt-2 text-base text-(--c-muted)">
+            <p className="mt-2 text-lg text-(--c-muted) md:mt-3 md:text-xl">
               {data.model.years ?? copy.common.allYears}
             </p>
-          </Reveal>
+          </div>
           {photo ? (
-            <Reveal delay={0.1}>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-(--c-surface)">
-                <Image
-                  src={photo}
-                  alt={`${data.brand.name} ${data.model.name}`}
-                  fill
-                  priority
-                  sizes="(min-width: 768px) 45vw, 100vw"
-                  className="object-cover"
-                />
-              </div>
-            </Reveal>
+            <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-(--c-surface-2)">
+              <Image
+                src={photo}
+                alt={`${data.brand.name} ${data.model.name}`}
+                fill
+                priority
+                sizes="45vw"
+                className="object-cover"
+              />
+            </div>
           ) : null}
         </div>
       </section>
 
-      <div className="sticky top-16 z-30 border-b border-(--c-line) bg-(--c-bg)/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-6 px-6">
-          <nav
-            aria-label={copy.model.categories}
-            className="flex min-w-0 flex-1 gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            <Link href={hrefFor(null)} className={tab(!activeTip)} scroll={false}>
-              {copy.common.all}
-            </Link>
-            {data.groups.map((group) => (
-              <Link
-                key={group.slug}
-                href={hrefFor(group.slug)}
-                className={tab(activeTip === group.slug)}
-                scroll={false}
-              >
-                {group.type}
-              </Link>
-            ))}
+      <div className="sticky top-16 z-30 border-y border-(--c-line) bg-white">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 sm:px-8">
+          <nav aria-label={copy.model.categories} className="min-w-0 flex-1">
+            <Strip locale={locale} listClassName="gap-6">
+              <li className="shrink-0">
+                <Link href={hrefFor(null)} className={tab(!activeTip)} scroll={false}>
+                  {copy.common.all}
+                </Link>
+              </li>
+              {data.groups.map((group) => (
+                <li key={group.slug} className="shrink-0">
+                  <Link href={hrefFor(group.slug)} className={tab(activeTip === group.slug)} scroll={false}>
+                    {group.type}
+                  </Link>
+                </li>
+              ))}
+            </Strip>
           </nav>
         </div>
       </div>
 
-      <section className="mx-auto max-w-6xl px-6 pb-20 pt-10 md:pb-24 md:pt-12">
-        <div className="space-y-12 md:space-y-16">
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-7 sm:px-8 md:pb-28 md:pt-14">
+        <div className="space-y-9 md:space-y-16">
           {activeGroups.map((group) => (
             <div key={group.slug} id={group.slug} className="scroll-mt-36">
-              <Reveal>
-                <h2 className="text-[1.375rem] font-medium tracking-tight md:text-2xl">{group.type}</h2>
-              </Reveal>
-              <StaggerGroup className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                {group.products.map((product) => (
+              <h2 className="v-display text-[1.75rem] leading-none md:text-5xl">{group.type}</h2>
+              <StaggerGroup className="mt-4 grid grid-cols-2 gap-2.5 md:mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                {group.products.toSorted(photosFirst(photoOf)).map((product) => (
                   <PartCard key={product.id} locale={locale} part={product} />
                 ))}
               </StaggerGroup>

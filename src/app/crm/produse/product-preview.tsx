@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Car, ShoppingCart, Warehouse } from "lucide-react";
 import { AddToStickersButton } from "@/app/catalog/add-to-stickers";
+import { ProductPhoto } from "@/app/catalog/product-photo";
 import { CopyCode } from "@/app/components/copy-code";
 import { DrawerPortal } from "@/app/components/drawer-portal";
 import { drawerPanelClassName } from "@/app/components/operation-drawer";
@@ -20,6 +21,7 @@ export type ProductPreviewValue = {
   total: number;
   price: string | null;
   notes: string | null;
+  photo: string | null;
 };
 
 /**
@@ -114,6 +116,13 @@ export function ProductPreview({
                     ) : null}
                   </div>
                 </div>
+
+                <ProductPhoto
+                  productId={product.id}
+                  photo={product.photo}
+                  label={product.description}
+                  canModify={canModify}
+                />
 
                 <section className="crm-card">
                   <h3 className="flex items-center gap-2.5 border-b border-(--c-line-2) px-4 py-2.5 text-sm font-semibold text-(--c-ink)">

@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getBrandData, getShowroomData } from "@/lib/vitrina/queries";
 import { brandLogo, modelImage } from "@/lib/vitrina/images";
-import { Reveal, StaggerGroup } from "../motion";
+import { StaggerGroup } from "../motion";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
@@ -54,52 +54,39 @@ export default async function BrandPage({
 
   return (
     <>
-      <section className="border-b border-(--c-line)">
-        <div className="mx-auto max-w-6xl px-6 pb-10 pt-28 md:pb-14 md:pt-32">
-          <Reveal>
-            <nav aria-label="Breadcrumb" className="text-sm text-(--c-muted)">
-              <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
-                {copy.common.catalog}
-              </Link>
-            </nav>
-            <div className="mt-3 flex items-center gap-4">
-              {logo ? (
-                <span className="grid size-16 shrink-0 place-items-center rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) p-2.5 md:size-20">
-                  <Image
-                    src={logo}
-                    alt=""
-                    width={80}
-                    height={80}
-                    className="h-11 w-full object-contain md:h-14"
-                  />
-                </span>
-              ) : null}
-              <h1 className="text-[2rem] font-medium leading-tight tracking-tight md:text-5xl">
-                {brand.name}
-              </h1>
-            </div>
-          </Reveal>
+      <section className="bg-white">
+        <div className="mx-auto max-w-7xl px-5 pb-6 pt-20 sm:px-8 md:pb-12 md:pt-32">
+          <nav aria-label="Breadcrumb" className="text-(--c-muted)">
+            <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
+              {copy.common.catalog}
+            </Link>
+          </nav>
+          <div className="mt-3 flex items-center justify-between gap-6">
+            <h1 className="v-display min-w-0 text-[clamp(2.3rem,7vw,6rem)] leading-[0.95]">{brand.name}</h1>
+            {logo ? (
+              <Image src={logo} alt="" width={224} height={160} className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
+            ) : null}
+          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-10 md:pb-24 md:pt-12">
-        <StaggerGroup className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-12">
+        <StaggerGroup className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:gap-x-5 md:gap-y-9">
           {brand.models.map((model) => {
             const photo = modelImage(brand.slug, model.slug);
             return (
               <Link
                 key={model.slug}
                 href={catalogHref(locale, `/${brand.slug}/${model.slug}`)}
-                data-stagger
-                className="group flex flex-col overflow-hidden rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) transition-colors hover:border-(--c-accent)/50"
+                className="group flex flex-col"
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-(--c-surface-2)">
+                <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-white">
                   {photo ? (
                     <Image
                       src={photo}
                       alt={`${brand.name} ${model.name}`}
                       fill
-                      sizes="(min-width: 1024px) 33vw, 50vw"
+                      sizes="33vw"
                       className="object-cover"
                     />
                   ) : (
@@ -110,17 +97,17 @@ export default async function BrandPage({
                           alt=""
                           width={96}
                           height={64}
-                          className="h-12 w-auto object-contain opacity-20 grayscale"
+                          className="h-8 w-auto object-contain opacity-20 grayscale md:h-12"
                         />
                       ) : null}
                     </div>
                   )}
                 </div>
-                <div className="p-4">
-                  <p className="truncate text-[17px] font-medium tracking-tight group-hover:text-(--c-accent)">
+                <div className="pt-2 md:pt-3">
+                  <p className="v-display text-lg leading-[1.05] transition-colors group-hover:text-(--c-accent) md:text-3xl">
                     {model.name}
                   </p>
-                  <p className="mt-0.5 truncate text-[13px] text-(--c-muted-2)">
+                  <p className="mt-1 text-(--c-muted) max-md:text-sm">
                     {model.years ?? copy.common.allYears}
                   </p>
                 </div>

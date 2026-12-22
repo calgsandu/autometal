@@ -6,6 +6,7 @@ import { CopyCode } from "@/app/components/copy-code";
 import { LocalBadge } from "@/app/components/local-badge";
 import { CatalogFilters } from "@/app/catalog/catalog-filters";
 import { ProductDeleteButton } from "@/app/catalog/product-delete-button";
+import { ProductPhotoButton } from "@/app/catalog/product-photo";
 import { ProductFormDialog, type ProductFormValue } from "@/app/catalog/product-form-dialog";
 import { LabelPicker } from "@/app/catalog/label-picker";
 import { buildCompatibilityLines } from "@/lib/catalog/compatibility-display";
@@ -13,6 +14,7 @@ import { normalizeText, searchTerms } from "@/lib/catalog/search-text";
 import { getCatalogData, type CatalogSearchParams } from "@/lib/catalog/queries";
 import { crmCatalogPageHref, crmSectionHref } from "@/lib/crm/urls";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
+import { getPhotoOf, type PhotoOf } from "@/lib/vitrina/photos";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import {
@@ -165,8 +167,10 @@ async function ProductWorkspaceLoader({
   canModify: boolean;
   canSell: boolean;
 }) {
-  const catalog = await catalogPromise;
-  return <ProductWorkspace catalog={catalog} canModify={canModify} canSell={canSell} />;
+  const [catalog, photoOf] = await Promise.all([catalogPromise, getPhotoOf()]);
+  return (
+    <ProductWorkspace catalog={catalog} photoOf={photoOf} canModify={canModify} canSell={canSell} />
+  );
 }
 
 async function ProductHeaderAction({
@@ -189,10 +193,12 @@ async function ProductHeaderAction({
 
 function ProductWorkspace({
   catalog,
+  photoOf,
   canModify,
   canSell,
 }: {
   catalog: CatalogData;
+  photoOf: PhotoOf;
   canModify: boolean;
   canSell: boolean;
 }) {
@@ -246,6 +252,7 @@ function ProductWorkspace({
                     canModify={canModify}
                     canSell={canSell}
                     catalog={catalog}
+                    photo={photoOf({ id: product.id, code: product.externalCode })}
                     product={product}
                   />
                 ))}
@@ -312,11 +319,13 @@ function ProductRow({
   canModify,
   canSell,
   catalog,
+  photo,
   product,
 }: {
   canModify: boolean;
   canSell: boolean;
   catalog: CatalogData;
+  photo: string | null;
   product: CatalogProduct;
 }) {
   // Produsele vechi pot avea doar mașina principală, fără legături suplimentare.
@@ -395,7 +404,7 @@ function ProductRow({
         </div>
         {/* Click pe denumire deschide fișa cu stocul și compatibilitățile. */}
         <ProductPreview
-          product={toPreview(product, catalog, compatibilities)}
+          product={toPreview(product, catalog, compatibilities, photo)}
           canModify={canModify}
           canSell={canSell}
           editButton={
@@ -433,6 +442,7 @@ function ProductRow({
       {canModify ? (
         <TableCell align="right" className="max-lg:hidden lg:min-w-44">
           <div className="flex justify-end gap-1.5">
+            <ProductPhotoButton productId={product.id} photo={photo} />
             <ProductFormDialog
               brands={catalog.brands}
               models={catalog.models}
@@ -539,6 +549,7 @@ function toPreview(
   product: CatalogProduct,
   catalog: CatalogData,
   compatibilities: ReturnType<typeof buildCompatibilityLines>,
+  photo: string | null,
 ): ProductPreviewValue {
   const stocks = catalog.warehouses.map((warehouse) => ({
     id: warehouse.id,
@@ -559,5 +570,6 @@ function toPreview(
     total: stocks.reduce((sum, stock) => sum + stock.quantity, 0),
     price: product.salePriceLei != null ? `${formatMoney(product.salePriceLei)} lei` : null,
     notes: product.notes,
+    photo,
   };
 }

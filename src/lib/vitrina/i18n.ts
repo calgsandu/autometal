@@ -1,7 +1,43 @@
 export type CatalogLocale = "ro" | "ru";
 
 type CatalogDictionary = {
-  nav: { brands: string; categories: string; search: string };
+  nav: { brands: string; categories: string; shop: string; search: string };
+  garage: {
+    title: string;
+    lead: string;
+    chooseCar: string;
+    hint: string;
+    replace: (part: string) => string;
+    seePart: string;
+    done: string;
+    next: string;
+    previousPart: string;
+    nextPart: string;
+    otherCar: string;
+  };
+  story: {
+    title: string[];
+    text: string;
+    wallAlt: string;
+    pick: string;
+    all: string;
+    yearLabel: string;
+    yearModels: (count: number) => string;
+    drag: string;
+  };
+  shop: {
+    title: string;
+    address: string;
+    city: string;
+    place: string;
+    booth: (name: string) => string;
+    parking: string;
+    stadium: string;
+    turnLeft: string;
+    turnRight: string;
+    directions: string;
+    mapLabel: string;
+  };
   footer: {
     question: string;
     answer: string;
@@ -21,6 +57,8 @@ type CatalogDictionary = {
     price: (lei: number) => string;
     call: string;
     directions: string;
+    back: string;
+    forward: string;
   };
   model: {
     categories: string;
@@ -35,26 +73,7 @@ type CatalogDictionary = {
     allModels: string;
     show: string;
   };
-  home: {
-    title: string;
-    chooseBrand: string;
-    categoriesTitle: string;
-    categoriesLead: string;
-    brandsTitle: string;
-    brandsLead: string;
-    popularTitle: string;
-    popularLead: string;
-    allBrands: string;
-    quickSearch: string;
-    explainer: string;
-    warehouseAlt: string;
-    stats: {
-      products: string;
-      brands: string;
-      models: string;
-      categories: string;
-    };
-  };
+  home: { brandsTitle: string };
   search: {
     title: string;
     description: string;
@@ -108,7 +127,46 @@ type CatalogDictionary = {
 
 const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
   ro: {
-    nav: { brands: "Mărci", categories: "Categorii", search: "Caută o piesă" },
+    nav: { brands: "Mărci", categories: "Categorii", shop: "Magazinul", search: "Caută o piesă" },
+    garage: {
+      title: "Unde a ruginit?",
+      lead: "Piese de caroserie pentru mașina ta. Apasă pe rugină și vezi piesa nouă.",
+      chooseCar: "Alege mașina",
+      hint: "Apasă pe rugină",
+      replace: (part) => `Schimbă: ${part}`,
+      seePart: "Vezi piesa",
+      done: "Gata de drum.",
+      next: "Următoarea mașină",
+      previousPart: "Piesa din stânga",
+      nextPart: "Piesa din dreapta",
+      otherCar: "Ai altă mașină?",
+    },
+    story: {
+      title: ["Mașina ta are", "20 de ani? Și noi."],
+      text: "De 20 de ani vindem piese de caroserie.",
+      wallAlt: "Peretele cu piese din magazin: panouri, praguri și arce, cu mașina scrisă pe fiecare",
+      pick: "Alege de pe raft",
+      all: "Vezi toate piesele",
+      yearLabel: "Anul mașinii",
+      yearModels: (count) =>
+        count === 1
+          ? "Pentru un model din anul ăsta avem piese."
+          : `Pentru ${roCount(count, "model", "modele")} din anul ăsta avem piese.`,
+      drag: "Trage până la anul mașinii tale",
+    },
+    shop: {
+      title: "Vino la magazin",
+      address: "Calea Orheiului 112, buticele 110A\u00a0și\u00a0514",
+      city: "Chișinău",
+      place: "În piața de piese auto Autovaz, lângă Zikkurat. Parcarea e chiar la intrare.",
+      booth: (name) => `Buticul ${name}`,
+      parking: "Parcare",
+      stadium: "Stadion",
+      turnLeft: "Rotește macheta spre stânga",
+      turnRight: "Rotește macheta spre dreapta",
+      directions: "Pornește spre noi",
+      mapLabel: "Macheta zonei: buticele 110A și 514 în piața Autovaz, între Zikkurat și Calea Orheiului",
+    },
     footer: {
       question: "Nu găsești piesa?",
       answer: "Sună-ne și îți spunem dacă o avem.",
@@ -120,14 +178,16 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allYears: "toți anii",
       fromYear: (year) => `din ${year}`,
       present: "prezent",
-      parts: (count) => `${count} ${count === 1 ? "piesă" : "piese"}`,
-      models: (count) => `${count} ${count === 1 ? "model" : "modele"}`,
-      brands: (count) => `${count} ${count === 1 ? "marcă" : "mărci"}`,
+      parts: (count) => roCount(count, "piesă", "piese"),
+      models: (count) => roCount(count, "model", "modele"),
+      brands: (count) => roCount(count, "marcă", "mărci"),
       local: "Producție locală",
       noPhoto: "Fără fotografie",
       price: (lei) => `${catalogNumberFormat("ro").format(lei)} lei`,
       call: "Sună",
       directions: "Vezi pe hartă",
+      back: "Derulează la stânga",
+      forward: "Derulează la dreapta",
     },
     model: {
       categories: "Categorii de piese",
@@ -142,27 +202,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allModels: "Toate modelele",
       show: "Vezi piesele",
     },
-    home: {
-      title: "Piese de caroserie pentru mașina ta.",
-      chooseBrand: "Alege marca",
-      categoriesTitle: "Piese după categorie",
-      categoriesLead: "Caroserie, optică și accesorii, grupate pe tipuri.",
-      brandsTitle: "Alege marca mașinii",
-      brandsLead: "Vezi toate modelele și piesele disponibile pentru fiecare marcă.",
-      popularTitle: "Modele populare",
-      popularLead: "Microbuze, utilitare și autoturisme pentru care avem cele mai multe piese.",
-      allBrands: "Toate mărcile",
-      quickSearch: "Căutate des:",
-      explainer:
-        "Fiecare piesă din catalog e legată de model și anii de fabricație — alegi mașina și vezi exact ce avem pentru ea.",
-      warehouseAlt: "Depozitul MetalAuto",
-      stats: {
-        products: "repere în catalog",
-        brands: "mărci auto",
-        models: "modele acoperite",
-        categories: "categorii de piese",
-      },
-    },
+    home: { brandsTitle: "Alege marca mașinii" },
     search: {
       title: "Caută piesa potrivită.",
       description: "Scrie codul, denumirea piesei, marca sau modelul mașinii.",
@@ -218,7 +258,44 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
   },
   ru: {
-    nav: { brands: "Марки", categories: "Категории", search: "Найти деталь" },
+    nav: { brands: "Марки", categories: "Категории", shop: "Магазин", search: "Найти деталь" },
+    garage: {
+      title: "Где заржавело?",
+      lead: "Кузовные детали для вашего автомобиля. Нажмите на ржавчину и увидите новую деталь.",
+      chooseCar: "Выберите автомобиль",
+      hint: "Нажмите на ржавчину",
+      replace: (part) => `Заменить: ${part}`,
+      seePart: "Смотреть деталь",
+      done: "Можно ехать.",
+      next: "Следующая машина",
+      previousPart: "Деталь слева",
+      nextPart: "Деталь справа",
+      otherCar: "У вас другая машина?",
+    },
+    story: {
+      title: ["Вашей машине", "20 лет? Нам тоже."],
+      text: "Мы 20 лет продаём кузовные детали.",
+      wallAlt: "Стена с деталями в магазине: панели, пороги и арки, на каждой написана машина",
+      pick: "Выберите на стене",
+      all: "Смотреть все детали",
+      yearLabel: "Год автомобиля",
+      yearModels: (count) =>
+        `${count} ${russianPlural(count, "модель", "модели", "моделей")} этого года, и детали для них есть у нас.`,
+      drag: "Двигайте до года вашей машины",
+    },
+    shop: {
+      title: "Приезжайте в магазин",
+      address: "Calea Orheiului 112, бутики 110A\u00a0и\u00a0514",
+      city: "Кишинёв",
+      place: "На рынке автозапчастей Autovaz, рядом с Zikkurat. Парковка прямо у входа.",
+      booth: (name) => `Бутик ${name}`,
+      parking: "Парковка",
+      stadium: "Стадион",
+      turnLeft: "Повернуть макет влево",
+      turnRight: "Повернуть макет вправо",
+      directions: "Построить маршрут",
+      mapLabel: "Макет района: бутики 110A и 514 на рынке Autovaz, между Zikkurat и Calea Orheiului",
+    },
     footer: {
       question: "Не нашли нужную деталь?",
       answer: "Позвоните, и мы подскажем.",
@@ -238,6 +315,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       price: (lei) => `${catalogNumberFormat("ru").format(lei)} лей`,
       call: "Позвонить",
       directions: "Показать на карте",
+      back: "Прокрутить влево",
+      forward: "Прокрутить вправо",
     },
     model: {
       categories: "Категории деталей",
@@ -252,27 +331,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allModels: "Все модели",
       show: "Показать детали",
     },
-    home: {
-      title: "Кузовные детали для вашего автомобиля.",
-      chooseBrand: "Выбрать марку",
-      categoriesTitle: "Детали по категориям",
-      categoriesLead: "Кузов, оптика и аксессуары, сгруппированные по типам.",
-      brandsTitle: "Выберите марку автомобиля",
-      brandsLead: "Все модели и детали, доступные для каждой марки.",
-      popularTitle: "Популярные модели",
-      popularLead: "Микроавтобусы, коммерческие и легковые автомобили, для которых у нас больше всего деталей.",
-      allBrands: "Все марки",
-      quickSearch: "Часто ищут:",
-      explainer:
-        "Каждая деталь связана с моделью и годами выпуска — выберите автомобиль и сразу увидите подходящие позиции.",
-      warehouseAlt: "Склад MetalAuto",
-      stats: {
-        products: "позиций в каталоге",
-        brands: "автомобильных марок",
-        models: "моделей автомобилей",
-        categories: "категорий деталей",
-      },
-    },
+    home: { brandsTitle: "Выберите марку автомобиля" },
     search: {
       title: "Найдите подходящую деталь.",
       description: "Введите код, название детали, марку или модель автомобиля.",
@@ -370,6 +429,13 @@ export function localizedValue(
 
 export function catalogNumberFormat(locale: CatalogLocale) {
   return new Intl.NumberFormat(locale === "ru" ? "ru-MD" : "ro-MD");
+}
+
+/** „5 modele”, dar „97 de modele”: de la 20 în sus, româna cere „de”. */
+function roCount(count: number, one: string, many: string) {
+  if (count === 1) return `1 ${one}`;
+  const tail = count % 100;
+  return `${count} ${count === 0 || (tail > 0 && tail < 20) ? "" : "de "}${many}`;
 }
 
 function russianPlural(

@@ -7,7 +7,7 @@ import type { VehicleIndexBrand } from "@/lib/vitrina/queries";
 import { SearchBox } from "./cauta/search-box";
 
 const selectClass =
-  "h-12 w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-(--c-line) bg-(--c-surface) pl-4 pr-10 text-[15px] text-(--c-ink) outline-none transition-colors hover:border-(--c-line-strong) focus:border-(--c-accent)/70 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-14 w-full min-w-0 cursor-pointer appearance-none rounded-lg border-2 border-(--c-line-strong)! bg-white pl-4 pr-10 text-lg text-(--c-ink) outline-none transition-colors hover:border-(--c-muted)! focus:border-(--c-accent)! disabled:cursor-not-allowed disabled:opacity-50";
 
 function Chevron() {
   return (
@@ -27,7 +27,7 @@ function Chevron() {
 }
 
 /**
- * Căutarea din hero: întâi „Marcă → Model” (cum caută clientul o piesă de
+ * Căutarea de sub scena cu mașina: întâi „Marcă → Model” (cum caută clientul o piesă de
  * caroserie), iar pe al doilea tab căutarea liberă după cod sau denumire.
  */
 export function VehicleFinder({
@@ -45,15 +45,15 @@ export function VehicleFinder({
   const brand = brands.find((entry) => entry.slug === brandSlug);
 
   const tabClass = (active: boolean) =>
-    `-mb-px border-b-2 pb-2.5 pt-1 text-[15px] font-medium transition-colors ${
+    `pb-2 text-lg font-semibold transition-colors ${
       active
-        ? "border-(--c-accent) text-(--c-ink)"
-        : "border-transparent text-(--c-muted) hover:text-(--c-ink)"
+        ? "text-(--c-ink) shadow-[inset_0_-3px_0_var(--c-accent)]"
+        : "text-(--c-muted) hover:text-(--c-ink)"
     }`;
 
   return (
-    <div className="rounded-[1.25rem] bg-(--c-surface) p-3 text-left sm:p-4">
-      <div role="tablist" className="flex gap-6 border-b border-(--c-line) px-1">
+    <div>
+      <div role="tablist" className="flex gap-6">
         <button
           type="button"
           role="tab"
@@ -124,7 +124,7 @@ export function VehicleFinder({
           <button
             type="submit"
             disabled={!brandSlug}
-            className="h-12 rounded-full bg-(--c-accent) px-6 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover) disabled:cursor-not-allowed disabled:bg-(--c-accent)/45"
+            className="h-14 rounded-lg bg-(--c-accent) px-7 text-lg font-semibold text-white transition-colors hover:bg-(--c-accent-hover) disabled:cursor-not-allowed disabled:bg-(--c-accent)/45"
           >
             {copy.show}
           </button>
