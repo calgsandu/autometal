@@ -17,8 +17,8 @@ const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
 const FROM = -0.42;
 
 /** Macheta 3D a locului: se apropie de butic odată cu derularea și se rotește cu degetul sau cu mouse-ul. */
-export function Place({ locale }: { locale: CatalogLocale }) {
-  const copy = catalogCopy(locale).shop;
+export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLocale; heading?: "h1" | "h2" }) {
+  const { shop: copy, info } = catalogCopy(locale);
   const stage = useRef<HTMLDivElement>(null);
   const turn = useRef<(by: number) => void>(() => {});
   /** Fără WebGL arătăm aceeași machetă ca imagine. */
@@ -168,13 +168,31 @@ export function Place({ locale }: { locale: CatalogLocale }) {
       </div>
 
       <div className="relative bg-white px-5 py-8 sm:px-8 lg:absolute lg:bottom-10 lg:left-[max(2rem,calc(50vw-38rem))] lg:w-[27rem] lg:rounded-lg lg:p-8">
-        <h2 className="v-display text-3xl leading-none md:text-5xl">{copy.title}</h2>
+        <Heading className="v-display text-3xl leading-none md:text-5xl">{copy.title}</Heading>
         <p className="mt-3 text-lg leading-snug md:mt-5 md:text-xl">
           {copy.address}
           <br />
           {copy.city}
         </p>
         <p className="mt-2 text-(--c-muted) md:mt-3">{copy.place}</p>
+        {STORE.hours.length > 0 ? (
+          <dl className="mt-4 text-lg leading-snug">
+            <dt className="font-semibold">{info.hours}</dt>
+            {STORE.hours.map((row) => (
+              <dd key={row.label.ro} className="flex justify-between gap-6">
+                <span>{row.label[locale]}</span>
+                <span className="tabular-nums">
+                  {row.opens} – {row.closes}
+                </span>
+              </dd>
+            ))}
+          </dl>
+        ) : null}
+        {STORE.email ? (
+          <a href={`mailto:${STORE.email}`} className="mt-4 block text-lg font-semibold underline underline-offset-4">
+            {STORE.email}
+          </a>
+        ) : null}
         <div className="mt-5 flex flex-wrap gap-2.5 md:mt-7 md:gap-3">
           <a
             href={DIRECTIONS}

@@ -5,7 +5,8 @@ import { getProductDetails, type ProductDetails } from "@/lib/vitrina/queries";
 import { modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { slugify } from "@/lib/vitrina/slug";
-import { PartCard, PartPlaceholder } from "../../part-card";
+import { PartCard } from "../../part-card";
+import { NoPhoto } from "../../tile";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { STORE } from "@/lib/store";
@@ -118,9 +119,7 @@ export default async function ProductPage({
                   className="v-part object-contain"
                 />
               ) : (
-                <div className="absolute inset-0 overflow-hidden rounded-lg">
-                  <PartPlaceholder locale={locale} />
-                </div>
+                <NoPhoto />
               )}
             </div>
 
@@ -156,8 +155,8 @@ export default async function ProductPage({
                   <span className="block text-lg font-semibold leading-snug transition-colors group-hover:text-(--c-accent) md:text-xl">
                     {car ?? product.model.name}
                   </span>
-                  {car ? (
-                    <span className="block text-(--c-muted) md:text-lg">{product.years ?? copy.common.allYears}</span>
+                  {car && product.years ? (
+                    <span className="block text-(--c-muted) md:text-lg">{product.years}</span>
                   ) : null}
                 </span>
               </Link>
@@ -208,9 +207,9 @@ export default async function ProductPage({
               {copy.common.all}
             </Link>
           </div>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+          <div className="mt-5 grid grid-cols-2 gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-8 md:mt-8 lg:grid-cols-4">
             {product.related.map((entry) => (
-              <PartCard key={entry.id} locale={locale} part={entry} meta={entry.type} />
+              <PartCard key={entry.id} locale={locale} part={entry} note={entry.code} />
             ))}
           </div>
         </section>

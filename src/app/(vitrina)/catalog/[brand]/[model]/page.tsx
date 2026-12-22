@@ -2,79 +2,91 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getModelData } from "@/lib/vitrina/queries";
-import { modelImage, photosFirst } from "@/lib/vitrina/images";
+import { coverPhoto, modelImage, photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
-import { PartCard } from "../../part-card";
+import { PartList } from "../../part-card";
 import { Strip } from "../../strip";
 import type { Metadata } from "next";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { brandMeta, carName, modelMeta, stockLead } from "@/lib/vitrina/phrases";
+import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { brandMeta, carName, carTypeMeta, modelMeta, stockLead, typeTitle } from "@/lib/vitrina/phrases";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
-import { pageMetadata } from "@/lib/vitrina/seo";
+import { hasTypePages, pageMetadata, TYPE_INDEX_FROM, typeSuffix } from "@/lib/vitrina/seo";
 import { collectionNode } from "@/lib/vitrina/structured-data";
 import { JsonLd } from "../../json-ld";
-import { Trail } from "../../trail";
+import { typeCutout } from "../../main-types";
+import { PageHead } from "../../page-head";
+import { TypeGrid } from "../../type-grid";
 
 export const revalidate = 3600;
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ brand: string; model: string }>;
-}): Promise<Metadata> {
-  const [{ brand, model }, locale] = await Promise.all([
-    params,
-    getRequestCatalogLocale(),
-  ]);
-  const data = await getModelData(brand, model, locale);
+type Props = { params: Promise<{ brand: string; model: string }>; searchParams: Promise<{ tip?: string }> };
+
+async function load(brandSlug: string, modelSlug: string, tip: string | undefined, locale: CatalogLocale) {
+  const data = await getModelData(brandSlug, modelSlug, locale);
+  if (!data) return null;
+  const { brand, model, productCount } = data;
+  const base = `/${brand.slug}/${model.slug}`;
+  const groups = data.groups.map((group) => ({
+    ...group,
+    title: typeTitle(locale, group),
+    suffix: typeSuffix(base, group.slug),
+  }));
+  const car = carName(brand, model);
+  return {
+    brand,
+    model,
+    base,
+    groups,
+    car,
+    // Un tip necunoscut în URL (link vechi) arată modelul întreg, nu o pagină goală.
+    selected: groups.find((group) => group.slug === tip) ?? null,
+    /** Multe piese: întâi alegi categoria, apoi vezi piesele ei. */
+    byType: hasTypePages(productCount, groups.length),
+    stock: { car, count: productCount, types: groups.map((group) => group.sourceName) },
+  };
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ brand, model }, { tip }, locale] = await Promise.all([params, searchParams, getRequestCatalogLocale()]);
+  const data = await load(brand, model, tip, locale);
   if (!data) return {};
-  const { car, stock } = describe(data);
+  const { car, stock, selected, byType, base } = data;
+  const image = modelImage(brand, model);
+  const years = data.model.years;
+  if (car && selected && byType) {
+    return pageMetadata({
+      locale,
+      suffix: selected.suffix,
+      ...carTypeMeta(locale, { type: selected.title, car, years, count: selected.products.length }),
+      image: coverPhoto(selected.products, await getPhotoOf()) ?? image,
+      index: selected.products.length >= TYPE_INDEX_FROM,
+    });
+  }
   return pageMetadata({
     locale,
-    suffix: `/${brand}/${model}`,
+    suffix: base,
     ...(car
-      ? modelMeta(locale, { ...stock, car, years: data.model.years })
+      ? modelMeta(locale, { ...stock, car, years })
       : { ...brandMeta(locale, stock), title: `${data.model.name} — Autometal` }),
-    image: modelImage(brand, model),
+    image,
   });
 }
 
-function describe({ brand, model, groups, productCount }: NonNullable<Awaited<ReturnType<typeof getModelData>>>) {
-  const car = carName(brand, model);
-  return { car, stock: { car, count: productCount, types: groups.map((group) => group.sourceName) } };
-}
-
-export default async function ModelPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ brand: string; model: string }>;
-  searchParams: Promise<{ tip?: string }>;
-}) {
+export default async function ModelPage({ params, searchParams }: Props) {
   const [{ brand: brandSlug, model: modelSlug }, { tip }, locale] = await Promise.all([
     params,
     searchParams,
     getRequestCatalogLocale(),
   ]);
   const copy = catalogCopy(locale);
-  const [photoOf, data] = await Promise.all([
-    getPhotoOf(),
-    getModelData(brandSlug, modelSlug, locale),
-  ]);
+  const [photoOf, data] = await Promise.all([getPhotoOf(), load(brandSlug, modelSlug, tip, locale)]);
   if (!data) notFound();
-  const { car, stock } = describe(data);
-  const name = car ?? data.model.name;
-  const lead = stockLead(locale, stock);
-  const suffix = `/${data.brand.slug}/${data.model.slug}`;
 
-  // Un tip necunoscut în URL (link vechi) arată toate piesele, nu o pagină goală.
-  const selected = data.groups.filter((group) => group.slug === tip);
-  const activeGroups = selected.length > 0 ? selected : data.groups;
-  const photo = modelImage(data.brand.slug, data.model.slug);
-  const base = catalogHref(locale, suffix);
-  const hrefFor = (nextTip: string | null) =>
-    nextTip ? `${base}?tip=${encodeURIComponent(nextTip)}` : base;
-  const activeTip = selected.length > 0 ? tip : undefined;
+  const { brand, model, base, groups, car, selected, byType, stock } = data;
+  const name = car ?? model.name;
+  const photo = modelImage(brand.slug, model.slug);
+  const parts = (selected ? [selected] : groups).flatMap((group) => group.products).toSorted(photosFirst(photoOf));
+  const showTypes = byType && !selected;
   // Filtrele sunt taburi de text cu linie sub cel activ, nu pastile. Linia e umbră:
   // `border-transparent` nu trece de regula nelayerizată din UI-ul Neon Auth.
   const tab = (active: boolean) =>
@@ -90,82 +102,71 @@ export default async function ModelPage({
         nodes={[
           collectionNode({
             locale,
-            suffix,
-            name,
-            description: lead,
-            items: data.groups.flatMap((group) =>
-              group.products.map((product) => ({ name: product.description, suffix: `/piesa/${product.id}` })),
-            ),
+            suffix: selected && byType ? selected.suffix : base,
+            name: selected ? `${selected.title} ${name}` : name,
+            description: stockLead(locale, stock),
+            items: showTypes
+              ? groups.map((group) => ({ name: `${group.title} ${name}`, suffix: group.suffix }))
+              : parts.map((part) => ({ name: part.description, suffix: `/piesa/${part.id}` })),
           }),
         ]}
       />
-      <section className="bg-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-[1.15fr_1fr] items-center gap-4 px-5 pb-5 pt-18 sm:px-8 md:gap-10 md:pb-12 md:pt-28">
-          <div className={photo ? undefined : "col-span-full"}>
-            <Trail
-              locale={locale}
-              crumbs={[
-                { name: data.brand.name, suffix: `/${data.brand.slug}` },
-                { name: data.model.name, suffix },
-              ]}
-            />
-            <h1 className="v-display mt-2 text-[clamp(1.95rem,5.6vw,5rem)] leading-[0.98] md:mt-3">{name}</h1>
-            {car ? (
-              <p className="mt-2 text-lg text-(--c-muted) md:mt-3 md:text-xl">
-                {data.model.years ?? copy.common.allYears}
-              </p>
-            ) : null}
-          </div>
-          {photo ? (
+      <PageHead
+        locale={locale}
+        crumbs={[
+          { name: brand.name, suffix: `/${brand.slug}` },
+          { name: model.name, suffix: base },
+          ...(selected ? [{ name: selected.title, suffix: selected.suffix }] : []),
+        ]}
+        brand={car && !selected ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
+        title={selected?.title ?? model.name}
+        car={selected ? { name, href: catalogHref(locale, base) } : null}
+        note={car ? model.years : null}
+        picture={
+          photo ? (
             <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-(--c-surface-2)">
-              <Image
-                src={photo}
-                alt={name}
-                fill
-                priority
-                sizes="45vw"
-                className="object-cover"
-              />
+              <Image src={photo} alt={name} fill priority sizes="45vw" className="object-cover" />
             </div>
-          ) : null}
-          <p className="col-span-full max-w-3xl text-pretty text-lg leading-snug md:text-2xl">{lead}</p>
-        </div>
-      </section>
+          ) : null
+        }
+      />
 
-      <div className="sticky top-16 z-30 border-y border-(--c-line) bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-5 sm:px-8">
-          <nav aria-label={copy.model.categories} className="min-w-0 flex-1">
+      {selected && groups.length > 1 ? (
+        <div className="sticky top-16 z-30 border-y border-(--c-line) bg-white">
+          <nav aria-label={copy.model.categories} className="mx-auto max-w-7xl px-5 sm:px-8">
             <Strip locale={locale} listClassName="gap-6">
               <li className="shrink-0">
-                <Link href={hrefFor(null)} className={tab(!activeTip)} scroll={false}>
+                <Link href={catalogHref(locale, base)} className={tab(false)}>
                   {copy.common.all}
                 </Link>
               </li>
-              {data.groups.map((group) => (
+              {groups.map((group) => (
                 <li key={group.slug} className="shrink-0">
-                  <Link href={hrefFor(group.slug)} className={tab(activeTip === group.slug)} scroll={false}>
-                    {group.type}
+                  <Link href={catalogHref(locale, group.suffix)} className={tab(group === selected)}>
+                    {group.title}
                   </Link>
                 </li>
               ))}
             </Strip>
           </nav>
         </div>
-      </div>
+      ) : null}
 
-      <section className="mx-auto max-w-7xl px-5 pb-12 pt-7 sm:px-8 md:pb-28 md:pt-14">
-        <div className="space-y-9 md:space-y-16">
-          {activeGroups.map((group, groupIndex) => (
-            <div key={group.slug} id={group.slug} className="scroll-mt-36">
-              <h2 className="v-display text-[1.75rem] leading-none md:text-5xl">{group.type}</h2>
-              <div className="mt-4 grid grid-cols-2 gap-2.5 md:mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                {group.products.toSorted(photosFirst(photoOf)).map((product, index) => (
-                  <PartCard key={product.id} locale={locale} part={product} eager={groupIndex === 0 && index < 4} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-28 md:pt-12">
+        {showTypes ? (
+          <TypeGrid
+            items={groups.map((group) => ({
+              href: catalogHref(locale, group.suffix),
+              name: group.title,
+              image: coverPhoto(group.products, photoOf) ?? typeCutout(group.sourceName),
+            }))}
+          />
+        ) : (
+          <PartList
+            locale={locale}
+            parts={parts.map((part) => ({ part, note: [part.code, part.years].filter(Boolean).join(", ") }))}
+          />
+        )}
       </section>
     </>
   );

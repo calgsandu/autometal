@@ -9,3 +9,9 @@ export const MAIN_TYPES: { type: string; slug: string }[] = [
   { type: "Scară", slug: "p23522-3" },
   { type: "Jgheab", slug: "p14971-1" },
 ];
+
+/** Piesa decupată a unei categorii principale, null pentru celelalte. */
+export function typeCutout(sourceName: string) {
+  const main = MAIN_TYPES.find((entry) => entry.type === sourceName);
+  return main ? `/vitrina/piese/${main.slug}.webp` : null;
+}

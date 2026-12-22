@@ -1,90 +1,85 @@
 import Link from "next/link";
-import Image from "next/image";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { Tile } from "./tile";
 
-/**
- * Cardul unei piese din vitrină (model, căutare, „alte piese”). Toate cardurile
- * au aceeași formă — zonă de imagine fixă, apoi denumire, cod, compatibilitate, preț —
- * ca grila să stea dreaptă și când doar unele piese au poză. Fără etichete,
- * puncte sau contoare: doar textul de care are nevoie cumpărătorul.
- */
+type Part = { id: string; code: string | null; description: string; isLocal: boolean; priceLei: number | null };
+
+/** O piesă dintr-o listă, cu rândul mic de sub nume: codul sau mașina, ce nu scrie deja pe pagină. */
+export type ListedPart = { part: Part; note?: string | null };
+
+/** Piesa cu poză: placa albă, numele și cel mult un rând mic. */
 export async function PartCard({
   locale,
   part,
-  meta,
-  eager = false,
-}: {
-  locale: CatalogLocale;
-  part: {
-    id: string;
-    code: string | null;
-    description: string;
-    isLocal: boolean;
-    fitLabel?: string;
-    priceLei: number | null;
-  };
-  /** Rândul mic de sub denumire: compatibilitatea sau mașina + tipul. */
-  meta?: string;
-  /** Cardurile din primul ecran: poza pornește odată cu pagina. */
-  eager?: boolean;
-}) {
-  const image = (await getPhotoOf())(part);
-  const subtitle = meta ?? part.fitLabel;
+  note,
+  eager,
+}: ListedPart & { locale: CatalogLocale; eager?: boolean }) {
   const copy = catalogCopy(locale).common;
+  return (
+    <Tile
+      href={catalogHref(locale, `/piesa/${part.id}`)}
+      name={part.description}
+      image={(await getPhotoOf())(part)}
+      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+      eager={eager}
+    >
+      {note ? <span className="mt-0.5 block leading-snug text-(--c-muted) max-md:text-sm">{note}</span> : null}
+      {part.isLocal ? <span className="block text-(--c-muted) max-md:text-sm">{copy.local}</span> : null}
+      {part.priceLei != null ? (
+        <span className="mt-1.5 block text-lg font-bold tabular-nums">{copy.price(part.priceLei)}</span>
+      ) : null}
+    </Tile>
+  );
+}
 
+/** Piesa fără poză: un rând, nu o placă goală. */
+function PartRow({ locale, part, note }: ListedPart & { locale: CatalogLocale }) {
+  const copy = catalogCopy(locale).common;
+  const side = [note, part.isLocal ? copy.local : null].filter(Boolean).join(", ");
   return (
     <Link
       href={catalogHref(locale, `/piesa/${part.id}`)}
-      className="group flex h-full flex-col overflow-hidden rounded-lg bg-white transition-shadow hover:shadow-[0_0_0_3px_var(--c-accent)]"
+      className="flex h-full items-center justify-between gap-4 rounded-lg bg-white px-4 py-3 transition-shadow hover:shadow-[0_0_0_3px_var(--c-accent)] md:px-5 md:py-4"
     >
-      <div className="relative aspect-[3/2] overflow-hidden bg-white md:aspect-[4/3]">
-        {image ? (
-          <Image
-            src={image}
-            alt={part.description}
-            fill
-            loading={eager ? "eager" : "lazy"}
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-            className="object-contain p-2.5 md:p-3"
-          />
-        ) : (
-          <PartPlaceholder locale={locale} />
-        )}
-      </div>
-      <div className="flex flex-1 flex-col px-3 pb-3 pt-2 md:p-4">
-        <p className="line-clamp-2 text-base font-semibold leading-snug text-(--c-ink) group-hover:text-(--c-accent) md:text-lg md:leading-snug">
-          {part.description}
-        </p>
-        <div className="mt-auto pt-1.5 text-sm md:pt-2 md:text-[0.9375rem] text-(--c-muted)">
-          {part.code ? <p className="truncate">{part.code}</p> : null}
-          {subtitle ? <p className="line-clamp-1">{subtitle}</p> : null}
-          {part.isLocal ? <p>{copy.local}</p> : null}
-          {part.priceLei != null ? (
-            <p className="mt-2 text-lg font-bold tabular-nums text-(--c-ink)">
-              {copy.price(part.priceLei)}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      <span className="min-w-0">
+        <span className="block font-semibold leading-snug md:text-lg md:leading-snug">{part.description}</span>
+        {side ? <span className="mt-0.5 block text-(--c-muted) max-md:text-sm">{side}</span> : null}
+      </span>
+      {part.priceLei != null ? (
+        <span className="shrink-0 text-lg font-bold tabular-nums">{copy.price(part.priceLei)}</span>
+      ) : null}
     </Link>
   );
 }
 
-/** Piesa fără poză: logo estompat, nu o poză de categorie care ar putea înșela. */
-export function PartPlaceholder({ locale }: { locale: CatalogLocale }) {
+/** Lista de piese a unei pagini: întâi cele cu poză, apoi restul pe rânduri. */
+export async function PartList({ locale, parts }: { locale: CatalogLocale; parts: ListedPart[] }) {
+  const photoOf = await getPhotoOf();
+  const pictured = parts.filter(({ part }) => photoOf(part));
+  const plain = parts.filter(({ part }) => !photoOf(part));
+  const tiles = pictured.length > 0 && (
+    <ul key="tiles" className="grid grid-cols-2 gap-x-2.5 gap-y-5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4">
+      {pictured.map((entry, index) => (
+        <li key={entry.part.id}>
+          <PartCard locale={locale} {...entry} eager={index < 4} />
+        </li>
+      ))}
+    </ul>
+  );
+  const rows = plain.length > 0 && (
+    <ul key="rows" className="grid gap-2 md:grid-cols-2 md:gap-3">
+      {plain.map((entry) => (
+        <li key={entry.part.id}>
+          <PartRow locale={locale} {...entry} />
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <div className="absolute inset-0 grid place-items-center bg-(--c-surface-2)">
-      <div className="flex flex-col items-center gap-2">
-        <Image
-          src="/logo.png"
-          alt=""
-          width={72}
-          height={48}
-          className="h-9 w-auto opacity-[0.18] grayscale"
-        />
-        <span className="text-sm text-(--c-muted-2)">{catalogCopy(locale).common.noPhoto}</span>
-      </div>
+    <div className="space-y-9 md:space-y-14">
+      {/* La căutare prima e cea mai potrivită: dacă n-are poză, rândurile stau deasupra. */}
+      {plain[0] === parts[0] ? [rows, tiles] : [tiles, rows]}
     </div>
   );
 }

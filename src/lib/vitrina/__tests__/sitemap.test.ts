@@ -5,6 +5,9 @@ const rows = buildCatalogSitemap("https://autometal.example/", {
   types: [{ name: "Prag + arcă", updatedAt: new Date("2026-07-01T00:00:00Z") }],
   brands: [{ name: "Mercedes Benz", updatedAt: new Date("2026-07-01T00:00:00Z") }],
   models: [{ name: "E Class", brandName: "Mercedes Benz", updatedAt: new Date("2026-07-02T00:00:00Z") }],
+  modelTypes: [
+    { name: "E Class", brandName: "Mercedes Benz", typeName: "Prag", updatedAt: new Date("2026-07-02T00:00:00Z") },
+  ],
   products: [
     { id: "part-1", updatedAt: new Date("2026-07-03T00:00:00Z"), image: "/produse/p1.webp" },
     { id: "part-2", updatedAt: new Date("2026-07-03T00:00:00Z"), image: null },
@@ -24,6 +27,7 @@ assert.deepEqual(
     "/categorii/prag-arca",
     "/mercedes-benz",
     "/mercedes-benz/e-class",
+    "/mercedes-benz/e-class?tip=prag",
     "/piesa/part-1",
     "/piesa/part-2",
   ].flatMap((suffix) => [`/catalog${suffix}`, `/ru/catalog${suffix}`]),

@@ -11,6 +11,7 @@ import {
   localizedValue,
   type CatalogLocale,
 } from "@/lib/vitrina/i18n";
+import { LIST_LIMIT } from "@/lib/vitrina/seo";
 
 export type ShowroomBrand = {
   name: string;
@@ -256,7 +257,6 @@ export type PublicProduct = {
   code: string | null;
   description: string;
   isLocal: boolean;
-  fitLabel: string;
   /** Prețul de vânzare pe bucată, în lei; null = nu se afișează. */
   priceLei: number | null;
 };
@@ -268,7 +268,6 @@ type LocalizablePublicProductRow = {
   descriptionRu: string | null;
   isLocal: boolean;
   salePriceLei: { toString(): string } | null;
-  fitment: { label: string; labelRu: string | null };
 };
 
 /** Vitrina e doar catalog, fără prețuri. `true` le afișează din nou peste tot. */
@@ -289,12 +288,23 @@ export function localizePublicProduct(
     code: product.externalCode,
     description: partTitle(localizedValue(locale, product.description, product.descriptionRu), locale),
     isLocal: product.isLocal,
-    fitLabel: localizedValue(locale, product.fitment.label, product.fitment.labelRu),
     priceLei: publicPrice(product.salePriceLei),
   };
 }
 
-export type ModelTypeGroup = { type: string; sourceName: string; slug: string; products: PublicProduct[] };
+type YearRange = { yearStart: number | null; yearEnd: number | null; yearOpenEnded: boolean };
+
+/** „1995 – 2006”, „din 2003”, sau null când anii nu sunt trecuți. */
+export function yearsOf({ yearStart, yearEnd, yearOpenEnded }: YearRange, locale: CatalogLocale) {
+  if (yearStart == null) return null;
+  const copy = catalogCopy(locale).common;
+  const to = yearOpenEnded ? copy.present : yearEnd;
+  return to != null ? `${yearStart} – ${to}` : copy.fromYear(yearStart);
+}
+
+/** `years` apare doar când piesa merge pe o parte din anii modelului; altfel scrie deja în titlu. */
+export type ModelPart = PublicProduct & { years: string | null };
+export type ModelTypeGroup = { name: string; sourceName: string; slug: string; products: ModelPart[] };
 
 export const getModelData = catalogQuery(
   "model",
@@ -320,7 +330,7 @@ export const getModelData = catalogQuery(
       const key = product.type.name;
       if (!groups.has(key)) {
         groups.set(key, {
-          type: localizedValue(locale, key, product.type.nameRu),
+          name: localizedValue(locale, key, product.type.nameRu),
           sourceName: key,
           slug: slugify(key),
           products: [],
@@ -329,9 +339,11 @@ export const getModelData = catalogQuery(
       const selectedFitment =
         product.productFitments.find((entry) => entry.fitment.carModelId === modelEntry.id)
           ?.fitment ?? product.fitment;
-      groups.get(key)!.products.push(
-        localizePublicProduct({ ...product, fitment: selectedFitment }, locale),
-      );
+      const years = yearsOf(selectedFitment, locale);
+      groups.get(key)!.products.push({
+        ...localizePublicProduct(product, locale),
+        years: years === modelEntry.years ? null : years,
+      });
     }
 
     return {
@@ -347,6 +359,9 @@ export const getModelData = catalogQuery(
 
 /** Doar cuvintele: „bază medie; 1950mm” din note e același lucru cu „bază medie, 1950mm” din titlu. */
 const words = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Câte „alte piese” stau sub o piesă: un rând pe calculator. */
+const RELATED = 4;
 
 export type ProductDetails = {
   id: string;
@@ -384,18 +399,12 @@ export const getProductDetails = catalogQuery(
 
     const fitment = product.fitment;
     const carModel = fitment.carModel;
-    const copy = catalogCopy(locale).common;
-    const yearsOf = (entry: typeof fitment) => {
-      if (entry.yearStart == null) return null;
-      const to = entry.yearOpenEnded ? copy.present : entry.yearEnd;
-      return to != null ? `${entry.yearStart} – ${to}` : copy.fromYear(entry.yearStart);
-    };
-    const years = yearsOf(fitment);
+    const years = yearsOf(fitment, locale);
     const cars = new Set(
       [fitment, ...product.productFitments.map((entry) => entry.fitment)].map((entry) =>
         [
           `${displayName(entry.carModel.brand.name)} ${displayName(entry.carModel.name)}`,
-          yearsOf(entry),
+          yearsOf(entry, locale),
         ]
           .filter(Boolean)
           .join(", "),
@@ -432,10 +441,10 @@ export const getProductDetails = catalogQuery(
       },
       include: { type: true, fitment: true },
       orderBy: { description: "asc" },
-      take: 6,
+      take: RELATED,
     });
     const fill =
-      sameType.length < 6
+      sameType.length < RELATED
         ? await prisma.product.findMany({
             where: {
               id: { notIn: [product.id, ...sameType.map((entry) => entry.id)] },
@@ -446,7 +455,7 @@ export const getProductDetails = catalogQuery(
             },
             include: { type: true, fitment: true },
             orderBy: { description: "asc" },
-            take: 6 - sameType.length,
+            take: RELATED - sameType.length,
           })
         : [];
     const related = [...sameType, ...fill];
@@ -473,46 +482,58 @@ export const getProductDetails = catalogQuery(
   },
 );
 
-export type TypeBrand = { name: string; slug: string; models: { name: string; slug: string }[] };
+export type TypeBrand = { name: string; slug: string; count: number; models: { name: string; slug: string }[] };
 
-/** Până aici, pagina unei categorii arată și piesele, nu doar mașinile. */
-const TYPE_PARTS_LIMIT = 60;
+/** Câteva piese din fiecare categorie, din care pagina alege poza ei. */
+export const getTypeSamples = catalogQuery("type-samples", async () => {
+  const rows = await prisma.product.findMany({
+    select: { id: true, externalCode: true, type: { select: { name: true } } },
+    orderBy: { description: "asc" },
+  });
+  const samples: Record<string, { id: string; code: string | null }[]> = {};
+  for (const { id, externalCode, type } of rows) (samples[type.name] ??= []).push({ id, code: externalCode });
+  return samples;
+});
 
 /** O categorie: mașinile pentru care avem piese de felul ei, cele cu mai multe piese primele. */
 export const getTypeData = catalogQuery("type", async (typeSlug: string, locale: CatalogLocale) => {
   const type = (await getShowroomData(locale)).types.find((entry) => entry.slug === typeSlug);
   if (!type) return null;
 
-  const [rows, products] = await Promise.all([
-    prisma.$queryRaw<{ brand: string; model: string }[]>`
-      SELECT b.name AS brand, cm.name AS model
-      FROM "ProductType" t
-      JOIN "Product" p ON p."typeId" = t.id
-      JOIN "ProductFitment" pf ON pf."productId" = p.id
-      JOIN "VehicleFitment" vf ON vf.id = pf."fitmentId"
-      JOIN "CarModel" cm ON cm.id = vf."carModelId"
-      JOIN "Brand" b ON b.id = cm."brandId"
-      WHERE t.name = ${type.sourceName}
-      GROUP BY b.name, cm.name
-      ORDER BY SUM(COUNT(DISTINCT p.id)) OVER (PARTITION BY b.name) DESC, b.name ASC,
-        COUNT(DISTINCT p.id) DESC, cm.name ASC
-    `,
-    type.count > TYPE_PARTS_LIMIT
+  const rows = await prisma.$queryRaw<{ brand: string; model: string; parts: string[] }[]>`
+    SELECT b.name AS brand, cm.name AS model, ARRAY_AGG(DISTINCT p.id) AS parts
+    FROM "ProductType" t
+    JOIN "Product" p ON p."typeId" = t.id
+    JOIN "ProductFitment" pf ON pf."productId" = p.id
+    JOIN "VehicleFitment" vf ON vf.id = pf."fitmentId"
+    JOIN "CarModel" cm ON cm.id = vf."carModelId"
+    JOIN "Brand" b ON b.id = cm."brandId"
+    WHERE t.name = ${type.sourceName}
+    GROUP BY b.name, cm.name
+    ORDER BY SUM(COUNT(DISTINCT p.id)) OVER (PARTITION BY b.name) DESC, b.name ASC,
+      COUNT(DISTINCT p.id) DESC, cm.name ASC
+  `;
+  const brands = [...new Set(rows.map((row) => row.brand))].map((brand): TypeBrand => {
+    const models = rows.filter((row) => row.brand === brand);
+    return {
+      name: displayName(brand),
+      slug: slugify(brand),
+      // O piesă merge uneori la mai multe modele ale mărcii: se numără o singură dată.
+      count: new Set(models.flatMap((row) => row.parts)).size,
+      models: models.map((row) => ({ name: displayName(row.model), slug: slugify(row.model) })),
+    };
+  });
+
+  // Puține piese sau o singură marcă: nu e ce alege, deci pagina arată direct piesele.
+  const products =
+    type.count > LIST_LIMIT && brands.length > 1
       ? []
-      : prisma.product.findMany({
+      : await prisma.product.findMany({
           where: { type: { name: type.sourceName } },
           include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
           orderBy: { description: "asc" },
-        }),
-  ]);
-
-  const brands = new Map<string, TypeBrand>();
-  for (const row of rows) {
-    const slug = slugify(row.brand);
-    if (!brands.has(slug)) brands.set(slug, { name: displayName(row.brand), slug, models: [] });
-    brands.get(slug)!.models.push({ name: displayName(row.model), slug: slugify(row.model) });
-  }
-  return { ...type, brands: [...brands.values()], parts: products.map((row) => searchHit(row, locale)) };
+        });
+  return { ...type, brands, parts: products.map((row) => searchHit(row, locale)) };
 });
 
 export type SearchHit = PublicProduct & {
@@ -523,11 +544,9 @@ export type SearchHit = PublicProduct & {
   modelSlug: string;
 };
 
-type HitRow = Omit<LocalizablePublicProductRow, "fitment"> & {
+type HitRow = LocalizablePublicProductRow & {
   type: { name: string; nameRu: string | null };
-  fitment: LocalizablePublicProductRow["fitment"] & {
-    carModel: { name: string; brand: { name: string } };
-  };
+  fitment: { carModel: { name: string; brand: { name: string } } };
 };
 
 /** O piesă cu mașina ei principală, pentru listele amestecate: căutare, categorie. */

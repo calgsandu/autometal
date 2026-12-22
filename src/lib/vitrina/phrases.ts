@@ -96,6 +96,19 @@ export function typeMeta(
   };
 }
 
+/** „Praguri Volkswagen Golf 4”: piesele dintr-o categorie, pentru o marcă sau un model. */
+export function carTypeMeta(
+  locale: CatalogLocale,
+  { type, car, years, count }: { type: string; car: string; years?: string | null; count: number },
+) {
+  const name = `${type} ${[car, years].filter(Boolean).join(", ")}`;
+  const parts = catalogCopy(locale).common.parts(count);
+  return {
+    title: `${name} — Autometal`,
+    description: `${name}. ${locale === "ru" ? `В каталоге ${parts}` : `În catalog ${count === 1 ? "e" : "sunt"} ${parts}`}. ${visit[locale]}`,
+  };
+}
+
 /** Numele piesei cu mașina ei: „Prag stânga, Volkswagen Golf 4”. */
 export function partName(part: PartWords) {
   return part.car ? `${part.description}, ${part.car}` : part.description;

@@ -42,6 +42,15 @@ export function photosFirst<T>(photoOf: (part: T) => string | null) {
   return (a: T, b: T) => Number(!photoOf(a)) - Number(!photoOf(b));
 }
 
+/**
+ * Poza care reprezintă o categorie. Codurile doar din cifre vin din catalogul
+ * Polcar, cu filigran peste piesă: bune la piesa lor, nu și ca reper.
+ */
+export function coverPhoto<T extends { code: string | null }>(parts: T[], photoOf: (part: T) => string | null) {
+  const cover = parts.find((part) => /^[a-z]/i.test(part.code ?? "") && photoOf(part));
+  return cover ? photoOf(cover) : null;
+}
+
 /** O poză încărcată: `<id produs>/<moment>.jpg`, nimic altceva. */
 export function isPhotoKey(key: string) {
   return /^[\w-]+\/[a-z0-9]+\.jpg$/.test(key);

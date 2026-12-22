@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { coverPhoto } from "@/lib/vitrina/images";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { typeTitle } from "@/lib/vitrina/phrases";
-import { getShowroomData } from "@/lib/vitrina/queries";
+import { getShowroomData, getTypeSamples } from "@/lib/vitrina/queries";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
-import { pageMetadata } from "@/lib/vitrina/seo";
+import { pageMetadata, TYPE_INDEX_FROM } from "@/lib/vitrina/seo";
 import { collectionNode } from "@/lib/vitrina/structured-data";
-import { PageHead } from "../info-page";
 import { JsonLd } from "../json-ld";
+import { typeCutout } from "../main-types";
+import { PageHead } from "../page-head";
+import { TypeGrid } from "../type-grid";
 
 const suffix = "/categorii";
 
@@ -24,35 +27,26 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CategoriesPage() {
   const locale = await getRequestCatalogLocale();
-  const { categories } = catalogCopy(locale);
-  const { types } = await getShowroomData(locale);
-  const items = types.map((type) => ({ name: typeTitle(locale, type), suffix: `${suffix}/${type.slug}` }));
+  const { title, description } = catalogCopy(locale).categories;
+  const [{ types }, samples, photoOf] = await Promise.all([getShowroomData(locale), getTypeSamples(), getPhotoOf()]);
+  // Categoriile cu câteva piese se găsesc la mașina lor și prin căutare.
+  const items = types
+    .filter((type) => type.count >= TYPE_INDEX_FROM)
+    .map((type) => ({
+      name: typeTitle(locale, type),
+      suffix: `${suffix}/${type.slug}`,
+      image: typeCutout(type.sourceName) ?? coverPhoto(samples[type.sourceName] ?? [], photoOf),
+    }));
 
   return (
     <>
-      <JsonLd
-        nodes={[
-          collectionNode({ locale, suffix, name: categories.title, description: categories.description, items }),
-        ]}
-      />
-      <PageHead
-        locale={locale}
-        crumbs={[{ name: categories.title, suffix }]}
-        title={categories.title}
-        lead={categories.lead}
-      />
-      <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-2 px-5 pb-14 pt-6 sm:grid-cols-3 sm:px-8 md:gap-3 md:pb-28 md:pt-12 lg:grid-cols-4">
-        {items.map((item) => (
-          <li key={item.suffix}>
-            <Link
-              href={catalogHref(locale, item.suffix)}
-              className="flex h-full min-h-16 items-center rounded-lg bg-white px-4 py-3 font-semibold leading-tight transition-colors hover:bg-(--c-accent) hover:text-white md:min-h-20 md:px-5 md:text-lg"
-            >
-              {item.name}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <JsonLd nodes={[collectionNode({ locale, suffix, name: title, description, items })]} />
+      <PageHead locale={locale} crumbs={[{ name: title, suffix }]} title={title} />
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-28 md:pt-12">
+        <TypeGrid
+          items={items.map(({ name, image, suffix }) => ({ name, image, href: catalogHref(locale, suffix) }))}
+        />
+      </section>
     </>
   );
 }

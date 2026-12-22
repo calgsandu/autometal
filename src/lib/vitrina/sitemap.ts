@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
 import { catalogHref } from "@/lib/vitrina/i18n";
+import { typeSuffix } from "@/lib/vitrina/seo";
 import { slugify } from "@/lib/vitrina/slug";
 
 type DatedName = { name: string; updatedAt: Date };
 type ModelRow = DatedName & { brandName: string };
+/** O categorie a unui model cu multe piese, care are pagina ei. */
+type ModelTypeRow = ModelRow & { typeName: string };
 type ProductRow = { id: string; updatedAt: Date; image?: string | null };
 
 /** Paginile care nu țin de o mașină sau de o piesă. `/cauta` lipsește: e doar un formular. */
@@ -15,8 +18,15 @@ export function buildCatalogSitemap(
     types,
     brands,
     models,
+    modelTypes,
     products,
-  }: { types: DatedName[]; brands: DatedName[]; models: ModelRow[]; products: ProductRow[] },
+  }: {
+    types: DatedName[];
+    brands: DatedName[];
+    models: ModelRow[];
+    modelTypes: ModelTypeRow[];
+    products: ProductRow[];
+  },
 ): MetadataRoute.Sitemap {
   const absolute = (path: string) => new URL(path, `${siteUrl.replace(/\/$/, "")}/`).toString();
 
@@ -32,13 +42,14 @@ export function buildCatalogSitemap(
     }));
   };
 
+  const modelSuffix = (model: ModelRow) => `/${slugify(model.brandName)}/${slugify(model.name)}`;
+
   return [
     ...PAGES.flatMap((suffix) => entries(suffix)),
     ...types.flatMap((type) => entries(`/categorii/${slugify(type.name)}`, type.updatedAt)),
     ...brands.flatMap((brand) => entries(`/${slugify(brand.name)}`, brand.updatedAt)),
-    ...models.flatMap((model) =>
-      entries(`/${slugify(model.brandName)}/${slugify(model.name)}`, model.updatedAt),
-    ),
+    ...models.flatMap((model) => entries(modelSuffix(model), model.updatedAt)),
+    ...modelTypes.flatMap((row) => entries(typeSuffix(modelSuffix(row), slugify(row.typeName)), row.updatedAt)),
     ...products.flatMap((product) => entries(`/piesa/${product.id}`, product.updatedAt, product.image)),
   ];
 }

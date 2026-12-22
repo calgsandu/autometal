@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { privacyDoc } from "@/lib/vitrina/info";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { pageMetadata } from "@/lib/vitrina/seo";
-import { LegalPage } from "../legal-page";
+import { LegalPage } from "../text-page";
 
 const suffix = "/confidentialitate";
 

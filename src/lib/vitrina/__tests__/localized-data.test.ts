@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { localizePublicProduct } from "@/lib/vitrina/queries";
+import { localizePublicProduct, yearsOf } from "@/lib/vitrina/queries";
 
 const row = {
   id: "p1",
@@ -8,7 +8,6 @@ const row = {
   descriptionRu: "Левый порог",
   isLocal: false,
   salePriceLei: "700.00",
-  fitment: { label: "toți anii", labelRu: "все годы" },
 };
 
 assert.equal(localizePublicProduct(row, "ru").description, "Левый порог");
@@ -16,8 +15,10 @@ assert.equal(
   localizePublicProduct({ ...row, descriptionRu: null }, "ru").description,
   "Prag stânga",
 );
-assert.equal(localizePublicProduct(row, "ro").fitLabel, "toți anii");
-assert.equal(localizePublicProduct(row, "ru").fitLabel, "все годы");
+assert.equal(yearsOf({ yearStart: 1995, yearEnd: 2006, yearOpenEnded: false }, "ro"), "1995 – 2006");
+assert.equal(yearsOf({ yearStart: 2003, yearEnd: null, yearOpenEnded: true }, "ro"), "2003 – prezent");
+assert.equal(yearsOf({ yearStart: 2003, yearEnd: null, yearOpenEnded: false }, "ro"), "din 2003");
+assert.equal(yearsOf({ yearStart: null, yearEnd: null, yearOpenEnded: false }, "ro"), null);
 // Vitrina e catalog: prețul din CRM nu trebuie să ajungă pe site.
 assert.equal(localizePublicProduct(row, "ro").priceLei, null);
 

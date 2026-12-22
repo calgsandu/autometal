@@ -1,58 +1,65 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { getBrandData, getShowroomData } from "@/lib/vitrina/queries";
+import { getBrandData, getShowroomData, getTypeData } from "@/lib/vitrina/queries";
 import { brandLogo, modelImage } from "@/lib/vitrina/images";
 import type { Metadata } from "next";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { brandMeta, carName, stockLead } from "@/lib/vitrina/phrases";
+import { catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { brandMeta, carName, carTypeMeta, stockLead, typeTitle } from "@/lib/vitrina/phrases";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
-import { pageMetadata } from "@/lib/vitrina/seo";
+import { pageMetadata, TYPE_INDEX_FROM, typeSuffix } from "@/lib/vitrina/seo";
 import { collectionNode } from "@/lib/vitrina/structured-data";
 import { JsonLd } from "../json-ld";
-import { Trail } from "../trail";
+import { PageHead } from "../page-head";
 
 export const revalidate = 3600;
+
+type Props = { params: Promise<{ brand: string }>; searchParams: Promise<{ tip?: string }> };
 
 export async function generateStaticParams() {
   const { brands } = await getShowroomData("ro");
   return brands.map((brand) => ({ brand: brand.slug }));
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ brand: string }>;
-}): Promise<Metadata> {
-  const [{ brand: brandSlug }, locale] = await Promise.all([
-    params,
-    getRequestCatalogLocale(),
+/** Marca, iar cu `?tip=` doar modelele care au piese din categoria aceea. */
+async function load(brandSlug: string, tip: string | undefined, locale: CatalogLocale) {
+  const [brand, type] = await Promise.all([
+    getBrandData(brandSlug, locale),
+    tip ? getTypeData(tip, locale) : null,
   ]);
-  const brand = await getBrandData(brandSlug, locale);
-  if (!brand) return {};
-  return pageMetadata({
-    locale,
-    suffix: `/${brandSlug}`,
-    ...brandMeta(locale, { car: carName(brand), count: brand.productCount, types: brand.types }),
-  });
+  if (!brand) return null;
+  const chosen = type?.brands.find((entry) => entry.slug === brand.slug);
+  const suffix = `/${brand.slug}`;
+  if (!type || !chosen) return { brand, models: brand.models, type: null, suffix };
+  const slugs = new Set(chosen.models.map((model) => model.slug));
+  return {
+    brand,
+    models: brand.models.filter((model) => slugs.has(model.slug)),
+    type: { name: typeTitle(locale, type), slug: type.slug, count: chosen.count },
+    suffix: typeSuffix(suffix, type.slug),
+  };
 }
 
-export default async function BrandPage({
-  params,
-}: {
-  params: Promise<{ brand: string }>;
-}) {
-  const [{ brand: brandSlug }, locale] = await Promise.all([
-    params,
-    getRequestCatalogLocale(),
-  ]);
-  const copy = catalogCopy(locale);
-  const brand = await getBrandData(brandSlug, locale);
-  if (!brand) notFound();
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ brand: brandSlug }, { tip }, locale] = await Promise.all([params, searchParams, getRequestCatalogLocale()]);
+  const data = await load(brandSlug, tip, locale);
+  if (!data) return {};
+  const { brand, type, suffix } = data;
+  const words = type
+    ? carTypeMeta(locale, { type: type.name, car: brand.name, count: type.count })
+    : brandMeta(locale, { car: carName(brand), count: brand.productCount, types: brand.types });
+  return pageMetadata({ locale, suffix, ...words, index: !type || type.count >= TYPE_INDEX_FROM });
+}
 
-  const suffix = `/${brand.slug}`;
+export default async function BrandPage({ params, searchParams }: Props) {
+  const [{ brand: brandSlug }, { tip }, locale] = await Promise.all([params, searchParams, getRequestCatalogLocale()]);
+  const data = await load(brandSlug, tip, locale);
+  if (!data) notFound();
+
+  const { brand, models, type, suffix } = data;
   const logo = brandLogo(brand.slug);
-  const lead = stockLead(locale, { car: carName(brand), count: brand.productCount, types: brand.types });
+  const modelSuffix = (slug: string) =>
+    type ? typeSuffix(`/${brand.slug}/${slug}`, type.slug) : `/${brand.slug}/${slug}`;
 
   return (
     <>
@@ -61,38 +68,43 @@ export default async function BrandPage({
           collectionNode({
             locale,
             suffix,
-            name: brand.name,
-            description: lead,
-            items: brand.models.map((model) => ({
+            name: type ? `${type.name} ${brand.name}` : brand.name,
+            description: stockLead(locale, { car: carName(brand), count: brand.productCount, types: brand.types }),
+            items: models.map((model) => ({
               name: carName(brand, model) ?? model.name,
-              suffix: `${suffix}/${model.slug}`,
+              suffix: modelSuffix(model.slug),
             })),
           }),
         ]}
       />
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-5 pb-6 pt-20 sm:px-8 md:pb-12 md:pt-32">
-          <Trail locale={locale} crumbs={[{ name: brand.name, suffix }]} />
-          <div className="mt-3 flex items-center justify-between gap-6">
-            <h1 className="v-display min-w-0 text-[clamp(2.3rem,7vw,6rem)] leading-[0.95]">{brand.name}</h1>
-            {logo ? (
-              <Image src={logo} alt="" width={224} height={160} loading="eager" className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
-            ) : null}
-          </div>
-          <p className="mt-3 max-w-3xl text-pretty text-lg leading-snug md:mt-5 md:text-2xl">{lead}</p>
-        </div>
-      </section>
+      <PageHead
+        locale={locale}
+        crumbs={[
+          { name: brand.name, suffix: `/${brand.slug}` },
+          ...(type ? [{ name: type.name, suffix }] : []),
+        ]}
+        title={type?.name ?? brand.name}
+        car={type ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
+        picture={
+          logo ? (
+            <Image
+              src={logo}
+              alt=""
+              width={224}
+              height={160}
+              loading="eager"
+              className="h-16 w-24 justify-self-end object-contain md:h-36 md:w-56"
+            />
+          ) : null
+        }
+      />
 
       <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-12">
         <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:gap-x-5 md:gap-y-9">
-          {brand.models.map((model, index) => {
+          {models.map((model, index) => {
             const photo = modelImage(brand.slug, model.slug);
             return (
-              <Link
-                key={model.slug}
-                href={catalogHref(locale, `/${brand.slug}/${model.slug}`)}
-                className="group flex flex-col"
-              >
+              <Link key={model.slug} href={catalogHref(locale, modelSuffix(model.slug))} className="group flex flex-col">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-white">
                   {photo ? (
                     <Image
@@ -122,11 +134,7 @@ export default async function BrandPage({
                   <p className="v-display text-lg leading-[1.05] transition-colors group-hover:text-(--c-accent) md:text-3xl">
                     {model.name}
                   </p>
-                  {carName(brand) ? (
-                    <p className="mt-1 text-(--c-muted) max-md:text-sm">
-                      {model.years ?? copy.common.allYears}
-                    </p>
-                  ) : null}
+                  {model.years ? <p className="mt-1 text-(--c-muted) max-md:text-sm">{model.years}</p> : null}
                 </div>
               </Link>
             );

@@ -320,7 +320,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
       ? [
           {
             question: "Какие детали вы продаёте?",
-            answer: `Новые кузовные детали: ${facts.types}. Есть и подкрылки, фонари, указатели поворота, зеркала и стеклоочистители. В каталоге ${parts}.`,
+            answer: `Новые кузовные детали: ${facts.types}. Есть и фары, фонари, указатели поворота, зеркала и стеклоочистители. В каталоге ${parts}.`,
           },
           {
             question: "Для каких машин у вас есть детали?",
@@ -358,7 +358,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
       : [
           {
             question: "Ce piese vindeți?",
-            answer: `Piese noi de caroserie: ${facts.types}. Avem și carenaje, stopuri, semnalizatoare, oglinzi și ștergătoare. În catalog sunt ${parts}.`,
+            answer: `Piese noi de caroserie: ${facts.types}. Avem și faruri, stopuri, semnalizatoare, oglinzi și ștergătoare. În catalog sunt ${parts}.`,
           },
           {
             question: "Pentru ce mașini aveți piese?",

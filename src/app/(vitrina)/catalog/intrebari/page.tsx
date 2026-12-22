@@ -5,8 +5,8 @@ import { plainText } from "@/lib/vitrina/info";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { pageMetadata } from "@/lib/vitrina/seo";
 import { faqNode } from "@/lib/vitrina/structured-data";
-import { InfoSections, PageHead } from "../info-page";
 import { JsonLd } from "../json-ld";
+import { InfoText, TextPage } from "../text-page";
 
 const suffix = "/intrebari";
 
@@ -24,8 +24,30 @@ export default async function FaqPage() {
   return (
     <>
       <JsonLd nodes={[faqNode(items.map((item) => ({ ...item, answer: plainText(item.answer) })))]} />
-      <PageHead locale={locale} crumbs={[{ name: info.faq, suffix }]} title={info.faq} lead={info.faqLead} />
-      <InfoSections sections={items.map(({ question, answer }) => ({ title: question, body: [answer] }))} />
+      <TextPage locale={locale} suffix={suffix} title={info.faq}>
+        <div className="divide-y divide-(--c-line) border-y border-(--c-line)">
+          {items.map(({ question, answer }, index) => (
+            <details key={question} open={index === 0} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-semibold leading-snug transition-colors hover:text-(--c-accent) md:py-5 md:text-xl [&::-webkit-details-marker]:hidden">
+                {question}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 24 24"
+                  className="size-6 shrink-0 text-(--c-muted) transition-transform group-open:rotate-180"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <p className="pb-5 text-lg leading-relaxed md:pb-7">
+                <InfoText text={answer} />
+              </p>
+            </details>
+          ))}
+        </div>
+      </TextPage>
     </>
   );
 }

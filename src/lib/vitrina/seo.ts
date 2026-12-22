@@ -9,6 +9,19 @@ const DEFAULT_IMAGE = { url: "/opengraph-image", width: 1200, height: 630 };
 /** O categorie cu mai puține piese e prea subțire pentru Google; pentru client rămâne. */
 export const TYPE_INDEX_FROM = 5;
 
+/** Cât se parcurge ușor cu privirea. Peste atât, întâi alegi categoria sau marca. */
+export const LIST_LIMIT = 24;
+
+/** Un model cu multe piese are câte o pagină pentru fiecare categorie: „Praguri Volkswagen Golf 4”. */
+export function hasTypePages(productCount: number, typeCount: number) {
+  return productCount > LIST_LIMIT && typeCount > 1;
+}
+
+/** Adresa unui model sau a unei mărci, doar cu piesele unei categorii. */
+export function typeSuffix(suffix: string, typeSlug: string) {
+  return `${suffix}?tip=${encodeURIComponent(typeSlug)}`;
+}
+
 /** Aceeași pagină în ambele limbi; `x-default` e româna, limba celor mai mulți clienți. */
 export function languageAlternates(suffix: string) {
   return {

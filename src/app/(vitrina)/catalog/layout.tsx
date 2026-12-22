@@ -10,6 +10,7 @@ import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { pageMetadata } from "@/lib/vitrina/seo";
 import { storeNode, websiteNode } from "@/lib/vitrina/structured-data";
 import { JsonLd } from "./json-ld";
+import { CatalogOnly } from "./catalog-only";
 import { LanguageSwitcher } from "./language-switcher";
 
 // O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
@@ -43,7 +44,7 @@ export default async function VitrinaLayout({
   return (
     <div
       lang={locale}
-      className={`vitrina ${font.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
+      className={`vitrina ${font.variable} flex min-h-dvh flex-col bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
       <JsonLd nodes={[storeNode(locale), websiteNode(locale)]} />
       <a
@@ -109,32 +110,33 @@ export default async function VitrinaLayout({
         </nav>
       </header>
 
-      <main id="continut" className="w-full max-w-full overflow-x-clip">
+      <main id="continut" className="w-full flex-1 max-w-full overflow-x-clip">
         {children}
       </main>
 
       <footer className="v-blue bg-(--c-deep) text-white">
-        <div className="mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-8 md:pt-24">
-          <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
-          <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
-            <a
-              href={STORE.phoneHref}
-              className="v-display whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) transition-colors hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
-            >
-              {STORE.phone}
-            </a>
-            <Link
-              href={catalogHref(locale, "/cauta")}
-              className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
-            >
-              {copy.footer.search}
-            </Link>
-          </div>
-          <nav
-            aria-label={copy.footer.pages}
-            className="mt-10 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/25 pt-6 font-medium md:mt-24"
-          >
+        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+          <CatalogOnly>
+            <div className="mb-7 border-b border-white/25 pb-10 pt-4 md:mb-8 md:pb-24 md:pt-16">
+              <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
+              <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+              <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
+                <a
+                  href={STORE.phoneHref}
+                  className="v-display whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) transition-colors hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
+                >
+                  {STORE.phone}
+                </a>
+                <Link
+                  href={catalogHref(locale, "/cauta")}
+                  className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
+                >
+                  {copy.footer.search}
+                </Link>
+              </div>
+            </div>
+          </CatalogOnly>
+          <nav aria-label={copy.footer.pages} className="flex flex-wrap gap-x-7 gap-y-3 font-medium">
             {pages.map((page) => (
               <Link
                 key={page.suffix}
@@ -149,7 +151,6 @@ export default async function VitrinaLayout({
             <p>
               © {new Date().getFullYear()} {COMPANY.legalName}
             </p>
-            <p>{COMPANY.address}</p>
             {/* Creditul studioului. Sta doar in layout-ul catalogului, deci nu apare
                 in CRM sau pe fluxul de autentificare. */}
             <a
