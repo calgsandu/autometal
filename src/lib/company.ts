@@ -1,6 +1,9 @@
 /**
  * Datele firmei pentru documentele oficiale (facturi, registre).
  * Completează IDNO/adresa reale înainte de a folosi documentele fiscal.
+ *
+ * Doar pentru server: ce importă o componentă din browser ajunge întreg în
+ * JavaScript-ul public, cu tot cu contul bancar. Site-ul ia magazinul din `store.ts`.
  */
 export const COMPANY = {
   name: "AUTOMETAL",
