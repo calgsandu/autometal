@@ -4,7 +4,7 @@ const S = process.argv[2];
 const photos = JSON.parse(fs.readFileSync(`${S}/photos_map.json`, "utf8")); // {UPPERcode: photoUrl}
 const matchedUrls = JSON.parse(fs.readFileSync(`${S}/matched_urls.json`, "utf8")); // {UPPERcode: productUrl} for Referer
 const ourCodes = fs.readFileSync(`${S}/our_codes.txt`, "utf8").split("\n").map(c => c.trim()).filter(Boolean);
-const OUT = "/Users/calugareanusandu/Programare/Work/nadinauto2.09/public/produse";
+const OUT = new URL("../../public/produse", import.meta.url).pathname;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36";
 function slugify(v) {
   return v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

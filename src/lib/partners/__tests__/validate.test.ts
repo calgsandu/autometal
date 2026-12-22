@@ -31,14 +31,14 @@ if (defaults.ok) {
 
 const company = parsePartnerForm(
   form({
-    name: "  Nanu Market SRL ",
+    name: "  Client Exemplu SRL ",
     kind: "CUSTOMER",
     phone: " 060000000 ",
     address: " mun. Chișinău, str. Constructorilor 1 ",
     email: " office@example.md ",
-    idno: " 1006600052073 ",
+    idno: " 1000000000001 ",
     vatCode: " 0600000 ",
-    iban: " md17mo2224asv48168667100 ",
+    iban: " md00xx000000000000000002 ",
     bankName: " OTP Bank S.A. ",
     bankCode: " mobbmd22 ",
   }),
@@ -46,15 +46,15 @@ const company = parsePartnerForm(
 assert.equal(company.ok, true);
 if (company.ok) {
   assert.deepEqual(company.data, {
-    name: "Nanu Market SRL",
+    name: "Client Exemplu SRL",
     kind: "CUSTOMER",
     phone: "060000000",
     notes: null,
     address: "mun. Chișinău, str. Constructorilor 1",
     email: "office@example.md",
-    idno: "1006600052073",
+    idno: "1000000000001",
     vatCode: "0600000",
-    iban: "MD17MO2224ASV48168667100",
+    iban: "MD00XX000000000000000002",
     bankName: "OTP Bank S.A.",
     bankCode: "MOBBMD22",
     discountPercent: null,

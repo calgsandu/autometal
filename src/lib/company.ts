@@ -2,8 +2,8 @@
  * Datele firmei pentru documentele oficiale (facturi, registre).
  * Completează IDNO/adresa reale înainte de a folosi documentele fiscal.
  *
- * Doar pentru server: ce importă o componentă din browser ajunge întreg în
- * JavaScript-ul public, cu tot cu contul bancar. Site-ul ia magazinul din `store.ts`.
+ * Codul e public pe GitHub: aici stau doar datele care apar și pe site. Contul bancar
+ * și semnatarii vin din `company-bank.ts`, iar telefonul și harta din `store.ts`.
  */
 export const COMPANY = {
   name: "AUTOMETAL",
@@ -12,11 +12,6 @@ export const COMPANY = {
   vatCode: "0612067",
   address: "str. Ginta Latină 15/2, ap. 85, mun. Chișinău",
   phone: "—",
-  iban: "MD59AG000000022513141479",
-  bankName: "BC Moldova-Agroindbank S.A., sucursala 5 Chișinău",
-  bankCode: "AGRNMD2X435",
-  director: "Calugareanu Gh.",
-  chiefAccountant: "Calugareanu N.",
   vatRate: 0.2, // TVA 20% — cota standard în Republica Moldova
   /**
    * Firma e plătitoare de TVA? Dacă NU (false), rândurile de TVA dispar din

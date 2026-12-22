@@ -1,4 +1,5 @@
 import { COMPANY } from "@/lib/company";
+import { companyBank } from "@/lib/company-bank";
 import { buildEFacturaXml } from "@/lib/e-factura/xml";
 
 export type PaymentAccountEFacturaData = {
@@ -25,7 +26,7 @@ export function buildPaymentAccountEFacturaXml(account: PaymentAccountEFacturaDa
     reference: `payment-account:${account.id}`,
     supplier: {
       idno: COMPANY.idno,
-      bankAccount: COMPANY.iban,
+      bankAccount: companyBank().iban,
     },
     buyer: {
       idno: account.customerIdno,

@@ -30,9 +30,7 @@ const facts = { products: 2087, models: 200, brands: ["Ford", "Opel"], types: "p
 const published = LOCALES.map((locale) =>
   [text(privacyDoc(locale)), text(termsDoc(locale)), JSON.stringify(faqItems(locale, facts)), jsonLd([storeNode(locale)])].join(),
 ).join();
-for (const secret of [COMPANY.iban, COMPANY.director, COMPANY.chiefAccountant, COMPANY.bankName]) {
-  assert.ok(!published.includes(secret), `apare pe site: ${secret}`);
-}
+assert.doesNotMatch(published, /IBAN|\bMD\d{2}[A-Z0-9]{20}\b|contabil-șef/i);
 // Nici prin JavaScript: componentele din browser iau magazinul din `store.ts`.
 const catalogDir = path.resolve("src/app/(vitrina)/[locale]/catalog");
 for (const file of readdirSync(catalogDir, { recursive: true, encoding: "utf8" })) {

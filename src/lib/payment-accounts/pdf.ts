@@ -1,4 +1,5 @@
 import { COMPANY } from "@/lib/company";
+import { companyBank } from "@/lib/company-bank";
 import {
   createPdf,
   drawTable,
@@ -44,6 +45,7 @@ const formatDate = new Intl.DateTimeFormat("ro-MD", {
 });
 
 export function createPaymentAccountPdf(account: PaymentAccountPdfData) {
+  const bank = companyBank();
   const pdf = createPdf();
   const left = pdf.page.margins.left;
   const fullWidth = pdf.page.width - left - pdf.page.margins.right;
@@ -52,8 +54,8 @@ export function createPaymentAccountPdf(account: PaymentAccountPdfData) {
   pdf.font("regular").fontSize(8.2).fillColor("#4f4b44");
   pdf.text(`Adresa: ${COMPANY.address}`, left, 61, { width: 285 });
   pdf.text(`IDNO: ${COMPANY.idno}   Cod TVA: ${COMPANY.vatCode}`, left, 73, { width: 285 });
-  pdf.text(`IBAN: ${COMPANY.iban}`, left, 85, { width: 285 });
-  pdf.text(`${COMPANY.bankName}   BIC: ${COMPANY.bankCode}`, left, 97, { width: 285 });
+  pdf.text(`IBAN: ${bank.iban}`, left, 85, { width: 285 });
+  pdf.text(`${bank.bankName}   BIC: ${bank.bankCode}`, left, 97, { width: 285 });
 
   pdf.font("bold").fontSize(12).fillColor("#1b1a17").text("CONT DE PLATĂ", 340, 43, { width: 215, align: "right" });
   pdf.font("bold").fontSize(9).text("FACTURĂ PROFORMĂ", 340, 59, { width: 215, align: "right" });
@@ -127,8 +129,8 @@ export function createPaymentAccountPdf(account: PaymentAccountPdfData) {
   pdf.moveDown(2);
   const signatureY = pdf.y;
   pdf.font("regular").fontSize(8.5);
-  pdf.text(`Director: ${COMPANY.director}`, left, signatureY, { width: 230 });
-  pdf.text(`Contabil-șef: ${COMPANY.chiefAccountant}`, 325, signatureY, { width: 230 });
+  pdf.text(`Director: ${bank.director}`, left, signatureY, { width: 230 });
+  pdf.text(`Contabil-șef: ${bank.chiefAccountant}`, 325, signatureY, { width: 230 });
   const disclaimerY = signatureY + 48;
   pdf.roundedRect(left, disclaimerY, fullWidth, 38, 4).fillAndStroke("#f0f7ff", "#7cb8f5");
   pdf.font("bold").fontSize(8.5).fillColor("#175cd3").text(
