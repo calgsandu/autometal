@@ -11,8 +11,7 @@ type CatalogDictionary = {
     seePart: string;
     done: string;
     next: string;
-    previousPart: string;
-    nextPart: string;
+    previous: string;
     otherCar: string;
   };
   story: {
@@ -46,6 +45,7 @@ type CatalogDictionary = {
   common: {
     catalog: string;
     all: string;
+    allCategories: string;
     allYears: string;
     fromYear: (year: number) => string;
     present: string;
@@ -130,15 +130,14 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     nav: { brands: "Mărci", categories: "Categorii", shop: "Magazinul", search: "Caută o piesă" },
     garage: {
       title: "Unde a ruginit?",
-      lead: "Piese de caroserie pentru mașina ta. Apasă pe rugină și vezi piesa nouă.",
+      lead: "Piese de caroserie pentru mașina ta.",
       chooseCar: "Alege mașina",
       hint: "Apasă pe rugină",
       replace: (part) => `Schimbă: ${part}`,
       seePart: "Vezi piesa",
       done: "Gata de drum.",
       next: "Următoarea mașină",
-      previousPart: "Piesa din stânga",
-      nextPart: "Piesa din dreapta",
+      previous: "Mașina dinainte",
       otherCar: "Ai altă mașină?",
     },
     story: {
@@ -175,6 +174,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     common: {
       catalog: "Catalog",
       all: "Toate",
+      allCategories: "Toate categoriile",
       allYears: "toți anii",
       fromYear: (year) => `din ${year}`,
       present: "prezent",
@@ -261,15 +261,14 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     nav: { brands: "Марки", categories: "Категории", shop: "Магазин", search: "Найти деталь" },
     garage: {
       title: "Где заржавело?",
-      lead: "Кузовные детали для вашего автомобиля. Нажмите на ржавчину и увидите новую деталь.",
+      lead: "Кузовные детали для вашего автомобиля.",
       chooseCar: "Выберите автомобиль",
       hint: "Нажмите на ржавчину",
       replace: (part) => `Заменить: ${part}`,
       seePart: "Смотреть деталь",
       done: "Можно ехать.",
       next: "Следующая машина",
-      previousPart: "Деталь слева",
-      nextPart: "Деталь справа",
+      previous: "Предыдущая машина",
       otherCar: "У вас другая машина?",
     },
     story: {
@@ -304,6 +303,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     common: {
       catalog: "Каталог",
       all: "Все",
+      allCategories: "Все категории",
       allYears: "все годы",
       fromYear: (year) => `с ${year} г.`,
       present: "по настоящее время",

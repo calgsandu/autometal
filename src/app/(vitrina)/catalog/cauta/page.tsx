@@ -28,9 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; toate?: string }>;
 }) {
-  const [{ q }, locale] = await Promise.all([
+  const [{ q, toate }, locale] = await Promise.all([
     searchParams,
     getRequestCatalogLocale(),
   ]);
@@ -39,6 +39,12 @@ export default async function SearchPage({
   const hits = query ? await searchPublicProducts(query, locale) : [];
   // Sugestiile apar doar când nu e nimic de arătat: fără căutare sau fără rezultate.
   const showroom = hits.length === 0 ? await getShowroomData(locale) : null;
+
+  const chip = (type: { name: string; slug: string }) => (
+    <Link key={type.slug} href={`${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(type.name)}`} className="v-chip">
+      {type.name}
+    </Link>
+  );
 
   return (
     <section className="mx-auto max-w-7xl px-5 pb-14 pt-20 sm:px-8 md:pb-24 md:pt-32">
@@ -76,17 +82,13 @@ export default async function SearchPage({
         <div className="mt-9 space-y-9 md:mt-14 md:space-y-14">
           <div>
             <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryCategory}</h2>
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2.5 md:gap-x-7 md:gap-y-3 md:text-lg">
-              {showroom.types.slice(0, 16).map((type) => (
-                <Link
-                  key={type.slug}
-                  href={`${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(type.name)}`}
-                  className="font-medium underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
-                >
-                  {type.name}
-                </Link>
-              ))}
-            </div>
+            <div className="mt-4 flex flex-wrap gap-2 md:mt-5">{showroom.types.slice(0, 12).map(chip)}</div>
+            <details open={toate !== undefined} className="group mt-2">
+              <summary className="v-chip v-chip-dark w-fit cursor-pointer group-open:hidden! [&::-webkit-details-marker]:hidden">
+                {copy.common.allCategories}
+              </summary>
+              <div className="flex flex-wrap gap-2">{showroom.types.slice(12).map(chip)}</div>
+            </details>
           </div>
           <div>
             <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryBrand}</h2>

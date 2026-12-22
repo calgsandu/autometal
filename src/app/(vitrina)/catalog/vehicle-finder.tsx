@@ -45,15 +45,13 @@ export function VehicleFinder({
   const brand = brands.find((entry) => entry.slug === brandSlug);
 
   const tabClass = (active: boolean) =>
-    `pb-2 text-lg font-semibold transition-colors ${
-      active
-        ? "text-(--c-ink) shadow-[inset_0_-3px_0_var(--c-accent)]"
-        : "text-(--c-muted) hover:text-(--c-ink)"
+    `whitespace-nowrap rounded-md px-3 py-2.5 font-semibold transition-colors max-[359px]:px-2 max-[359px]:text-sm md:px-4 md:text-lg ${
+      active ? "bg-(--c-ink) text-white" : "text-(--c-muted) hover:text-(--c-ink)"
     }`;
 
   return (
     <div>
-      <div role="tablist" className="flex gap-6">
+      <div role="tablist" className="inline-flex rounded-lg bg-(--c-hover) p-1">
         <button
           type="button"
           role="tab"

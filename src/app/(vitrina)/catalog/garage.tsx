@@ -6,7 +6,7 @@ import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
-import { ArrowButton, Strip } from "./strip";
+import { ArrowButton } from "./strip";
 import type { Box, Vehicle, VehiclePart } from "./vehicles";
 
 gsap.registerPlugin(useGSAP);
@@ -34,6 +34,13 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
   const root = useRef<HTMLDivElement>(null);
   const car = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  // Numele de lângă săgeți se schimbă la apăsare, înainte să ajungă mașina în cadru.
+  const [heading, setHeading] = useState(0);
+  const [round, setRound] = useState(0);
+  const goal = useRef(0);
+  const side = useRef<1 | -1>(1);
+  const leaving = useRef(false);
+  const intro = useRef<gsap.core.Timeline>(null);
   const [fixed, setFixed] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
 
@@ -56,21 +63,22 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
       const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
       // Cauciucul e de vreo 1,6 ori mai mare decât janta.
       const tyre = (vehicle.rims[0].r * 1.6 * car.current!.clientWidth) / 1000;
-      gsap
+      const from = distance * side.current;
+      intro.current = gsap
         .timeline()
-        .fromTo(car.current, { x: distance }, { x: 0, duration: 1.9, ease: "power3.out" })
-        .fromTo("[data-rim]", { rotation: (distance / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
+        .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
+        .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
         // Prima piesă se schimbă singură, ca demonstrație.
-        .call(() => replace(demo.code, false), undefined, 1.9)
+        .call(() => fix(demo.code), undefined, 1.9)
+        .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))), undefined, 1.9)
         // Apoi conturul celorlalte piese se aprinde pe rând: și ele se pot apăsa.
         .to(
           `[data-outline]:not([data-outline="${demo.code}"])`,
           { keyframes: [{ opacity: 0.9, duration: 0.2 }, { opacity: 0, duration: 0.55 }], stagger: 0.13, clearProps: "opacity" },
           3.5,
-        )
-        .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))));
+        );
     },
-    { scope: root, dependencies: [index], revertOnUpdate: true },
+    { scope: root, dependencies: [round], revertOnUpdate: true },
   );
 
   // Toate piesele sunt puse: vopseaua trece peste tabla gri, din față spre spate.
@@ -112,64 +120,47 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
       .fromTo(find("sheen"), { backgroundPositionX: "130%" }, { backgroundPositionX: "-30%", duration: 0.9, ease: "power1.inOut" }, 1.05);
   });
 
-  function replace(code: string, follow = true) {
-    setActive(code);
-    const entry = vehicle.parts.find((item) => item.code === code)!;
-    if (follow) {
-      const thumb = root.current!.querySelector<HTMLElement>(`[data-thumb="${code}"]`)!;
-      const list = thumb.closest("ul")!;
-      list.scrollTo({ left: thumb.offsetLeft - (list.clientWidth - thumb.clientWidth) / 2, behavior: reducedMotion() ? "auto" : "smooth" });
-    }
+  function fix(code: string) {
     if (fixed.includes(code)) return;
     setFixed((codes) => (codes.includes(code) ? codes : [...codes, code]));
-    swap(entry);
+    swap(vehicle.parts.find((entry) => entry.code === code)!);
   }
 
-  /** Săgețile de pe telefon: piesa vecină, în ordinea miniaturilor de dedesubt. */
-  function step(direction: 1 | -1) {
-    const order = vehicle.parts;
-    const from = order.findIndex((entry) => entry.code === active);
-    replace(order.at((from + direction + (from < 0 && direction < 0 ? 1 : 0)) % order.length)!.code);
+  function replace(code: string) {
+    setActive(code);
+    fix(code);
   }
 
-  const show = contextSafe((next: number) => {
-    if (next === index) return;
+  /** Săgețile: mașina iese din cadru, iar din partea săgeții intră vecina ei. */
+  const drive = contextSafe((direction: 1 | -1) => {
+    goal.current = (goal.current + direction + vehicles.length) % vehicles.length;
+    side.current = direction;
+    setHeading(goal.current);
+    // Apăsată de mai multe ori la rând, săgeata mută doar ținta.
+    if (leaving.current) return;
     const change = () => {
+      leaving.current = false;
       setFixed([]);
       setActive(null);
-      setIndex(next);
+      setIndex(goal.current);
+      setRound((count) => count + 1);
     };
     if (reducedMotion()) return change();
+    leaving.current = true;
+    intro.current?.kill();
     const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
     gsap
       .timeline({ onComplete: change })
-      .to(car.current, { x: -distance, duration: 1.1, ease: "power2.in" })
-      .to("[data-rim]", { rotation: -720, duration: 1.1, ease: "power2.in" }, 0);
+      .to(car.current, { x: -distance * direction, duration: 0.8, ease: "power2.in" })
+      .to("[data-rim]", { rotation: -720 * direction, duration: 0.8, ease: "power2.in" }, 0);
   });
 
   return (
     <div ref={root} className="overflow-hidden">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-end justify-between gap-x-10 gap-y-4 px-5 pt-20 sm:px-8 md:gap-y-5 md:pt-28">
-        <h1 className="text-white">
-          <span className="v-display block text-[clamp(2.5rem,8.6vw,7.25rem)] leading-[0.95]">{copy.title}</span>
-          <span className="mt-2 block text-lg font-normal text-white/80 md:mt-3 md:text-xl">{copy.lead}</span>
-        </h1>
-        <div role="group" aria-label={copy.chooseCar} className="flex gap-6 pb-1 text-lg">
-          {vehicles.map((entry, position) => (
-            <button
-              key={entry.id}
-              type="button"
-              aria-pressed={position === index}
-              onClick={() => show(position)}
-              className={`whitespace-nowrap py-1.5 font-medium decoration-2 underline-offset-8 transition-colors ${
-                position === index ? "text-white underline" : "text-white/65 hover:text-white"
-              }`}
-            >
-              {entry.name}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h1 className="mx-auto w-full max-w-7xl px-5 pt-20 text-white sm:px-8 md:pt-28">
+        <span className="v-display block text-[clamp(2.5rem,8.6vw,7.25rem)] leading-[0.95]">{copy.title}</span>
+        <span className="mt-2 block text-lg font-normal text-white/80 md:mt-3 md:text-xl">{copy.lead}</span>
+      </h1>
 
       <div className="v-stage mt-5 flex items-end md:mt-0">
         <div
@@ -251,63 +242,63 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
         </div>
       </div>
 
+      {/* Trei zone despărțite: ce mașină, ce piesă, toate piesele ei. */}
       <div className="relative bg-(--c-deep) text-white">
-        <div className="mx-auto grid w-full max-w-7xl gap-x-10 gap-y-4 px-5 py-5 sm:px-8 md:gap-y-5 md:py-6 lg:min-h-44 lg:grid-cols-[24rem_1fr] lg:items-center">
-          <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-5 gap-y-4 max-md:justify-center lg:block">
-            {/* Pe telefon tabla e îngustă pentru deget: piesa se schimbă și din săgeți. */}
-            <ArrowButton side="left" label={copy.previousPart} onClick={() => step(-1)} className="shrink-0 md:hidden" />
-            <p aria-live="polite" className="min-w-0 max-md:flex-1 max-md:text-center">
-              <span className="v-display block text-[1.6rem] leading-none md:text-[2.1rem]">
+        <div className="mx-auto grid w-full max-w-7xl gap-y-4 px-5 py-5 sm:px-8 md:grid-cols-[18rem_1fr] md:items-center md:py-6 lg:min-h-36 lg:grid-cols-[18rem_1fr_auto]">
+          <div role="group" aria-label={copy.chooseCar} className="flex items-center justify-between gap-3 md:pr-6">
+            {vehicles.length > 1 ? (
+              <ArrowButton side="left" label={copy.previous} onClick={() => drive(-1)} className="shrink-0" />
+            ) : null}
+            <p aria-live="polite" className="v-display whitespace-nowrap text-[1.7rem] leading-none">
+              {vehicles[heading].name}
+            </p>
+            {vehicles.length > 1 ? (
+              <ArrowButton side="right" label={copy.next} onClick={() => drive(1)} className="shrink-0" />
+            ) : null}
+          </div>
+
+          <div
+            className={`flex min-h-[4.75rem] items-center gap-4 border-white/15! pt-4 max-md:border-t md:border-l md:px-6 md:pt-0 ${
+              part ? "justify-between" : "max-md:justify-center"
+            }`}
+          >
+            <p aria-live="polite" className="min-w-0 leading-snug">
+              <span className="block text-xl font-semibold leading-tight">
                 {done ? copy.done : part ? title(part).name : copy.hint}
               </span>
               {part && (done || title(part).detail) ? (
-                <span className="mt-2 block truncate text-white/75">{done ? title(part).name : title(part).detail}</span>
+                <span className="mt-1 block text-white/75">{done ? title(part).name : title(part).detail}</span>
               ) : null}
             </p>
-            <ArrowButton side="right" label={copy.nextPart} onClick={() => step(1)} className="shrink-0 md:hidden" />
             {part ? (
-              <div className="flex shrink-0 gap-2 max-md:w-full max-md:justify-center lg:mt-5">
-                <Link
-                  href={catalogHref(locale, `/piesa/${part.id}`)}
-                  className="rounded-lg bg-white px-5 py-3 font-semibold text-(--c-deep) transition-colors hover:bg-[#dbe3f5]"
-                >
-                  {copy.seePart}
-                </Link>
-                {done ? (
-                  <button
-                    type="button"
-                    onClick={() => show((index + 1) % vehicles.length)}
-                    className="rounded-lg px-5 py-3 font-semibold shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.5)] transition-colors hover:bg-white/10"
-                  >
-                    {copy.next}
-                  </button>
-                ) : null}
-              </div>
+              <Link
+                href={catalogHref(locale, `/piesa/${part.id}`)}
+                className="shrink-0 rounded-lg bg-white px-5 py-3 font-semibold text-(--c-deep) transition-colors hover:bg-[#dbe3f5]"
+              >
+                {copy.seePart}
+              </Link>
             ) : null}
           </div>
-          <Strip
-            locale={locale}
-            className="-mx-5 min-w-0 [--arrow-y:2.2rem] sm:-mx-8 lg:mx-0 max-md:[&>button]:hidden"
-            listClassName="gap-1 px-5 sm:px-8 lg:justify-end lg:px-0"
-          >
+
+          {/* Fără nume sub ele: numele apare alături, la piesa aleasă. */}
+          <ul className="flex gap-1 border-white/15! max-lg:justify-center md:max-lg:col-span-2 lg:border-l lg:pl-6">
             {vehicle.parts.map((entry) => (
-              <li key={entry.code} data-thumb={entry.code} className="shrink-0">
+              <li key={entry.code} className="min-w-0 max-w-20 flex-1 lg:w-[4.4rem]">
                 <button
                   type="button"
-                  onClick={() => replace(entry.code)}
+                  title={entry.title}
+                  aria-label={entry.title}
                   aria-pressed={active === entry.code}
-                  className={`flex h-full w-24 flex-col items-center gap-2.5 rounded-lg px-2 pb-3 pt-3 md:w-28 text-sm leading-tight transition-colors ${
-                    active === entry.code ? "bg-white/15" : "text-white/80 hover:bg-white/10 hover:text-white"
+                  onClick={() => replace(entry.code)}
+                  className={`relative block h-[max(3.5rem,46px)] w-full rounded-lg transition-[background-color,opacity] ${
+                    active === entry.code ? "bg-white/20" : "opacity-75 hover:bg-white/10 hover:opacity-100"
                   }`}
                 >
-                  <span className="relative block h-11 w-full">
-                    <Image src={`/vitrina/piese/${entry.slug}.webp`} alt="" fill unoptimized loading="eager" className="object-contain" />
-                  </span>
-                  {title(entry).name}
+                  <Image src={`/vitrina/piese/${entry.slug}.webp`} alt="" fill unoptimized loading="eager" className="object-contain p-1.5" />
                 </button>
               </li>
             ))}
-          </Strip>
+          </ul>
         </div>
       </div>
     </div>

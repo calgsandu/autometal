@@ -15,7 +15,8 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 export type WallGroup = Pick<ShelfGroup, "id" | "at" | "outline"> & {
   name: string;
   href: string;
-  parts: { id: string; code: string; title: string; car: string; image: string }[];
+  /** `car` lipsește unde ar repeta numele grupului. */
+  parts: { id: string; code: string; title: string; car: string | null; image: string }[];
 };
 
 /**
@@ -133,9 +134,9 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
       </div>
 
       <div className="mx-auto max-w-7xl px-5 pb-10 pt-6 sm:px-8 md:pb-20 md:pt-12">
-        <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h3 className="v-display text-3xl leading-none md:text-5xl">{group.name}</h3>
-          <Link href={group.href} className="text-lg font-semibold underline decoration-2 underline-offset-4 hover:text-[#a9c0ff]">
+          <Link href={group.href} className="rounded-lg bg-white/12 px-4 py-2.5 font-semibold transition-colors hover:bg-white/20 md:px-5 md:py-3 md:text-lg">
             {copy.story.all}
           </Link>
         </div>
@@ -152,7 +153,7 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
                   <Image src={part.image} alt="" fill sizes="200px" className="object-contain p-3" />
                 </span>
                 <span className="mt-2.5 line-clamp-2 block font-semibold leading-snug">{part.title}</span>
-                <span className="mt-0.5 block text-sm text-white/75 md:text-[0.9375rem]">{part.car}</span>
+                {part.car ? <span className="mt-0.5 block text-sm text-white/75 md:text-[0.9375rem]">{part.car}</span> : null}
               </Link>
             </li>
           ))}

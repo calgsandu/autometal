@@ -580,6 +580,31 @@ details > summary svg {
   border-radius: 0.25rem;
 }
 
+/* Categoriile secundare: plăcuțe albe, ca mărcile. */
+.v-chip {
+  display: grid;
+  min-height: max(2.75rem, 38px);
+  align-items: center;
+  padding: 0 1rem;
+  border-radius: 0.25rem;
+  background: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.v-chip-dark {
+  background: var(--c-ink);
+  color: #fff;
+}
+
+.v-chip:hover {
+  background: var(--c-accent);
+  color: #fff;
+}
+
 /* Studioul foto din spatele mașinii: lumină pe perete, podea mai închisă. */
 .v-studio {
   background: radial-gradient(75% 85% at 50% 58%, #2c509e 0%, #18346f 50%, var(--c-deep) 100%);

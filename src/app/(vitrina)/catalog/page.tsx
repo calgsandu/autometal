@@ -14,6 +14,7 @@ import { Exploded, type CategoryItem } from "./exploded";
 import { Garage, type GarageVehicle } from "./garage";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
+import { Strip } from "./strip";
 import { VehicleFinder } from "./vehicle-finder";
 import { VEHICLES } from "./vehicles";
 import { Wall, type WallGroup } from "./wall";
@@ -75,13 +76,14 @@ export default async function CatalogPage() {
     const parts = codes.flatMap((code) => {
       const part = picked.get(code);
       const image = photoOf({ id: part?.id, code });
-      return part && image ? [{ ...part, code, image }] : [];
+      // La grupurile unei mașini, mașina scrie deja în titlu.
+      return part && image ? [{ ...part, car: model ? null : part.car, code, image }] : [];
     });
     if (!name || !parts.length) return [];
     return [{ id, at, outline, name, parts, href: model ? catalogHref(locale, model.path) : searchHref(name) }];
   });
   const mainNames = new Set(MAIN_TYPES.map((item) => item.type));
-  const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 18);
+  const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 8);
 
   const thisYear = new Date().getFullYear();
   const years: YearModel[] = modelYears.map((model) => ({
@@ -108,20 +110,25 @@ export default async function CatalogPage() {
 
       <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
         <Exploded items={categories} label={copy.nav.categories} />
-        <div className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-8">
-          <ul className="flex flex-wrap gap-x-5 gap-y-2.5 md:gap-x-7 md:gap-y-3 md:text-lg">
-            {otherTypes.map((type) => (
-              <li key={type.slug}>
-                <Link
-                  href={searchHref(type.name)}
-                  className="font-medium underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
-                >
-                  {type.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Strip
+          locale={locale}
+          label={copy.nav.categories}
+          className="mx-auto max-w-7xl pb-11 pt-5 [--arrow-y:calc(1.25rem+max(1.375rem,19px))] md:pb-24 md:pt-8 md:[--arrow-y:calc(2rem+1.375rem)]"
+          listClassName="gap-2 px-5 sm:px-8 xl:justify-center"
+        >
+          {otherTypes.map((type) => (
+            <li key={type.slug} className="shrink-0">
+              <Link href={searchHref(type.name)} className="v-chip">
+                {type.name}
+              </Link>
+            </li>
+          ))}
+          <li className="shrink-0">
+            <Link href={catalogHref(locale, "/cauta?toate")} className="v-chip v-chip-dark">
+              {copy.common.allCategories}
+            </Link>
+          </li>
+        </Strip>
       </section>
 
       <section id="despre" className="v-steel scroll-mt-16 text-white">
