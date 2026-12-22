@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 
 function pad(value: number) {
   return String(value).padStart(2, "0");
@@ -33,8 +34,13 @@ export function SalesDayNav({
   basePath?: string;
 }) {
   const router = useRouter();
-  const dayHref = (key: string) => `${basePath}?day=${key}`;
-  const todayKey = toKey(new Date());
+  const searchParams = useSearchParams();
+  const dayHref = (key: string) => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("day", key);
+    return `${basePath}?${next.toString()}`;
+  };
+  const todayKey = formatDateInputValue(new Date());
   const isToday = dayKey >= todayKey;
 
   return (

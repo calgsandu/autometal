@@ -26,15 +26,18 @@ export async function getReportsData() {
              COALESCE(SUM(stock * "salePriceLei"), 0)::float AS sale_lei
       FROM "Product"`,
     prisma.product.aggregate({ _count: true, _sum: { stock: true } }),
-    // Sales store totalLei (legacy rows may only have totalEuro) — coalesce.
-    prisma.$queryRaw<{ cnt: number; total_lei: number }[]>`
-      SELECT COUNT(*)::int AS cnt,
-             COALESCE(SUM(COALESCE("totalLei", "totalEuro")), 0)::float AS total_lei
+    // Sales & returns store totalLei (legacy rows may only have totalEuro) — coalesce.
+    prisma.$queryRaw<{ cnt: number; total_lei: number; returns_lei: number }[]>`
+      SELECT (COUNT(*) FILTER (WHERE type = 'SALE'))::int AS cnt,
+             COALESCE(SUM(COALESCE("totalLei", "totalEuro")) FILTER (WHERE type = 'SALE'), 0)::float AS total_lei,
+             COALESCE(SUM(COALESCE("totalLei", "totalEuro")) FILTER (WHERE type = 'RETURN'), 0)::float AS returns_lei
       FROM "StockDocument"
-      WHERE type = 'SALE' AND "documentDate" >= ${since}`,
+      WHERE type IN ('SALE', 'RETURN') AND "documentDate" >= ${since}`,
   ]);
 
   const rates = await getExchangeRates();
+  const salesGross = salesAgg[0]?.total_lei ?? 0;
+  const returnsGross = salesAgg[0]?.returns_lei ?? 0;
 
   return {
     warehouseStock,
@@ -45,7 +48,8 @@ export async function getReportsData() {
     costLei: value[0]?.cost_lei ?? 0,
     stockValueLei: value[0]?.sale_lei ?? 0,
     sales30Count: salesAgg[0]?.cnt ?? 0,
-    sales30Lei: salesAgg[0]?.total_lei ?? 0,
+    sales30Lei: salesGross - returnsGross,
+    returns30Lei: returnsGross,
     rates,
   };
 }

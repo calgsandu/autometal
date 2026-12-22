@@ -24,8 +24,8 @@ assert.doesNotMatch(
 );
 assert.match(
   returnAction,
-  /documentDate < sale\.documentDate/,
-  "data returului nu poate fi înaintea vânzării",
+  /compareCalendarDays\(documentDate,\s*sale\.documentDate\)\s*<\s*0/,
+  "data returului nu poate fi înaintea zilei calendaristice a vânzării",
 );
 
 console.log("return concurrency lock test passed");

@@ -24,6 +24,7 @@ import {
 import { BrandSelect, ModelSelect } from "@/app/admin/admin-dialogs";
 import { ProductCodeField } from "@/app/catalog/product-code-field";
 import { AddToStickersButton } from "@/app/catalog/add-to-stickers";
+import { computeSalePrice } from "@/lib/catalog/pricing";
 import type { ProductSearchResult } from "@/lib/catalog/product-search";
 import type { StockReason } from "@/lib/catalog/product-stock-documents";
 import type { StockTargets } from "@/app/api/catalog/stock-targets/route";
@@ -258,7 +259,8 @@ export function ProductFormDialog({
   const chosenDocument = targetDocuments.find((document) => document.id === stockDocumentId) ?? null;
   const costValue = Number(cost.replace(",", ".")) || 0;
   const saleValue = Number(salePrice.replace(",", ".")) || 0;
-  const effectiveSale = saleValue || costValue * 2;
+  const autoSale = costValue > 0 ? (computeSalePrice(costValue) ?? costValue * 2) : 0;
+  const effectiveSale = saleValue || autoSale;
   const margin = costValue > 0 && effectiveSale > 0 ? Math.round(((effectiveSale - costValue) / effectiveSale) * 100) : null;
   const filledDetails = [
     product?.alternativeCode,
@@ -540,8 +542,8 @@ export function ProductFormDialog({
                     name="salePriceLei"
                     defaultValue={product?.salePriceLei ?? ""}
                     inputMode="decimal"
-                    // Gol = 2× cost: arătăm direct cât va fi.
-                    placeholder={costValue > 0 ? `${formatLei(costValue * 2)} (automat)` : "2× cost"}
+                    // Gol = prețul automat calculat pe server (computeSalePrice).
+                    placeholder={autoSale > 0 ? `${formatLei(autoSale)} (automat)` : "2× cost"}
                     onChange={(event) => setSalePrice(event.currentTarget.value)}
                   />
                 </Field>
@@ -729,7 +731,7 @@ export function ProductFormDialog({
                       pe site-ul public, în fișa piesei. Eticheta o spune acum.
                     */}
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Mențiune pe site">
+                      <Field label="Mențiune publică (apare pe site)">
                         <textarea
                           className={`${inputClassName} min-h-14 resize-y py-2`}
                           name="notes"
@@ -737,7 +739,7 @@ export function ProductFormDialog({
                           placeholder="Public. Nu scrie note interne."
                         />
                       </Field>
-                      <Field label="Mențiune pe site, în rusă">
+                      <Field label="Mențiune publică (apare pe site), în rusă">
                         <textarea
                           className={`${inputClassName} min-h-14 resize-y py-2`}
                           name="notesRu"

@@ -64,14 +64,20 @@ export function crmCatalogFilterHref(params: URLSearchParams) {
 }
 
 export function crmDocumentsHref(values: {
+  q?: string;
   dtype?: string;
+  wh?: string;
+  pay?: string;
   partner?: string;
   from?: string;
   to?: string;
   dpage?: number;
 }) {
   return crmHref("documente", {
+    q: values.q,
     dtype: values.dtype,
+    wh: values.wh,
+    pay: values.pay,
     partner: values.partner,
     from: values.from,
     to: values.to,
@@ -93,8 +99,20 @@ export function crmInventoryHref(values: {
   });
 }
 
-export function crmAuditHref(values: { act?: string; doc?: string }) {
-  return crmHref("istoric", values);
+export function crmAuditHref(values: {
+  act?: string;
+  doc?: string;
+  ent?: string;
+  q?: string;
+  page?: number;
+}) {
+  return crmHref("istoric", {
+    act: values.act,
+    doc: values.doc,
+    ent: values.ent,
+    q: values.q,
+    page: values.page && values.page > 1 ? values.page : undefined,
+  });
 }
 
 /** Fișa unui client se deschide ca panou pe aceeași pagină, prin `?client=`. */

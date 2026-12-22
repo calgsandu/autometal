@@ -21,7 +21,10 @@ import {
   drawerSecondaryButton,
 } from "@/app/components/operation-drawer";
 import { useDrawerDraft } from "@/app/components/use-drawer-draft";
-import { ProductSearchCombobox } from "@/app/operations/product-search-combobox";
+import {
+  clearProductSearchCache,
+  ProductSearchCombobox,
+} from "@/app/operations/product-search-combobox";
 import {
   AddedLinesFilter,
   LabelStickerCell,
@@ -115,6 +118,7 @@ export function InventoryDialog({
     createInventoryAction,
     initialState,
     () => {
+      clearProductSearchCache();
       setOpen(false);
       setMounted(false);
       resetLines();
@@ -159,8 +163,8 @@ export function InventoryDialog({
   }
 
   function openDialog() {
-    if (prefill && prefill.length > 0) {
-      // Lista se ia de la capăt la fiecare deschidere: cele numărate între timp au ieșit din ea.
+    if (prefill && prefill.length > 0 && !draft.banner.restoredAt) {
+      // Lista se ia de la capăt doar când nu există o ciornă neterminată de recuperat.
       const start = 1;
       nextLineId.current = start + prefill.length;
       setLines(

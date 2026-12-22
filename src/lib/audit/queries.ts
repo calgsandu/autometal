@@ -10,9 +10,35 @@ export type AuditSearchParams = {
   doc?: string;
   /** Filtrează după acțiune: CREATE / UPDATE / DELETE. */
   act?: string;
+  /** Filtrează după entitate: StockDocument, Product, Partner etc. */
+  ent?: string;
+  /** Căutare text în rezumat și utilizator. */
+  q?: string;
+  /** Pagina curentă (1-indexed). */
+  page?: string;
 };
 
 const ACTIONS = new Set(["CREATE", "UPDATE", "DELETE"]);
+const ENTITIES = new Set([
+  "StockDocument",
+  "Product",
+  "Partner",
+  "PartnerPayment",
+  "PaymentAccount",
+  "ExternalOrder",
+  "PendingOperation",
+  "AppUser",
+  "Warehouse",
+  "Brand",
+  "CarModel",
+  "ProductType",
+  "VehicleFitment",
+]);
+const AUDIT_PAGE_SIZE = 100;
+
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
 
 /**
  * Ultimele intrări din jurnal, cele mai noi primele.
@@ -24,14 +50,31 @@ const ACTIONS = new Set(["CREATE", "UPDATE", "DELETE"]);
  */
 export async function getAuditData(params: AuditSearchParams = {}) {
   const action = params.act && ACTIONS.has(params.act) ? (params.act as "CREATE" | "UPDATE" | "DELETE") : undefined;
+  const entity = params.ent && ENTITIES.has(params.ent) ? params.ent : undefined;
+  const q = params.q?.trim() || undefined;
+  const requestedPage = Math.max(Number.parseInt(params.page ?? "1", 10) || 1, 1);
 
   const conditions: Prisma.Sql[] = [];
   if (params.doc) conditions.push(Prisma.sql`"entityId" = ${params.doc}`);
   if (action) conditions.push(Prisma.sql`action = ${action}::"AuditAction"`);
+  if (entity) conditions.push(Prisma.sql`entity = ${entity}`);
+  if (q) {
+    const pattern = `%${escapeLike(q)}%`;
+    conditions.push(
+      Prisma.sql`(summary ILIKE ${pattern} ESCAPE '\\' OR COALESCE("userName", '') ILIKE ${pattern} ESCAPE '\\' OR COALESCE("userEmail", '') ILIKE ${pattern} ESCAPE '\\')`,
+    );
+  }
   const where =
     conditions.length > 0
       ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
       : Prisma.empty;
+
+  const countRows = await prisma.$queryRaw<{ cnt: number }[]>`
+    SELECT COUNT(*)::int AS cnt FROM "AuditLog" ${where}`;
+  const total = countRows[0]?.cnt ?? 0;
+  const pageCount = Math.max(Math.ceil(total / AUDIT_PAGE_SIZE), 1);
+  const page = Math.min(requestedPage, pageCount);
+  const offset = (page - 1) * AUDIT_PAGE_SIZE;
 
   const entries = await prisma.$queryRaw<AuditListRow[]>`
     SELECT id, "userName", "userEmail", action::text AS action, entity, "entityId",
@@ -42,9 +85,17 @@ export async function getAuditData(params: AuditSearchParams = {}) {
       FROM "AuditLog"
       ${where}
      ORDER BY "createdAt" DESC
-     LIMIT 200`;
+     LIMIT ${AUDIT_PAGE_SIZE}
+     OFFSET ${offset}`;
 
-  return { entries, filters: { doc: params.doc, act: action } };
+  return {
+    entries,
+    total,
+    page,
+    pageSize: AUDIT_PAGE_SIZE,
+    pageCount,
+    filters: { doc: params.doc, act: action, ent: entity, q },
+  };
 }
 
 export type AuditListRow = {
@@ -137,6 +188,9 @@ export async function getApprovalsData() {
         id: true,
         externalCode: true,
         description: true,
+        salePriceLei: true,
+        costLei: true,
+        warehouseStocks: { select: { warehouseId: true, quantity: true } },
         fitment: { include: { carModel: { include: { brand: true } } } },
       },
     }),
@@ -147,6 +201,7 @@ export async function getApprovalsData() {
         number: true,
         customerName: true,
         totalGross: true,
+        warehouseId: true,
         warehouse: { select: { name: true } },
         lines: {
           select: {
@@ -156,7 +211,12 @@ export async function getApprovalsData() {
             quantity: true,
             unitPriceGross: true,
             product: {
-              select: { fitment: { include: { carModel: { include: { brand: true } } } } },
+              select: {
+                salePriceLei: true,
+                costLei: true,
+                warehouseStocks: { select: { warehouseId: true, quantity: true } },
+                fitment: { include: { carModel: { include: { brand: true } } } },
+              },
             },
           },
         },
@@ -181,6 +241,8 @@ export async function getApprovalsData() {
           customerName: pendingSaleCustomerName(payload, partnerById),
           documentDate: payload.documentDate,
           notes: payload.notes,
+          externalNumber: payload.externalNumber,
+          discountPercent: payload.discountPercent,
           cashRegistered: payload.cashRegistered,
           paymentMethod: payload.paymentMethod,
           totalLei: payload.lines.reduce(
@@ -189,6 +251,9 @@ export async function getApprovalsData() {
           ),
           lines: payload.lines.map((line) => {
             const product = line.productId ? productById.get(line.productId) : null;
+            const availableStock = product
+              ? (product.warehouseStocks.find((ws) => ws.warehouseId === payload.warehouseId)?.quantity ?? 0)
+              : null;
             return {
               productId: line.productId,
               productLabel: product
@@ -203,6 +268,9 @@ export async function getApprovalsData() {
                   : "Produs indisponibil",
               quantity: line.quantity,
               unitPriceLei: line.unitPriceLei,
+              catalogPriceLei: product?.salePriceLei != null ? Number(product.salePriceLei) : null,
+              costLei: product?.costLei != null ? Number(product.costLei) : line.unitCostLei,
+              availableStock,
             };
           }),
         },
@@ -230,6 +298,13 @@ export async function getApprovalsData() {
               .join(" — "),
             quantity: line.quantity,
             unitPriceLei: Number(line.unitPriceGross),
+            catalogPriceLei:
+              line.product?.salePriceLei != null ? Number(line.product.salePriceLei) : null,
+            costLei: line.product?.costLei != null ? Number(line.product.costLei) : null,
+            availableStock:
+              line.product && account
+                ? (line.product.warehouseStocks.find((ws) => ws.warehouseId === account.warehouseId)?.quantity ?? 0)
+                : null,
           })) ?? [],
       },
     };

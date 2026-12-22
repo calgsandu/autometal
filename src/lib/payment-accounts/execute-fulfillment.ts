@@ -132,6 +132,14 @@ export async function executePaymentAccountFulfillment(
     now,
   );
 
+  const catalogProducts = await tx.product.findMany({
+    where: { id: { in: saleData.lines.map((line) => line.productId) } },
+    select: { id: true, costLei: true },
+  });
+  const costByProductId = new Map(
+    catalogProducts.map((p) => [p.id, p.costLei == null ? null : Number(p.costLei)]),
+  );
+
   for (const line of saleData.lines) {
     const stock = await ensureWarehouseStockRow(
       tx,
@@ -145,7 +153,12 @@ export async function executePaymentAccountFulfillment(
     data: {
       ...saleData,
       number: await nextStockDocumentNumber(tx, "SALE"),
-      lines: { create: saleData.lines },
+      lines: {
+        create: saleData.lines.map((line) => ({
+          ...line,
+          unitCostLei: costByProductId.get(line.productId) ?? null,
+        })),
+      },
     },
   });
 

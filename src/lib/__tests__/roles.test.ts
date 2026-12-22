@@ -102,7 +102,8 @@ assert.equal(canCreateSales("ANGAJAT"), true);
 assert.equal(canCreateSales("ADMIN"), true);
 assert.equal(canCreateSales(null), false);
 
-// canViewSection: ANGAJAT vede doar produse + vânzări.
+// canViewSection: ANGAJAT vede panoul Azi, produse, vânzări, comenzi și proforme.
+assert.equal(canViewSection("ANGAJAT", "azi"), true);
 assert.equal(canViewSection("ANGAJAT", "produse"), true);
 assert.equal(canViewSection("ANGAJAT", "vanzari"), true);
 assert.equal(canViewSection("ANGAJAT", "conturi-plata"), true);

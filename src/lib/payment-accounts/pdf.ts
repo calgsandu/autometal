@@ -21,6 +21,7 @@ export type PaymentAccountPdfData = {
   customerBankName: string | null;
   customerBankCode: string | null;
   notes: string | null;
+  cancelledAt?: Date | null;
   totalNet: number;
   totalVat: number;
   totalGross: number;
@@ -59,6 +60,13 @@ export function createPaymentAccountPdf(account: PaymentAccountPdfData) {
   pdf.font("regular").fontSize(9).text(`nr. ${account.number} din ${formatDate.format(account.issueDate)}`, 340, 75, { width: 215, align: "right" });
   if (account.dueDate) {
     pdf.fillColor("#6f6b63").fontSize(8).text(`Scadent la ${formatDate.format(account.dueDate)}`, 340, 89, { width: 215, align: "right" });
+  }
+  if (account.cancelledAt) {
+    pdf
+      .font("bold")
+      .fontSize(10)
+      .fillColor("#b91c1c")
+      .text("CONT ANULAT — FĂRĂ VALABILITATE", 340, 102, { width: 215, align: "right" });
   }
 
   pdf.moveTo(left, 118).lineTo(left + fullWidth, 118).strokeColor("#c9c7c1").lineWidth(0.7).stroke();

@@ -54,7 +54,7 @@ export default async function ProductsPage({
         section="produse"
         role={appUser.role}
       >
-        <ExportLink href="/api/export/products" label="Export Excel" />
+        {canModify ? <ExportLink href="/api/export/products" label="Export Excel" /> : null}
         {canModify ? (
           <Suspense fallback={<ButtonSkeleton />}>
             <ProductHeaderAction catalogPromise={catalogPromise} />
@@ -209,6 +209,7 @@ function ProductWorkspace({
             models={catalog.models}
             fitments={catalog.fitments}
             types={catalog.types}
+            hideOutOfStockFilter={!canModify}
           />
           <div className="overflow-x-auto">
             <table className="crm-table crm-table-compact w-full table-fixed border-collapse text-left text-sm lg:table-auto lg:min-w-[720px]">

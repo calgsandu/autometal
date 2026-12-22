@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { productLabelInclude } from "@/lib/catalog/product-include";
 import { formatProductSearchLabel } from "@/lib/catalog/product-search";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 import { defaultCountSince, getCountedProducts, type CountedProduct } from "@/lib/operations/inventory-progress";
 import { getPartnerBalances } from "@/lib/partners/debt";
 import type { VehicleFitmentInfo } from "@/lib/catalog/vehicle-label";
@@ -95,13 +96,13 @@ export async function getOperationsData(section: OperationsSection = "receptii")
             take: SECTION_DOCUMENT_LIMIT,
           })
         : Promise.resolve([]),
-      // Dialogul de retur oferă ultimele 30 de vânzări — atât se și aduc.
+      // Dialogul de retur oferă ultimele 80 de vânzări + căutare după număr/client.
       needs.salesArchive
         ? prisma.stockDocument.findMany({
             where: { type: "SALE" },
             include: documentInclude,
             orderBy: [...documentOrder],
-            take: 30,
+            take: 80,
           })
         : Promise.resolve([]),
       needs.returns
@@ -159,11 +160,41 @@ export async function getOperationsData(section: OperationsSection = "receptii")
       : [];
   const restockByStatus = splitRestockTasksByStatus(restockTasks);
 
+  const [returnsSummary, priorReturnsForArchive] = needs.returns
+    ? await Promise.all([
+        prisma.$queryRaw<{ cnt: number; total_lei: number }[]>`
+          SELECT COUNT(*)::int AS cnt,
+                 COALESCE(SUM(COALESCE("totalLei", "totalEuro")), 0)::float AS total_lei
+          FROM "StockDocument"
+          WHERE type = 'RETURN'`,
+        salesArchive.length > 0
+          ? prisma.stockDocumentLine.findMany({
+              where: {
+                document: {
+                  type: "RETURN",
+                  sourceDocumentId: { in: salesArchive.map((s) => s.id) },
+                },
+              },
+              select: {
+                productId: true,
+                externalCode: true,
+                externalName: true,
+                quantity: true,
+                document: { select: { sourceDocumentId: true } },
+              },
+            })
+          : Promise.resolve([]),
+      ])
+    : [[{ cnt: 0, total_lei: 0 }], []];
+
   return {
     warehouses,
     receipts,
     transfers,
     salesArchive,
+    priorReturnsForArchive,
+    returnsTotalCount: returnsSummary[0]?.cnt ?? returns.length,
+    returnsTotalLei: returnsSummary[0]?.total_lei ?? 0,
     restockPending: summarizeRestockTasks(restockByStatus.pending),
     restockUnavailable: summarizeRestockTasks(restockByStatus.unavailable),
     restockDeliveredToday: summarizeRestockTasks(restockByStatus.delivered),
@@ -233,15 +264,18 @@ export async function getInventoryData(params: {
     warehouses[0] ??
     null;
 
-  const page = normalizeInventoryPage(params.ipage);
+  const requestedPage = normalizeInventoryPage(params.ipage);
   const where = selected
     ? inventoryWhere({ warehouseId: selected.id, from: params.from, to: params.to })
     : null;
+  const total = where ? await prisma.stockDocument.count({ where }) : 0;
+  const pageCount = Math.max(Math.ceil(total / INVENTORY_PAGE_SIZE), 1);
+  const page = Math.min(requestedPage, pageCount);
 
   // Stocul și arhiva nu depind unul de altul — un singur dus-întors, nu trei.
   // Progresul numărătorii: de la data din filtru sau din ultimele 30 de zile.
   const countSince = params.from || defaultCountSince();
-  const [stocks, operations, total, counted, positionsByWarehouse] = await Promise.all([
+  const [stocks, operations, counted, positionsByWarehouse] = await Promise.all([
     selected
       ? prisma.warehouseStock.findMany({
           where: { warehouseId: selected.id, quantity: { not: 0 } },
@@ -281,6 +315,7 @@ export async function getInventoryData(params: {
                   },
                 },
               },
+              orderBy: { createdAt: "asc" },
             },
           },
           orderBy: [{ documentDate: "desc" }, { number: "desc" }],
@@ -288,10 +323,9 @@ export async function getInventoryData(params: {
           take: INVENTORY_PAGE_SIZE,
         })
       : Promise.resolve([]),
-    where ? prisma.stockDocument.count({ where }) : Promise.resolve(0),
     selected ? getCountedProducts(selected.id, countSince) : Promise.resolve({} as Record<string, CountedProduct>),
-    // Pozițiile cu marfă din fiecare depozit, pe tab-uri: se vede unde e stocul.
-    prisma.warehouseStock.groupBy({ by: ["warehouseId"], where: { quantity: { gt: 0 } }, _count: true }),
+    // Pozițiile nenule din fiecare depozit (inclusiv stoc negativ de verificat).
+    prisma.warehouseStock.groupBy({ by: ["warehouseId"], where: { quantity: { not: 0 } }, _count: true }),
   ]);
 
   return {
@@ -305,7 +339,7 @@ export async function getInventoryData(params: {
     countSince,
     page,
     pageSize: INVENTORY_PAGE_SIZE,
-    pageCount: Math.max(Math.ceil(total / INVENTORY_PAGE_SIZE), 1),
+    pageCount,
     filters: { from: params.from ?? "", to: params.to ?? "" },
   };
 }
@@ -402,12 +436,13 @@ function localDayKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-/** Vânzările unei zile (implicit azi) + totalul lunii din care face parte ziua. */
+/** Vânzările unei zile (implicit azi în Europe/Chisinau) + totalul lunii din care face parte ziua. */
 export async function getSalesDayData(dayParam?: string) {
-  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
-    ? new Date(`${dayParam}T00:00:00`)
-    : null;
-  const start = parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
+  const effectiveKey = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
+    ? dayParam!
+    : formatDateInputValue(new Date());
+  const parsed = new Date(`${effectiveKey}T00:00:00`);
+  const start = !Number.isNaN(parsed.getTime()) ? parsed : startOfToday();
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
@@ -451,7 +486,5 @@ export async function getSalesDayData(dayParam?: string) {
 export type SalesDayData = Awaited<ReturnType<typeof getSalesDayData>>;
 
 function startOfToday() {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  return start;
+  return new Date(`${formatDateInputValue(new Date())}T00:00:00`);
 }

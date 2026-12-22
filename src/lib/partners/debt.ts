@@ -17,11 +17,11 @@ export async function getPartnerBalances(): Promise<Map<string, number>> {
   const rows = await prisma.$queryRaw<Array<{ partnerId: string; balance: number | string }>>`
     SELECT partner_id AS "partnerId", SUM(amount)::float8 AS balance
     FROM (
-      SELECT d."partnerId" AS partner_id, COALESCE(d."totalLei", 0) AS amount
+      SELECT d."partnerId" AS partner_id, COALESCE(d."totalLei", d."totalEuro", 0) AS amount
         FROM "StockDocument" d
        WHERE d.type = 'SALE' AND d."paymentMethod"::text = ANY(${[...OPEN_METHODS]}) AND d."partnerId" IS NOT NULL
       UNION ALL
-      SELECT s."partnerId", -COALESCE(r."totalLei", 0)
+      SELECT s."partnerId", -COALESCE(r."totalLei", r."totalEuro", 0)
         FROM "StockDocument" r
         JOIN "StockDocument" s ON s.id = r."sourceDocumentId"
        WHERE r.type = 'RETURN' AND s."paymentMethod"::text = ANY(${[...OPEN_METHODS]}) AND s."partnerId" IS NOT NULL
@@ -43,9 +43,11 @@ export type PartnerLedgerEntry = {
   date: Date;
   label: string;
   amountLei: number;
+  /** Plățile legate automat de un cont de plată se gestionează din Conturi de plată. */
+  lockedByPaymentAccount?: boolean;
 };
 
-const LEDGER_LIMIT = 50;
+const LEDGER_LIMIT = 100;
 
 type ReturnRow = {
   id: string;
@@ -84,7 +86,7 @@ export async function getPartnerLedger(partnerId: string) {
        LIMIT ${LEDGER_LIMIT}`,
     prisma.partnerPayment.findMany({
       where: { partnerId },
-      select: { id: true, amount: true, paidAt: true, notes: true },
+      select: { id: true, amount: true, paidAt: true, notes: true, idempotencyKey: true },
       orderBy: { paidAt: "desc" },
       take: LEDGER_LIMIT,
     }),
@@ -111,8 +113,11 @@ export async function getPartnerLedger(partnerId: string) {
       date: payment.paidAt,
       label: payment.notes?.trim() || "Încasare",
       amountLei: -Number(payment.amount),
+      lockedByPaymentAccount: Boolean(payment.idempotencyKey?.startsWith("payment-account")),
     })),
-  ].sort((a, b) => b.date.getTime() - a.date.getTime());
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, LEDGER_LIMIT);
 
   return { entries };
 }

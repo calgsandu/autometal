@@ -23,7 +23,21 @@ export async function ensureWarehouseStockRow(
   });
   if (existing) return existing;
 
-  const otherRows = await tx.warehouseStock.count({ where: { productId } });
+  // Serializăm inițializarea primului rând de stoc pe produs ca două tranzacții
+  // paralele pe depozite diferite să nu dubleze `product.stock` moștenit din import.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`whstock-init:${productId}`}))`;
+  const rechecked = await tx.warehouseStock.findUnique({
+    where: { productId_warehouseId: { productId, warehouseId } },
+  });
+  if (rechecked) return rechecked;
+
+  const [otherRows, warehouse] = await Promise.all([
+    tx.warehouseStock.count({ where: { productId } }),
+    tx.warehouse.findUnique({
+      where: { id: warehouseId },
+      select: { isDefault: true },
+    }),
+  ]);
   const product =
     otherRows === 0
       ? await tx.product.findUnique({
@@ -31,8 +45,42 @@ export async function ensureWarehouseStockRow(
           select: { stock: true },
         })
       : null;
-  return tx.warehouseStock.create({
-    data: { productId, warehouseId, quantity: product?.stock ?? 0 },
+
+  // Dacă produsul importat are stoc agregat fără rânduri pe depozite, iar prima
+  // operațiune atinge un depozit secundar (ex. „Marfă în tranzit"), stocul inițial
+  // se pune în depozitul implicit, nu în cel secundar.
+  if (otherRows === 0 && (product?.stock ?? 0) > 0 && !warehouse?.isDefault) {
+    const defaultWarehouse = await tx.warehouse.findFirst({
+      where: { isDefault: true, active: true },
+      select: { id: true },
+    });
+    if (defaultWarehouse && defaultWarehouse.id !== warehouseId) {
+      await tx.warehouseStock.upsert({
+        where: {
+          productId_warehouseId: {
+            productId,
+            warehouseId: defaultWarehouse.id,
+          },
+        },
+        create: {
+          productId,
+          warehouseId: defaultWarehouse.id,
+          quantity: product?.stock ?? 0,
+        },
+        update: {},
+      });
+      return tx.warehouseStock.upsert({
+        where: { productId_warehouseId: { productId, warehouseId } },
+        create: { productId, warehouseId, quantity: 0 },
+        update: {},
+      });
+    }
+  }
+
+  return tx.warehouseStock.upsert({
+    where: { productId_warehouseId: { productId, warehouseId } },
+    create: { productId, warehouseId, quantity: product?.stock ?? 0 },
+    update: {},
   });
 }
 
@@ -96,9 +144,9 @@ export async function ensureWarehouseStockRows(
 
   const missing = unique.filter((productId) => !quantities.has(productId));
   if (missing.length > 0) {
-    // Primul rând al unui produs preia stocul agregat; următoarele pornesc de la 0
-    // (altfel stocul s-ar dubla — vezi ensureWarehouseStockRow).
-    const [rowsElsewhere, products] = await Promise.all([
+    // Primul rând al unui produs preia stocul agregat în depozitul implicit;
+    // următoarele pornesc de la 0 (altfel stocul s-ar dubla).
+    const [rowsElsewhere, products, warehouse, defaultWarehouse] = await Promise.all([
       tx.warehouseStock.groupBy({
         by: ["productId"],
         where: { productId: { in: missing } },
@@ -108,9 +156,33 @@ export async function ensureWarehouseStockRows(
         where: { id: { in: missing } },
         select: { id: true, stock: true },
       }),
+      tx.warehouse.findUnique({
+        where: { id: warehouseId },
+        select: { isDefault: true },
+      }),
+      tx.warehouse.findFirst({
+        where: { isDefault: true, active: true },
+        select: { id: true },
+      }),
     ]);
     const hasRows = new Set(rowsElsewhere.map((row) => row.productId));
     const stockById = new Map(products.map((product) => [product.id, product.stock ?? 0]));
+    const seedIntoDefaultElsewhere =
+      !warehouse?.isDefault && defaultWarehouse && defaultWarehouse.id !== warehouseId;
+
+    if (seedIntoDefaultElsewhere) {
+      const legacyDefaultRows = missing
+        .filter((productId) => !hasRows.has(productId) && (stockById.get(productId) ?? 0) > 0)
+        .map((productId) => ({
+          productId,
+          warehouseId: defaultWarehouse.id,
+          quantity: stockById.get(productId) ?? 0,
+        }));
+      if (legacyDefaultRows.length > 0) {
+        await tx.warehouseStock.createMany({ data: legacyDefaultRows, skipDuplicates: true });
+        for (const row of legacyDefaultRows) hasRows.add(row.productId);
+      }
+    }
 
     const created = missing.map((productId) => ({
       productId,
@@ -118,7 +190,11 @@ export async function ensureWarehouseStockRows(
       quantity: hasRows.has(productId) ? 0 : (stockById.get(productId) ?? 0),
     }));
     await tx.warehouseStock.createMany({ data: created, skipDuplicates: true });
-    for (const row of created) quantities.set(row.productId, row.quantity);
+    const reread = await tx.warehouseStock.findMany({
+      where: { warehouseId, productId: { in: missing } },
+      select: { productId: true, quantity: true },
+    });
+    for (const row of reread) quantities.set(row.productId, row.quantity);
   }
 
   return quantities;

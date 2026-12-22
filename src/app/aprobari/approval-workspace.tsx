@@ -9,6 +9,7 @@ import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
 import { DailyMetric, StatusBadge } from "@/app/crm/_components/ui";
 
 const dateTimeFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -106,8 +107,16 @@ function ApprovalCard({
           </div>
           <h3 className="mt-2 font-semibold text-(--c-ink)">{entry.summary}</h3>
           <p className="mt-1 text-xs text-(--c-muted-2)">
-            {entry.requestedByName || entry.requestedByEmail || "Utilizator"},{" "}
+            Cerut de {entry.requestedByName || entry.requestedByEmail || "Utilizator"} ·{" "}
             {dateTimeFormat.format(entry.createdAt)}
+            {mode !== "pending" && entry.reviewedAt ? (
+              <>
+                {" · "}
+                {mode === "approved" ? "Aprobat" : "Respins"} de{" "}
+                {entry.reviewedByName || "Director"} (
+                {dateTimeFormat.format(entry.reviewedAt)})
+              </>
+            ) : null}
           </p>
         </div>
         {mode === "pending" ? (
@@ -133,6 +142,15 @@ function ApprovalCard({
                 label="Metoda de plată"
                 value={salePaymentMethodLabel(entry.details.paymentMethod)}
               />
+              {entry.details.discountPercent ? (
+                <Detail label="Discount aplicat" value={`${entry.details.discountPercent}%`} />
+              ) : null}
+              {entry.details.externalNumber ? (
+                <Detail label="Nr. factură externă" value={entry.details.externalNumber} />
+              ) : null}
+              {entry.details.notes ? (
+                <Detail label="Notițe" value={entry.details.notes} />
+              ) : null}
             </>
           ) : (
             <Detail
@@ -147,30 +165,64 @@ function ApprovalCard({
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-(--c-line-2)">
-          <table className="crm-table w-full min-w-[620px] border-collapse text-left text-sm">
+          <table className="crm-table w-full min-w-[680px] border-collapse text-left text-sm">
             <thead className="bg-(--c-surface-2) text-xs text-(--c-muted)">
               <tr>
                 <th className="px-3 py-2 font-semibold">Produs</th>
+                <th className="px-3 py-2 text-right font-semibold">Stoc locație</th>
                 <th className="px-3 py-2 text-right font-semibold">Cantitate</th>
-                <th className="px-3 py-2 text-right font-semibold">Preț</th>
+                <th className="px-3 py-2 text-right font-semibold">Preț cerut</th>
                 <th className="px-3 py-2 text-right font-semibold">Total</th>
               </tr>
             </thead>
             <tbody>
-              {entry.details.lines.map((line) => (
-                <tr key={line.productId} className="border-t border-(--c-line-2)">
-                  <td className="px-3 py-2.5 font-medium">{line.productLabel}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
-                    {line.quantity}
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
-                    {moneyFormat.format(line.unitPriceLei)} lei
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
-                    {moneyFormat.format(line.quantity * line.unitPriceLei)} lei
-                  </td>
-                </tr>
-              ))}
+              {entry.details.lines.map((line, index) => {
+                const belowCost =
+                  line.costLei !== null && line.costLei > 0 && line.unitPriceLei < line.costLei;
+                const belowCatalog =
+                  !belowCost &&
+                  line.catalogPriceLei !== null &&
+                  line.unitPriceLei < line.catalogPriceLei;
+                const insufficientStock =
+                  mode === "pending" &&
+                  line.availableStock !== null &&
+                  line.availableStock < line.quantity;
+
+                return (
+                  <tr key={`${line.productId ?? "ext"}-${index}`} className="border-t border-(--c-line-2)">
+                    <td className="px-3 py-2.5 font-medium">{line.productLabel}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {line.availableStock === null ? (
+                        <span className="text-xs text-(--c-muted-2)">extern</span>
+                      ) : insufficientStock ? (
+                        <StatusBadge tone="red">
+                          {line.availableStock} buc. (lipsă!)
+                        </StatusBadge>
+                      ) : (
+                        <span className="text-xs text-(--c-muted)">{line.availableStock} buc.</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {line.quantity}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <div>{moneyFormat.format(line.unitPriceLei)} lei</div>
+                      {belowCost ? (
+                        <div className="mt-0.5 text-xs font-semibold text-(--c-red)">
+                          Sub cost ({moneyFormat.format(line.costLei!)} lei)!
+                        </div>
+                      ) : belowCatalog ? (
+                        <div className="mt-0.5 text-xs text-(--c-yellow)">
+                          Raft: {moneyFormat.format(line.catalogPriceLei!)} lei
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                      {moneyFormat.format(line.quantity * line.unitPriceLei)} lei
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

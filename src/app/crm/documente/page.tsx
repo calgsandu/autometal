@@ -1,10 +1,12 @@
 import { Suspense } from "react";
-import { CalendarDays, Download, FileText, Users } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, CreditCard, Download, FileText, Search, Undo2, Users, Warehouse } from "lucide-react";
 import { SalePaymentMethodBadge, SalePaymentMethodControl } from "@/app/operations/sale-payment-method-control";
 import { DocumentDetailsButton } from "@/app/operations/document-details";
 import { DocumentRowActions } from "@/app/operations/document-row-actions";
 import { RowMenu } from "@/app/components/row-menu";
 import { getDocumentsData, type DocumentsSearchParams } from "@/lib/documents/queries";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 import { crmDocumentsHref, crmSectionHref } from "@/lib/crm/urls";
 import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
@@ -38,18 +40,21 @@ export default async function DocumentsPage({
   const params = await searchParams;
   const canModify = canWriteCatalog(appUser.role);
   const dataPromise = getDocumentsData({
+    q: params.q,
     dtype: params.dtype,
+    wh: params.wh,
+    pay: params.pay,
     partner: params.partner,
     from: params.from,
     to: params.to,
     dpage: params.dpage,
   });
-  const key = [params.dtype, params.partner, params.from, params.to, params.dpage].join(":");
+  const key = [params.q, params.dtype, params.wh, params.pay, params.partner, params.from, params.to, params.dpage].join(":");
 
   return (
     <>
       <CrmHeader section="documente" role={appUser.role} />
-      <Suspense key={key} fallback={<WorkspaceSkeleton filters={4} rows={8} />}>
+      <Suspense key={key} fallback={<WorkspaceSkeleton filters={5} rows={8} />}>
         <Loader dataPromise={dataPromise} canModify={canModify} />
       </Suspense>
     </>
@@ -74,41 +79,78 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
   const suppliers = partners.filter((p) => p.kind === "SUPPLIER" || p.kind === "BOTH");
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, total);
+  const activeFilterCount = [
+    filters.q,
+    filters.dtype,
+    filters.wh,
+    filters.pay,
+    filters.partner,
+    filters.from,
+    filters.to,
+  ].filter(Boolean).length;
 
   return (
     <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
       <form action="/crm/documente" method="get" className="flex flex-wrap items-center gap-2">
-        <MobileFilters active={[filters.dtype, filters.partner, filters.from, filters.to].filter(Boolean).length}>
-        <FilterField icon={<FileText />} label="Tip" active={Boolean(filters.dtype)}>
-          <select className={filterControlCls} name="dtype" defaultValue={filters.dtype}>
-            <option value="">Toate tipurile</option>
-            <option value="RECEIPT">Recepții</option>
-            <option value="SALE">Vânzări</option>
-            <option value="RETURN">Retururi</option>
-            <option value="ADJUSTMENT">Ajustări și transferuri</option>
-          </select>
+        <FilterField icon={<Search />} label="Caută document" active={Boolean(filters.q)}>
+          <input
+            className={`${filterControlCls} w-44 sm:w-52 cursor-text`}
+            name="q"
+            defaultValue={filters.q}
+            placeholder="#nr, factură, cod, piesă…"
+          />
         </FilterField>
-        <FilterField icon={<Users />} label="Partener" active={Boolean(filters.partner)}>
-          <select className={`${filterControlCls} max-w-44`} name="partner" defaultValue={filters.partner}>
-            <option value="">Toți partenerii</option>
-            {partners.map((partner) => (
-              <option key={partner.id} value={partner.id}>
-                {partner.name}
-              </option>
-            ))}
-          </select>
-        </FilterField>
-        <FilterField icon={<CalendarDays />} label="De la" active={Boolean(filters.from)}>
-          <input className={filterControlCls} type="date" name="from" defaultValue={filters.from} />
-        </FilterField>
-        <span className="text-(--c-faint)" aria-hidden="true">–</span>
-        <FilterField icon={<CalendarDays />} label="Până la" active={Boolean(filters.to)}>
-          <input className={filterControlCls} type="date" name="to" defaultValue={filters.to} />
-        </FilterField>
-        <FilterSubmit />
-        {filters.dtype || filters.partner || filters.from || filters.to ? (
-          <FilterReset href={crmSectionHref("documente")} />
-        ) : null}
+        <MobileFilters active={activeFilterCount}>
+          <FilterField icon={<FileText />} label="Tip" active={Boolean(filters.dtype)}>
+            <select className={filterControlCls} name="dtype" defaultValue={filters.dtype}>
+              <option value="">Toate tipurile</option>
+              <option value="RECEIPT">Recepții</option>
+              <option value="SALE">Vânzări</option>
+              <option value="RETURN">Retururi</option>
+              <option value="ADJUSTMENT">Ajustări și transferuri</option>
+            </select>
+          </FilterField>
+          <FilterField icon={<Warehouse />} label="Depozit" active={Boolean(filters.wh)}>
+            <select className={filterControlCls} name="wh" defaultValue={filters.wh}>
+              <option value="">Toate depozitele</option>
+              {warehouses.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>
+                  {warehouse.name}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          <FilterField icon={<CreditCard />} label="Plată" active={Boolean(filters.pay)}>
+            <select className={filterControlCls} name="pay" defaultValue={filters.pay}>
+              <option value="">Orice plată</option>
+              <option value="CASH">Numerar</option>
+              <option value="CARD">Card</option>
+              <option value="CREDIT">Pe datorie</option>
+              <option value="TRANSFER">Transfer bancar</option>
+              <option value="NONE">Nespecificat</option>
+            </select>
+          </FilterField>
+          <FilterField icon={<Users />} label="Partener" active={Boolean(filters.partner)}>
+            <select className={`${filterControlCls} max-w-48`} name="partner" defaultValue={filters.partner}>
+              <option value="">Toți partenerii</option>
+              {partners.map((partner) => (
+                <option key={partner.id} value={partner.id}>
+                  {partner.name}
+                </option>
+              ))}
+            </select>
+          </FilterField>
+          <FilterField icon={<CalendarDays />} label="De la" active={Boolean(filters.from)}>
+            <input className={filterControlCls} type="date" name="from" defaultValue={filters.from} />
+          </FilterField>
+          <span className="text-(--c-faint)" aria-hidden="true">–</span>
+          <FilterField icon={<CalendarDays />} label="Până la" active={Boolean(filters.to)}>
+            <input className={filterControlCls} type="date" name="to" defaultValue={filters.to} />
+          </FilterField>
+          <FilterSubmit />
+          {activeFilterCount > 0 ? (
+            <FilterReset href={crmSectionHref("documente")} />
+          ) : null}
         </MobileFilters>
       </form>
 
@@ -133,10 +175,16 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
                 <tr key={d.id} className={adminRowCls}>
                   <TableCell className="whitespace-nowrap">
                     <span className="block font-semibold">{formatDocumentType(d)} #{d.number}</span>
-                    <span className="block text-xs text-(--c-muted)">{formatDate(d.documentDate)}</span>
-                    {/* Pe telefon: partenerul și totalul sub document, în loc de coloane. */}
-                    <span className="mt-1 block whitespace-normal text-xs text-(--c-muted) sm:hidden">
+                    <span className="block text-xs text-(--c-muted)">
+                      {formatDate(d.documentDate)}
+                      {d.externalNumber ? ` · Fact. ${d.externalNumber}` : ""}
+                    </span>
+                    {/* Pe telefon: partenerul, totalul și metoda de plată sub document. */}
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 whitespace-normal text-xs text-(--c-muted) sm:hidden">
                       {[d.partner?.name, documentTotal(d)].filter(Boolean).join(" · ")}
+                      {d.type === "SALE" || d.type === "RETURN" ? (
+                        <SalePaymentMethodBadge value={d.paymentMethod} />
+                      ) : null}
                     </span>
                   </TableCell>
                   <TableCell className="max-sm:hidden">{d.warehouse.name}</TableCell>
@@ -152,13 +200,19 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
                       ) : (
                         <SalePaymentMethodBadge value={d.paymentMethod} />
                       )
+                    ) : d.type === "RETURN" ? (
+                      <SalePaymentMethodBadge value={d.paymentMethod} />
                     ) : "—"}
                   </TableCell>
                   <TableCell align="right">
-                    {/* „Detalii" rămâne la vedere; exporturile, editarea și ștergerea stau în „⋯". */}
                     <div className="flex justify-end gap-1.5">
                       <DocumentDetailsButton details={toDocumentDetails(d, canModify)} />
                       <RowMenu label={`${formatDocumentType(d)} #${d.number}`}>
+                        {canModify && d.type === "SALE" ? (
+                          <Link href={`/crm/retururi?nou=1&vanzare=${d.id}`} className="text-(--c-ink)">
+                            <Undo2 className="size-4 text-(--c-muted-2)" aria-hidden="true" /> Creează retur
+                          </Link>
+                        ) : null}
                         <a href={`/api/export/document/${d.id}/pdf`} className="text-(--c-ink)">
                           <FileText className="size-4 text-(--c-muted-2)" aria-hidden="true" /> PDF intern
                         </a>
@@ -171,7 +225,7 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
                           <DocumentRowActions
                             id={d.id}
                             title={`${formatDocumentType(d)} #${d.number}`}
-                            documentDate={d.documentDate.toISOString().slice(0, 10)}
+                            documentDate={formatDateInputValue(d.documentDate)}
                             documentType={d.type}
                             notes={d.notes ?? ""}
                             partnerId={d.partner?.id ?? ""}
@@ -180,6 +234,7 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
                             warehouses={warehouses}
                             warehouseId={d.warehouseId}
                             lines={toDocLines(d)}
+                            discountPercent={d.discountPercent == null ? null : Number(d.discountPercent)}
                             isTransfer={Boolean(d.transferGroupId)}
                           />
                         ) : null}
@@ -198,15 +253,13 @@ function DocumentsWorkspace({ data, canModify }: { data: DocumentsData; canModif
         page={page}
         pageCount={pageCount}
         hrefFor={(target) => crmDocumentsHref({ ...filters, dpage: target })}
-        summary={`${start}–${end} din ${formatNumber(total)} documente`}
+        summary={total === 0 ? "0 documente" : `${start}–${end} din ${formatNumber(total)} documente`}
       />
     </section>
   );
 }
 
 function documentTotal(d: { totalEuro: Parameters<typeof formatMoney>[0] | null; totalLei: Parameters<typeof formatMoney>[0] | null }) {
-  // Aceeași regulă ca în restul aplicației: `totalLei`, cu `totalEuro` (tot lei,
-  // din documentele vechi) ca rezervă. 0 = fără valoare (ajustări), deci „—".
   const value = Number(d.totalLei ?? d.totalEuro ?? 0);
   return value ? `${formatMoney(value)} lei` : null;
 }

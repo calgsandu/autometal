@@ -58,8 +58,9 @@ function VatWorkspace({ data }: { data: VatReportData }) {
           value={`${formatMoney(data.totals.returnsVat)} lei`}
         />
         <DailyMetric icon={Calculator}
-          label="TVA netă"
+          label="TVA colectată netă"
           value={`${formatMoney(data.totals.netVat)} lei`}
+          hint="vânzări − retururi (fără deduceri achiziții)"
         />
       </div>
 
@@ -75,8 +76,8 @@ function VatWorkspace({ data }: { data: VatReportData }) {
                 <TableHead align="right">TVA colectată</TableHead>
                 <TableHead align="right" secondary>Retururi</TableHead>
                 <TableHead align="right" secondary>TVA retururi</TableHead>
-                <TableHead align="right">TVA netă</TableHead>
-                <TableHead align="right" secondary>Facturi</TableHead>
+                <TableHead align="right">TVA colectată netă</TableHead>
+                <TableHead align="right" secondary>Conturi predate</TableHead>
               </tr>
             </thead>
             <tbody>
@@ -112,6 +113,37 @@ function VatWorkspace({ data }: { data: VatReportData }) {
                 </tr>
               ))}
             </tbody>
+            <tfoot className="border-t-2 border-(--c-line) bg-(--c-surface-2)">
+              <tr>
+                <TableCell className="font-semibold">Total ({data.months.length} luni)</TableCell>
+                <TableCell align="right" secondary className="font-semibold tabular-nums">
+                  {formatNumber(data.totals.salesCount)}
+                </TableCell>
+                <TableCell align="right" className="font-semibold tabular-nums">
+                  {formatMoney(data.totals.salesGross)}
+                </TableCell>
+                <TableCell align="right" secondary className="font-semibold tabular-nums text-(--c-muted)">
+                  {formatMoney(data.totals.salesNet)}
+                </TableCell>
+                <TableCell align="right" className="font-semibold tabular-nums">
+                  {formatMoney(data.totals.salesVat)}
+                </TableCell>
+                <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
+                  {data.totals.returnsGross > 0 ? formatMoney(data.totals.returnsGross) : "—"}
+                </TableCell>
+                <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
+                  {data.totals.returnsVat > 0 ? `−${formatMoney(data.totals.returnsVat)}` : "—"}
+                </TableCell>
+                <TableCell align="right" className="font-semibold tabular-nums text-(--c-accent-strong)">
+                  {formatMoney(data.totals.netVat)}
+                </TableCell>
+                <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
+                  {data.totals.invoicesCount > 0
+                    ? `${formatNumber(data.totals.invoicesCount)} · ${formatMoney(data.totals.invoicesGross)}`
+                    : "—"}
+                </TableCell>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

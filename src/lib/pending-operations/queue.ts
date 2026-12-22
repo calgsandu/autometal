@@ -15,23 +15,43 @@ export function pendingPaymentFulfillmentKey(paymentAccountId: string) {
   return `payment-account-fulfillment:${paymentAccountId}`;
 }
 
-export function enqueueSaleRequest(
+export async function enqueueSaleRequest(
   actor: CurrentAppUser,
   payload: PendingSalePayload,
   summary: string,
+  idempotencyToken?: string | null,
 ) {
-  return prisma.pendingOperation.create({
-    data: {
-      kind: "SALE",
-      requestedById: actor.id,
-      requestedByName: actor.name,
-      requestedByEmail: actor.email,
-      requestedByRole: actor.role,
-      summary,
-      payload: payload as unknown as Prisma.InputJsonValue,
-    },
-    select: { id: true },
-  });
+  const activeKey = idempotencyToken ? `pending-sale:${idempotencyToken}` : null;
+  try {
+    return await prisma.pendingOperation.create({
+      data: {
+        kind: "SALE",
+        requestedById: actor.id,
+        requestedByName: actor.name,
+        requestedByEmail: actor.email,
+        requestedByRole: actor.role,
+        summary,
+        payload: payload as unknown as Prisma.InputJsonValue,
+        ...(activeKey ? { activeKey } : {}),
+      },
+      select: { id: true },
+    });
+  } catch (error) {
+    if (
+      activeKey &&
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "P2002"
+    ) {
+      const existing = await prisma.pendingOperation.findUnique({
+        where: { activeKey },
+        select: { id: true },
+      });
+      if (existing) return existing;
+    }
+    throw error;
+  }
 }
 
 export function enqueuePaymentFulfillmentRequest(

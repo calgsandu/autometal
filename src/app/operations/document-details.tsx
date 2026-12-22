@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Eye, FileText, History } from "lucide-react";
+import { Download, Eye, FileText, History, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { DrawerPortal } from "@/app/components/drawer-portal";
-import { drawerPanelClassName } from "@/app/components/operation-drawer";
+import { drawerBoundaryProps, drawerPanelClassName } from "@/app/components/operation-drawer";
 import {
   salePaymentMethodLabel,
   type SalePaymentMethodStatus,
@@ -91,15 +91,18 @@ function DetailsPanel({
   }, [onClose]);
 
   return (
-    <DrawerPortal>
-      <div className="motion-drawer-backdrop fixed inset-0 z-50 flex justify-end bg-black/30">
+    <DrawerPortal locked>
+      <div
+        className="motion-drawer-backdrop fixed inset-0 z-50 flex justify-end bg-black/30"
+        {...drawerBoundaryProps}
+      >
         <button
           className="absolute inset-0 cursor-default"
           type="button"
           aria-label="Închide"
           onClick={onClose}
         />
-        <aside className={drawerPanelClassName}>
+        <aside role="dialog" aria-modal="true" aria-label={`${details.typeLabel} #${details.number}`} className={drawerPanelClassName}>
           <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-(--c-line) bg-(--c-surface-2) px-5 py-3">
             <div>
               <h2 className="mt-1 text-lg font-semibold tracking-tight text-(--c-ink)">
@@ -201,6 +204,14 @@ function DetailsPanel({
 
             {details.canExport ? (
               <div className="flex flex-wrap gap-2">
+                {details.isSale ? (
+                  <Link
+                    href={`/crm/retururi?nou=1&vanzare=${details.id}`}
+                    className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+                  >
+                    <Undo2 className="size-4" aria-hidden="true" /> Creează retur
+                  </Link>
+                ) : null}
                 <a
                   href={`/api/export/document/${details.id}/pdf`}
                   className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"

@@ -33,7 +33,6 @@ export default async function OpengraphImage() {
         {/* Logoul are ~13% margine transparentă în fișier — de aceea e împins
             spre margini, ca să nu lase o gaură în mijlocul cardului. */}
         <div style={{ display: "flex", justifyContent: "flex-end", marginRight: -52 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logoSrc} alt="" width={420} height={280} />
         </div>
 

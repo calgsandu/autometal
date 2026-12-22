@@ -46,14 +46,21 @@ export async function getCatalogAdminData(section: CatalogAdminSection = "brandu
           orderBy: [{ carModel: { name: "asc" } }, { label: "asc" }],
           include: {
             carModel: { include: { brand: true } },
-            _count: { select: { products: true } },
+            _count: { select: { products: true, productFitments: true } },
           },
         })
       : Promise.resolve([]),
     section === "depozite"
       ? prisma.warehouse.findMany({
           orderBy: { name: "asc" },
-          include: { _count: { select: { stocks: true, documents: true } } },
+          include: {
+            _count: {
+              select: {
+                stocks: { where: { quantity: { gt: 0 } } },
+                documents: true,
+              },
+            },
+          },
         })
       : Promise.resolve([]),
   ]);

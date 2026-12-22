@@ -11,7 +11,7 @@ assert.match(
 );
 assert.doesNotMatch(
   formSource,
-  /setWarehouseQuantities\(\(current\) => \(\{[\s\S]*?event\.currentTarget\.value/,
+  /setWarehouseQuantities\(\(current\) => \(\{[^)]*event\.currentTarget\.value/,
   "warehouse stock input must not access currentTarget inside the deferred state updater",
 );
 

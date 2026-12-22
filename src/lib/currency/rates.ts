@@ -21,6 +21,7 @@ export async function getExchangeRates(): Promise<ExchangeRates> {
   try {
     const res = await fetch("https://open.er-api.com/v6/latest/MDL", {
       next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(6000),
     });
     if (res.ok) {
       const json = (await res.json()) as {

@@ -10,7 +10,7 @@ const source = readFileSync(
 assert.match(source, /export async function updateSalePaymentMethodAction/);
 assert.match(source, /parseOptionalSalePaymentMethod/);
 assert.match(source, /assertSalePaymentMethodDocumentType\(doc\.type\)/);
-assert.match(source, /select: \{ id: true, type: true, number: true, paymentMethod: true \}/);
+assert.match(source, /id: true,\s*type: true,\s*number: true,\s*paymentMethod: true/);
 assert.match(source, /data: \{ paymentMethod \}/);
 assert.match(source, /before: \{ paymentMethod: doc\.paymentMethod \}/);
 assert.match(source, /after: \{ paymentMethod \}/);

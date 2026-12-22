@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { COMPANY, vatFromGross } from "@/lib/company";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 import type { SalePaymentMethodStatus } from "@/lib/operations/sale-payment-method";
 
 type MethodRow = {
@@ -24,16 +25,28 @@ export type DayCloseSale = {
   cashRegistered: boolean | null;
 };
 
+export type DayCloseReturn = {
+  id: string;
+  number: number;
+  time: string;
+  partnerName: string | null;
+  sourceSaleNumber: number | null;
+  totalLei: number;
+  paymentMethod: SalePaymentMethodStatus;
+};
+
 const timeFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
   hour: "2-digit",
   minute: "2-digit",
 });
 
 function dayBounds(dayParam?: string) {
-  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
-    ? new Date(`${dayParam}T00:00:00`)
-    : null;
-  const start = parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
+  const effectiveDay = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
+    ? dayParam!
+    : formatDateInputValue(new Date());
+  const parsed = new Date(`${effectiveDay}T00:00:00`);
+  const start = !Number.isNaN(parsed.getTime()) ? parsed : new Date();
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
@@ -54,7 +67,7 @@ function dayKeyOf(date: Date) {
 export async function getDayCloseData(dayParam?: string) {
   const { start, end } = dayBounds(dayParam);
 
-  const [byMethod, byCashRegister, returns, partnerPayments, sales] = await Promise.all([
+  const [byMethod, byCashRegister, returns, partnerPayments, sales, returnDocs] = await Promise.all([
     prisma.$queryRaw<MethodRow[]>`
       SELECT "paymentMethod"::text AS method,
              COUNT(*)::int AS cnt,
@@ -71,15 +84,27 @@ export async function getDayCloseData(dayParam?: string) {
       WHERE type = 'SALE' AND "documentDate" >= ${start} AND "documentDate" < ${end}
       GROUP BY "cashRegistered"`,
 
-    prisma.$queryRaw<{ cnt: number; total_lei: number }[]>`
+    prisma.$queryRaw<{ cnt: number; total_lei: number; cash_total_lei: number }[]>`
       SELECT COUNT(*)::int AS cnt,
-             COALESCE(SUM(COALESCE("totalLei", "totalEuro")), 0)::float8 AS total_lei
-      FROM "StockDocument"
-      WHERE type = 'RETURN' AND "documentDate" >= ${start} AND "documentDate" < ${end}`,
+             COALESCE(SUM(COALESCE(r."totalLei", r."totalEuro")), 0)::float8 AS total_lei,
+             COALESCE(SUM(CASE
+               WHEN COALESCE(r."paymentMethod"::text, s."paymentMethod"::text, 'CASH') = 'CASH'
+               THEN COALESCE(r."totalLei", r."totalEuro", 0)
+               ELSE 0
+             END), 0)::float8 AS cash_total_lei
+      FROM "StockDocument" r
+      LEFT JOIN "StockDocument" s ON s.id = r."sourceDocumentId"
+      WHERE r.type = 'RETURN' AND r."documentDate" >= ${start} AND r."documentDate" < ${end}`,
 
     prisma.partnerPayment.findMany({
       where: { paidAt: { gte: start, lt: end } },
-      select: { id: true, amount: true, notes: true, partner: { select: { name: true } } },
+      select: {
+        id: true,
+        amount: true,
+        notes: true,
+        idempotencyKey: true,
+        partner: { select: { name: true } },
+      },
       orderBy: { paidAt: "asc" },
     }),
 
@@ -97,6 +122,31 @@ export async function getDayCloseData(dayParam?: string) {
       },
       orderBy: [{ documentDate: "asc" }, { number: "asc" }],
     }),
+
+    prisma.$queryRaw<
+      {
+        id: string;
+        number: number;
+        document_date: Date;
+        total_lei: number;
+        payment_method: SalePaymentMethodStatus;
+        partner_name: string | null;
+        source_sale_number: number | null;
+      }[]
+    >`
+      SELECT r.id,
+             r.number,
+             r."documentDate" AS document_date,
+             COALESCE(r."totalLei", r."totalEuro", 0)::float8 AS total_lei,
+             COALESCE(r."paymentMethod", s."paymentMethod", 'CASH'::"SalePaymentMethod") AS payment_method,
+             COALESCE(rp.name, sp.name) AS partner_name,
+             s.number AS source_sale_number
+      FROM "StockDocument" r
+      LEFT JOIN "StockDocument" s ON s.id = r."sourceDocumentId"
+      LEFT JOIN "Partner" rp ON rp.id = r."partnerId"
+      LEFT JOIN "Partner" sp ON sp.id = s."partnerId"
+      WHERE r.type = 'RETURN' AND r."documentDate" >= ${start} AND r."documentDate" < ${end}
+      ORDER BY r."documentDate" ASC, r.number ASC`,
   ]);
 
   const method = (name: string) => byMethod.find((row) => row.method === name);
@@ -113,15 +163,27 @@ export async function getDayCloseData(dayParam?: string) {
   const registered = byCashRegister.find((row) => row.cash_registered === true);
   const notRegistered = byCashRegister.find((row) => row.cash_registered === false);
   const undeclared = byCashRegister.find((row) => row.cash_registered === null);
-  const collectedFromPartners = partnerPayments.reduce(
+
+  // Încasările aferente proformelor („payment-account...") intră în bancă, nu în sertarul cu numerar.
+  const cashPartnerPayments = partnerPayments.filter(
+    (payment) => !payment.idempotencyKey?.startsWith("payment-account"),
+  );
+  const bankPartnerPayments = partnerPayments.filter((payment) =>
+    Boolean(payment.idempotencyKey?.startsWith("payment-account")),
+  );
+  const collectedFromPartners = cashPartnerPayments.reduce(
     (sum, payment) => sum + Number(payment.amount),
     0,
   );
-  const returnsTotal = returns[0]?.total_lei ?? 0;
+  const collectedByBank = bankPartnerPayments.reduce(
+    (sum, payment) => sum + Number(payment.amount),
+    0,
+  );
+  const allReturnsTotal = returns[0]?.total_lei ?? 0;
+  const returnsTotal = returns[0]?.cash_total_lei ?? 0;
 
-  // Bani intrați efectiv azi: numerarul din vânzări + încasările înregistrate
-  // (datorii vechi și conturi de plată achitate). Vânzările pe credit și pe
-  // transfer nu intră aici — marfa a plecat, banii se numără la încasare.
+  // Bani intrați efectiv azi în sertar: numerarul din vânzări + încasările numerar pe datorii
+  // vechi − restituirile în numerar. Vânzările pe credit și pe transfer nu intră aici.
   const cashInHand = (cash?.total_lei ?? 0) + collectedFromPartners - returnsTotal;
 
   return {
@@ -141,12 +203,20 @@ export async function getDayCloseData(dayParam?: string) {
       undeclared: { count: undeclared?.cnt ?? 0, lei: undeclared?.total_lei ?? 0 },
     },
     returnsCount: returns[0]?.cnt ?? 0,
-    returnsLei: returnsTotal,
+    returnsLei: allReturnsTotal,
+    cashReturnsLei: returnsTotal,
     collectedFromPartners,
+    collectedByBank,
     cashInHand,
-    netLei: salesTotal - returnsTotal,
-    vat: COMPANY.vatPayer ? vatFromGross(salesTotal - returnsTotal) : null,
-    partnerPayments: partnerPayments.map((payment) => ({
+    netLei: salesTotal - allReturnsTotal,
+    vat: COMPANY.vatPayer ? vatFromGross(salesTotal - allReturnsTotal) : null,
+    partnerPayments: cashPartnerPayments.map((payment) => ({
+      id: payment.id,
+      partnerName: payment.partner.name,
+      amountLei: Number(payment.amount),
+      notes: payment.notes,
+    })),
+    bankPayments: bankPartnerPayments.map((payment) => ({
       id: payment.id,
       partnerName: payment.partner.name,
       amountLei: Number(payment.amount),
@@ -160,6 +230,15 @@ export async function getDayCloseData(dayParam?: string) {
       totalLei: Number(sale.totalLei ?? sale.totalEuro ?? 0),
       paymentMethod: sale.paymentMethod,
       cashRegistered: sale.cashRegistered,
+    })),
+    returnDocs: returnDocs.map((ret): DayCloseReturn => ({
+      id: ret.id,
+      number: ret.number,
+      time: timeFormat.format(ret.document_date),
+      partnerName: ret.partner_name,
+      sourceSaleNumber: ret.source_sale_number,
+      totalLei: ret.total_lei,
+      paymentMethod: ret.payment_method,
     })),
   };
 }

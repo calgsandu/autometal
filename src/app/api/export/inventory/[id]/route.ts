@@ -1,4 +1,4 @@
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { COMPANY } from "@/lib/company";
@@ -9,6 +9,7 @@ import { productLineSubtitle } from "@/lib/catalog/product-line-label";
 export const dynamic = "force-dynamic";
 
 const dateFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -19,7 +20,8 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
   if (!canWriteCatalog(user.role)) {
     return new Response("Acces interzis", { status: 403 });
   }
@@ -43,7 +45,13 @@ export async function GET(
       },
     },
   });
-  if (!doc || doc.type !== "ADJUSTMENT") {
+  if (
+    !doc ||
+    doc.type !== "ADJUSTMENT" ||
+    doc.transferGroupId ||
+    doc.notes?.includes("Ieșire către ") ||
+    doc.notes?.includes("Intrare din ")
+  ) {
     return new Response("Inventar inexistent", { status: 404 });
   }
 

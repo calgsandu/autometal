@@ -29,7 +29,7 @@ function readString(formData: FormData, key: string) {
 
 export function parsePartnerForm(formData: FormData): PartnerParseResult {
   const name = readString(formData, "name");
-  if (!name) return { ok: false, message: "Numele furnizorului este obligatoriu." };
+  if (!name) return { ok: false, message: "Numele partenerului este obligatoriu." };
 
   const kindRaw = readString(formData, "kind") || "SUPPLIER";
   if (!PARTNER_KINDS.includes(kindRaw as PartnerKind)) {

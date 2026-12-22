@@ -31,9 +31,22 @@ export async function postUnsignedInvoice(
 
   const requestId = options.requestId ?? randomUUID();
   const soap = await import("soap");
-  const client = await soap.createClientAsync(config.wsdlUrl, {
-    endpoint: config.endpointUrl,
-  });
+  const SOAP_TIMEOUT_MS = 25_000;
+  const withTimeout = <T>(promise: Promise<T>, label: string): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Timeout (${SOAP_TIMEOUT_MS / 1000}s) la ${label} SIA e-Factura.`)), SOAP_TIMEOUT_MS),
+      ),
+    ]);
+
+  const client = await withTimeout(
+    soap.createClientAsync(config.wsdlUrl, {
+      endpoint: config.endpointUrl,
+      wsdl_options: { timeout: SOAP_TIMEOUT_MS },
+    }),
+    "încărcarea WSDL",
+  );
 
   client.setEndpoint(config.endpointUrl);
   client.setSecurity(new soap.WSSecurity(config.username, config.password, {
@@ -45,14 +58,17 @@ export async function postUnsignedInvoice(
     throw new Error("WSDL-ul configurat nu expune metoda PostInvoices.");
   }
 
-  const [raw] = await operation.call(client, {
-    request: {
-      RequestId: requestId,
-      InvoicesXml: xml,
-      ActorRole: 1,
-      InvoicesXmlStatus: "0",
-    },
-  });
+  const [raw] = await withTimeout<[unknown]>(
+    operation.call(client, {
+      request: {
+        RequestId: requestId,
+        InvoicesXml: xml,
+        ActorRole: 1,
+        InvoicesXmlStatus: "0",
+      },
+    }),
+    "transmiterea facturii",
+  );
   const response = unwrapResponse(raw);
   const status = numberValue(response.Status);
   const errorMessage = stringValue(response.ErrorMessage);

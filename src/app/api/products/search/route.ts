@@ -70,12 +70,12 @@ export async function GET(request: NextRequest) {
   if (id) {
     const product = await prisma.product.findUnique({ where: { id }, include: searchInclude });
     return Response.json({
-      canCreate,
       products: product ? [toProductSearchResult(product, includeCosts)] : [],
+      canCreate,
     });
   }
 
-  return Response.json({ canCreate, products: [] });
+  return Response.json({ products: [], canCreate });
 }
 
 /** Primele PRODUCT_SEARCH_LIMIT produse, în ordinea relevanței (fără căutare: alfabetic). */

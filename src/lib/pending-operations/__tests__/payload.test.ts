@@ -78,6 +78,20 @@ assert.throws(
   /Alege metoda de plată: Cash, Card sau Pe datorie\./,
 );
 
+assert.throws(
+  () =>
+    parsePendingOperationPayload("SALE", {
+      warehouseId: "w1",
+      documentDate: "2026-07-17",
+      partnerId: null,
+      newCustomerName: null,
+      notes: null,
+      paymentMethod: "CREDIT",
+      lines: [{ productId: "p1", quantity: 1, unitPriceLei: 50 }],
+    }),
+  /necesită selectarea unui client/i,
+);
+
 assert.deepEqual(
   parsePendingOperationPayload("PAYMENT_ACCOUNT_FULFILLMENT", {
     paymentAccountId: "acc1",

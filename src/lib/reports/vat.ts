@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { COMPANY, vatFromGross } from "@/lib/company";
+import { firstOfMonthOffset } from "@/lib/operations/date-input";
 
 type MonthRow = {
   key: string;
@@ -44,10 +45,7 @@ const round = (value: number) => Math.round((value + Number.EPSILON) * 100) / 10
  * ele: coloanele lor arată cât din cifra lunii a plecat cu document fiscal.
  */
 export async function getVatReportData(months = 12) {
-  const from = new Date();
-  from.setMonth(from.getMonth() - (months - 1));
-  from.setDate(1);
-  from.setHours(0, 0, 0, 0);
+  const from = firstOfMonthOffset(new Date(), months - 1);
 
   const rows = await prisma.$queryRaw<MonthRow[]>`
     WITH months AS (
@@ -64,7 +62,7 @@ export async function getVatReportData(months = 12) {
       SELECT to_char("issueDate", 'YYYY-MM') AS key,
              "totalGross", "totalNet", "totalVat"
       FROM "PaymentAccount"
-      WHERE "issueDate" >= ${from} AND status = 'ISSUED'
+      WHERE "issueDate" >= ${from} AND status = 'ISSUED' AND "fulfilledAt" IS NOT NULL
     )
     SELECT m.key,
            COALESCE(SUM(d.gross) FILTER (WHERE d.type = 'SALE'), 0)::float8 AS sales_gross,
@@ -110,10 +108,14 @@ export async function getVatReportData(months = 12) {
     vatRate: COMPANY.vatRate,
     months: monthsData,
     totals: {
+      salesCount: monthsData.reduce((sum, month) => sum + month.salesCount, 0),
       salesGross: round(monthsData.reduce((sum, month) => sum + month.salesGross, 0)),
+      salesNet: round(monthsData.reduce((sum, month) => sum + month.salesNet, 0)),
       salesVat: round(monthsData.reduce((sum, month) => sum + month.salesVat, 0)),
+      returnsGross: round(monthsData.reduce((sum, month) => sum + month.returnsGross, 0)),
       returnsVat: round(monthsData.reduce((sum, month) => sum + month.returnsVat, 0)),
       netVat: round(monthsData.reduce((sum, month) => sum + month.netVat, 0)),
+      invoicesCount: monthsData.reduce((sum, month) => sum + month.invoicesCount, 0),
       invoicesGross: round(monthsData.reduce((sum, month) => sum + month.invoicesGross, 0)),
     },
   };

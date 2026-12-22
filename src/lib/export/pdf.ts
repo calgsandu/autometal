@@ -72,17 +72,20 @@ export function drawTable(
   const startX = doc.page.margins.left;
   const usableBottom = doc.page.height - doc.page.margins.bottom;
 
+  const totalWidth = columns.reduce((s, c) => s + c.width, 0);
+
   const drawHeader = () => {
     const headerHeight = measureRow(doc, columns, columns.map((c) => c.header), fontSize, "bold");
-    doc.rect(startX, doc.y, columns.reduce((s, c) => s + c.width, 0), headerHeight).fill(HEADER_BG);
-    drawRowText(doc, columns, columns.map((c) => c.header), doc.y, fontSize, "bold", TEXT);
+    const headerY = doc.y;
+    doc.rect(startX, headerY, totalWidth, headerHeight).fill(HEADER_BG);
+    drawRowText(doc, columns, columns.map((c) => c.header), headerY, fontSize, "bold", TEXT);
     doc
-      .moveTo(startX, doc.y + headerHeight)
-      .lineTo(startX + columns.reduce((s, c) => s + c.width, 0), doc.y + headerHeight)
+      .moveTo(startX, headerY + headerHeight)
+      .lineTo(startX + totalWidth, headerY + headerHeight)
       .strokeColor(BORDER)
       .lineWidth(0.7)
       .stroke();
-    doc.y += headerHeight;
+    doc.y = headerY + headerHeight;
   };
 
   drawHeader();
@@ -96,14 +99,15 @@ export function drawTable(
       drawHeader();
     }
 
-    drawRowText(doc, columns, row, doc.y, fontSize, font, TEXT);
+    const rowY = doc.y;
+    drawRowText(doc, columns, row, rowY, fontSize, font, TEXT);
     doc
-      .moveTo(startX, doc.y + rowHeight)
-      .lineTo(startX + columns.reduce((s, c) => s + c.width, 0), doc.y + rowHeight)
+      .moveTo(startX, rowY + rowHeight)
+      .lineTo(startX + totalWidth, rowY + rowHeight)
       .strokeColor("#e8e7e3")
       .lineWidth(0.5)
       .stroke();
-    doc.y += rowHeight;
+    doc.y = rowY + rowHeight;
   });
 }
 

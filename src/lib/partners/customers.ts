@@ -2,8 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { productLabelInclude } from "@/lib/catalog/product-include";
 import { getPartnerBalances } from "@/lib/partners/debt";
 
-/** Câte vânzări arată fișa clientului. Restul se caută în Documente. */
-const PURCHASES_LIMIT = 30;
+/** Câte poziții recente arată profilul 360° al clientului. */
+const PURCHASES_LIMIT = 40;
 
 const CUSTOMER_KINDS = ["CUSTOMER", "BOTH"] as const;
 
@@ -14,21 +14,15 @@ type TotalsRow = {
   purchases: number;
 };
 
-/**
- * Cât a cumpărat fiecare client: vânzările lui minus retururile lor.
- *
- * Un singur SQL pentru toți — altfel lista de clienți ar face două interogări
- * pe rând, iar pagina ar sta pe zeci de round-trip-uri.
- */
 async function getCustomerTotals(): Promise<Map<string, TotalsRow>> {
   const rows = await prisma.$queryRaw<TotalsRow[]>`
     SELECT s."partnerId" AS "partnerId",
-           (COALESCE(SUM(s."totalLei"), 0) - COALESCE(SUM(r.returned), 0))::float8 AS "boughtLei",
+           (COALESCE(SUM(COALESCE(s."totalLei", s."totalEuro")), 0) - COALESCE(SUM(r.returned), 0))::float8 AS "boughtLei",
            MAX(s."documentDate") AS "lastPurchaseAt",
            COUNT(*)::int AS purchases
       FROM "StockDocument" s
       LEFT JOIN LATERAL (
-        SELECT COALESCE(SUM(x."totalLei"), 0) AS returned
+        SELECT COALESCE(SUM(COALESCE(x."totalLei", x."totalEuro")), 0) AS returned
           FROM "StockDocument" x
          WHERE x.type = 'RETURN' AND x."sourceDocumentId" = s.id
       ) r ON TRUE
@@ -76,7 +70,7 @@ export async function getCustomersData() {
           customer.discountPercent === null ? null : Number(customer.discountPercent),
         boughtLei,
         debtLei,
-        paidLei: round(boughtLei - debtLei),
+        paidLei: round(Math.max(0, boughtLei - debtLei)),
         purchases: row?.purchases ?? 0,
         lastPurchaseAt: row?.lastPurchaseAt ?? null,
       };
@@ -84,9 +78,14 @@ export async function getCustomersData() {
   };
 }
 
-/** Fișa unui client: ce a cumpărat, linie cu linie, plus încasările scrise. */
+/** Profil 360° al unui client: vânzări, retururi, proforme, comenzi externe și încasări. */
 export async function getCustomerDetail(customerId: string) {
-  const [sales, payments] = await Promise.all([
+  const partner = await prisma.partner.findUnique({
+    where: { id: customerId },
+    select: { name: true, phone: true },
+  });
+
+  const [sales, returns, proformas, externalOrders, payments] = await Promise.all([
     prisma.stockDocument.findMany({
       where: { type: "SALE", partnerId: customerId },
       select: {
@@ -100,10 +99,9 @@ export async function getCustomerDetail(customerId: string) {
           select: {
             id: true,
             quantity: true,
-            // Coloana se numește `unitPriceEuro`, dar ține prețul liniei în lei
-            // peste tot în aplicație. Numele e istoric, nu o altă monedă.
             unitPriceEuro: true,
             externalName: true,
+            externalCode: true,
             product: { include: productLabelInclude },
           },
         },
@@ -111,6 +109,67 @@ export async function getCustomerDetail(customerId: string) {
       orderBy: { documentDate: "desc" },
       take: PURCHASES_LIMIT,
     }),
+    prisma.stockDocument.findMany({
+      where: { type: "RETURN", partnerId: customerId },
+      select: {
+        id: true,
+        number: true,
+        documentDate: true,
+        totalLei: true,
+        paymentMethod: true,
+        notes: true,
+        lines: {
+          select: {
+            id: true,
+            quantity: true,
+            unitPriceEuro: true,
+            externalName: true,
+            product: { select: { externalCode: true, description: true } },
+          },
+        },
+      },
+      orderBy: { documentDate: "desc" },
+      take: 20,
+    }),
+    prisma.paymentAccount.findMany({
+      where: { partnerId: customerId },
+      select: {
+        id: true,
+        number: true,
+        issueDate: true,
+        dueDate: true,
+        status: true,
+        paidAt: true,
+        fulfilledAt: true,
+        cancelledAt: true,
+        totalGross: true,
+        eFacturaStatus: true,
+      },
+      orderBy: { issueDate: "desc" },
+      take: 20,
+    }),
+    partner
+      ? prisma.externalOrder.findMany({
+          where: {
+            OR: [
+              { customerName: { equals: partner.name, mode: "insensitive" } },
+              ...(partner.phone ? [{ customerPhone: partner.phone }] : []),
+            ],
+          },
+          select: {
+            id: true,
+            number: true,
+            status: true,
+            productName: true,
+            productCode: true,
+            quantity: true,
+            salePriceLei: true,
+            createdAt: true,
+          },
+          orderBy: { number: "desc" },
+          take: 20,
+        })
+      : Promise.resolve([]),
     prisma.partnerPayment.findMany({
       where: { partnerId: customerId },
       select: { id: true, amount: true, paidAt: true, notes: true },
@@ -119,7 +178,7 @@ export async function getCustomerDetail(customerId: string) {
     }),
   ]);
 
-  return { sales, payments };
+  return { sales, returns, proformas, externalOrders, payments };
 }
 
 function round(value: number) {

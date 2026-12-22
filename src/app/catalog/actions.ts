@@ -238,9 +238,23 @@ export async function deleteProductAction(
     const productId = readString(formData, "productId");
     if (!productId) throw new Error("Lipsește produsul pentru ștergere.");
 
-    const lines = await prisma.stockDocumentLine.count({ where: { productId } });
+    const [lines, accountLines, restockTasks, activeStocks] = await Promise.all([
+      prisma.stockDocumentLine.count({ where: { productId } }),
+      prisma.paymentAccountLine.count({ where: { productId } }),
+      prisma.restockTask.count({ where: { productId } }),
+      prisma.warehouseStock.count({ where: { productId, quantity: { not: 0 } } }),
+    ]);
     if (lines > 0) {
       throw new Error(`Produsul are ${lines} linii în documente de stoc și nu poate fi șters.`);
+    }
+    if (accountLines > 0) {
+      throw new Error(`Produsul apare în ${accountLines} conturi de plată și nu poate fi șters.`);
+    }
+    if (restockTasks > 0) {
+      throw new Error("Produsul este pe lista „De adus” și nu poate fi șters.");
+    }
+    if (activeStocks > 0) {
+      throw new Error("Produsul are stoc nenul într-un depozit și nu poate fi șters.");
     }
 
     // WarehouseStock rows cascade-delete with the product.
@@ -356,7 +370,7 @@ function productAuditSnapshot(product: {
 type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 async function parseProductForm(formData: FormData) {
-  const externalCode = readString(formData, "externalCode");
+  const externalCode = readString(formData, "externalCode") || null;
   const alternativeCode = readString(formData, "alternativeCode") || null;
   const description = readString(formData, "description");
   const descriptionRu = readString(formData, "descriptionRu") || null;
@@ -398,8 +412,27 @@ async function parseProductForm(formData: FormData) {
     throw new Error("Alege un tip sau scrie unul nou.");
   }
 
+  if (
+    (yearStart !== null && (yearStart < 1900 || yearStart > 2100)) ||
+    (yearEnd !== null && (yearEnd < 1900 || yearEnd > 2100))
+  ) {
+    throw new Error("Anul de fabricație trebuie să fie între 1900 și 2100.");
+  }
+
   if (yearStart && yearEnd && yearStart > yearEnd) {
     throw new Error("Anul de început nu poate fi mai mare decât anul final.");
+  }
+
+  if (minStock !== null && minStock < 0) {
+    throw new Error("Stocul minim nu poate fi negativ.");
+  }
+
+  if (
+    (priceEuro !== null && priceEuro < 0) ||
+    (costLei !== null && costLei < 0) ||
+    (salePriceRaw !== null && salePriceRaw < 0)
+  ) {
+    throw new Error("Prețurile și costul nu pot fi negative.");
   }
 
   return {

@@ -171,7 +171,7 @@ export async function markPaymentAccountPaidAction(
   formData: FormData,
 ): Promise<PaymentAccountActionState> {
   try {
-    const user = await requirePaymentAccountWrite();
+    const user = await requirePaymentAccountFiscalWrite();
     const id = readId(formData);
     const account = await prisma.paymentAccount.findUnique({
       where: { id },
@@ -181,13 +181,15 @@ export async function markPaymentAccountPaidAction(
         fulfilledAt: true,
         paidAt: true,
         partnerId: true,
+        saleDocumentId: true,
         totalGross: true,
       },
     });
     if (!account) throw new Error("Contul de plată nu există.");
     assertCanMarkPaymentAccountPaid(account);
 
-    const paidAt = new Date();
+    const rawPaidAt = readOptionalString(formData, "paidAt");
+    const paidAt = rawPaidAt ? parsePaymentAccountDate(rawPaidAt, "Data încasării") : new Date();
     await prisma.$transaction(async (tx) => {
       const updated = await tx.paymentAccount.updateMany({
         where: { id, cancelledAt: null, paidAt: null },
@@ -197,16 +199,13 @@ export async function markPaymentAccountPaidAction(
         throw new Error("Starea contului s-a schimbat între timp. Reîncarcă pagina.");
       }
 
-      /**
-       * Încasarea se scrie în ACELAȘI registru ca restul banilor.
-       *
-       * Înainte se punea doar `paidAt` pe cont, deci banii pe proforme nu
-       * apărau niciodată în „bani intrați în casă" și nu stingeau datoria
-       * clientului: două registre de încasări care nu se împăcau.
-       *
-       * Cheia de idempotență e derivată din cont, deci două apăsări (sau două
-       * file deschise) nu pot scrie încasarea de două ori.
-       */
+      if (account.saleDocumentId) {
+        await tx.stockDocument.updateMany({
+          where: { id: account.saleDocumentId, paymentMethod: "CREDIT" },
+          data: { paymentMethod: "TRANSFER" },
+        });
+      }
+
       await tx.partnerPayment.create({
         data: {
           partnerId: account.partnerId,
@@ -318,12 +317,235 @@ export async function updatePaymentAccountAction(
   }
 }
 
-export async function cancelPaymentAccountAction(
+/**
+ * Anularea marcării „achitat" (când contul a fost bifat achitat din greșeală).
+ * Șterge încasarea pereche `payment-account:<id>` și, dacă marfa fusese predată,
+ * întoarce vânzarea pe `CREDIT` (datorie deschisă).
+ */
+export async function unmarkPaymentAccountPaidAction(
+  _state: PaymentAccountActionState,
+  formData: FormData,
+): Promise<PaymentAccountActionState> {
+  try {
+    const user = await requirePaymentAccountFiscalWrite();
+    const id = readId(formData);
+    const account = await prisma.paymentAccount.findUnique({
+      where: { id },
+      select: {
+        number: true,
+        cancelledAt: true,
+        paidAt: true,
+        saleDocumentId: true,
+      },
+    });
+    if (!account) throw new Error("Contul de plată nu există.");
+    if (account.cancelledAt) throw new Error("Contul de plată este anulat.");
+    if (!account.paidAt) throw new Error("Contul nu este marcat ca achitat.");
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.paymentAccount.updateMany({
+        where: { id, cancelledAt: null, paidAt: { not: null } },
+        data: { paidAt: null },
+      });
+      if (updated.count !== 1) {
+        throw new Error("Starea contului s-a schimbat între timp. Reîncarcă pagina.");
+      }
+      await tx.partnerPayment.deleteMany({
+        where: { idempotencyKey: paymentAccountPaymentKey(id) },
+      });
+      if (account.saleDocumentId) {
+        await tx.stockDocument.updateMany({
+          where: { id: account.saleDocumentId, paymentMethod: "TRANSFER" },
+          data: { paymentMethod: "CREDIT" },
+        });
+      }
+    });
+
+    await logAudit(prisma, user, {
+      action: "UPDATE",
+      entity: "PaymentAccount",
+      entityId: id,
+      summary: `Marcarea achitării anulată pentru contul de plată #${account.number}`,
+    });
+    revalidatePath("/crm", "layout");
+    return { ok: true, message: `Achitarea contului #${account.number} a fost anulată.` };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/**
+ * Resincronizează datele fiscale ale clientului (IDNO, IBAN, adresă, TVA) și
+ * deblochează retrimiterea către SIA e-Factura pentru un cont DEJA PREDAT care a
+ * întâmpinat o eroare de validare (sau a rămas blocat în SUBMITTED) — fără a
+ * atinge liniile, stocul sau sumele.
+ */
+export async function resyncPaymentAccountBuyerAction(
+  _state: PaymentAccountActionState,
+  formData: FormData,
+): Promise<PaymentAccountActionState> {
+  try {
+    const user = await requirePaymentAccountFiscalWrite();
+    const id = readId(formData);
+    const account = await prisma.paymentAccount.findUnique({
+      where: { id },
+      select: {
+        number: true,
+        cancelledAt: true,
+        fulfilledAt: true,
+        partnerId: true,
+        eFacturaStatus: true,
+      },
+    });
+    if (!account) throw new Error("Contul de plată nu există.");
+    if (account.cancelledAt) throw new Error("Contul de plată este anulat.");
+    if (!account.fulfilledAt) {
+      throw new Error("Folosește „Corectează” pentru conturile încă nepredate.");
+    }
+    if (account.eFacturaStatus === "PROCESSED") {
+      throw new Error("Factura a fost deja procesată în SIA e-Factura și nu mai poate fi resincronizată.");
+    }
+
+    const partner = await prisma.partner.findUnique({
+      where: { id: account.partnerId },
+      select: {
+        name: true,
+        idno: true,
+        address: true,
+        vatCode: true,
+        phone: true,
+        email: true,
+        iban: true,
+        bankName: true,
+        bankCode: true,
+      },
+    });
+    if (!partner || !partner.idno || !partner.address) {
+      throw new Error("Completează IDNO-ul și adresa clientului în secțiunea Clienți.");
+    }
+
+    await prisma.paymentAccount.update({
+      where: { id },
+      data: {
+        customerName: partner.name,
+        customerAddress: partner.address,
+        customerIdno: partner.idno,
+        customerVatCode: partner.vatCode,
+        customerPhone: partner.phone,
+        customerEmail: partner.email,
+        customerIban: partner.iban,
+        customerBankName: partner.bankName,
+        customerBankCode: partner.bankCode,
+        ...(account.eFacturaStatus === "ERROR" || account.eFacturaStatus === "SUBMITTED"
+          ? { eFacturaStatus: "NOT_SENT" }
+          : {}),
+      },
+    });
+
+    await logAudit(prisma, user, {
+      action: "UPDATE",
+      entity: "PaymentAccount",
+      entityId: id,
+      summary: `Date fiscale client resincronizate post-predare pentru contul #${account.number}`,
+    });
+    revalidatePath("/crm", "layout");
+    return {
+      ok: true,
+      message: `Datele fiscale ale clientului au fost actualizate pe contul #${account.number}. Poți retrimite în e-Factura.`,
+    };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** Duplică o proformă existentă/anulată într-un cont de plată nou cu data de azi. */
+export async function duplicatePaymentAccountAction(
   _state: PaymentAccountActionState,
   formData: FormData,
 ): Promise<PaymentAccountActionState> {
   try {
     const user = await requirePaymentAccountWrite();
+    const id = readId(formData);
+    const source = await prisma.paymentAccount.findUnique({
+      where: { id },
+      include: { lines: { orderBy: { createdAt: "asc" } } },
+    });
+    if (!source) throw new Error("Contul sursă nu există.");
+
+    const duplicated = await prisma.$transaction(async (tx) => {
+      const partner = await tx.partner.findUnique({ where: { id: source.partnerId } });
+      if (!partner || !partner.idno || !partner.address) {
+        throw new Error("Clientul nu mai are IDNO/adresă completă în secțiunea Clienți.");
+      }
+      const now = new Date();
+      const dueDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('payment-account:number'))`;
+      const last = await tx.paymentAccount.findFirst({
+        orderBy: { number: "desc" },
+        select: { number: true },
+      });
+
+      return tx.paymentAccount.create({
+        data: {
+          number: (last?.number ?? 0) + 1,
+          issueDate: now,
+          dueDate,
+          warehouseId: source.warehouseId,
+          partnerId: partner.id,
+          notes: source.notes,
+          customerName: partner.name,
+          customerAddress: partner.address,
+          customerIdno: partner.idno,
+          customerVatCode: partner.vatCode,
+          customerPhone: partner.phone,
+          customerEmail: partner.email,
+          customerIban: partner.iban,
+          customerBankName: partner.bankName,
+          customerBankCode: partner.bankCode,
+          totalNet: source.totalNet,
+          totalVat: source.totalVat,
+          totalGross: source.totalGross,
+          lines: {
+            create: source.lines.map((line) => ({
+              productId: line.productId,
+              productCode: line.productCode,
+              description: line.description,
+              unitOfMeasure: line.unitOfMeasure,
+              quantity: line.quantity,
+              unitPriceGross: line.unitPriceGross,
+              unitPriceNet: line.unitPriceNet,
+              totalNet: line.totalNet,
+              totalVat: line.totalVat,
+              totalGross: line.totalGross,
+            })),
+          },
+        },
+      });
+    });
+
+    await logAudit(prisma, user, {
+      action: "CREATE",
+      entity: "PaymentAccount",
+      entityId: duplicated.id,
+      summary: `Cont de plată #${duplicated.number} duplicat din #${source.number} (${duplicated.customerName})`,
+    });
+    revalidatePath("/crm", "layout");
+    return {
+      ok: true,
+      message: `Contul de plată #${duplicated.number} a fost emis ca duplicat al contului #${source.number}.`,
+    };
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function cancelPaymentAccountAction(
+  _state: PaymentAccountActionState,
+  formData: FormData,
+): Promise<PaymentAccountActionState> {
+  try {
+    const user = await requirePaymentAccountFiscalWrite();
     const id = readId(formData);
     // Operatorul confirmă în interfață că banii se dau înapoi.
     const refunded = formData.get("refund") === "1";

@@ -1,4 +1,4 @@
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { XLSX, xlsxResponse } from "@/lib/export/xlsx";
@@ -8,8 +8,12 @@ export const dynamic = "force-dynamic";
 const MONEY_FORMAT = "#,##0.00";
 
 export async function GET() {
-  const user = await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
   const canViewCost = canWriteCatalog(user.role); // ADMIN / DIRECTOR only
+  if (!canViewCost) {
+    return new Response("Acces interzis", { status: 403 });
+  }
 
   const [products, warehouseStocks] = await Promise.all([
     prisma.product.findMany({

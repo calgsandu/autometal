@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { computeSalePrice } from "@/lib/catalog/pricing";
+import { compareCalendarDays, firstOfMonthOffset } from "@/lib/operations/date-input";
+import { parsePendingOperationPayload } from "@/lib/pending-operations/payload";
+import { canViewSection } from "@/lib/roles";
+
+test("computeSalePrice never returns 0 lei for small positive acquisition costs", () => {
+  assert.equal(computeSalePrice(null), null);
+  assert.equal(computeSalePrice(0), 0);
+  assert.equal(computeSalePrice(3), 10);
+  assert.equal(computeSalePrice(10), 20);
+  assert.equal(computeSalePrice(12), 25);
+  assert.equal(computeSalePrice(100), 200);
+});
+
+test("compareCalendarDays compares Chisinau calendar dates ignoring wall-clock hours", () => {
+  const afternoonSale = new Date("2026-06-15T16:45:00+03:00");
+  const noonReturnSameDay = new Date("2026-06-15T12:00:00+03:00");
+  const previousDayReturn = new Date("2026-06-14T23:30:00+03:00");
+
+  assert.equal(compareCalendarDays(noonReturnSameDay, afternoonSale), 0);
+  assert.equal(compareCalendarDays(previousDayReturn, afternoonSale), -1);
+  assert.equal(compareCalendarDays(afternoonSale, previousDayReturn), 1);
+});
+
+test("firstOfMonthOffset avoids Date.setMonth day-31 overflow", () => {
+  const march31 = new Date("2026-03-31T15:00:00+03:00");
+  const feb1 = firstOfMonthOffset(march31, 1);
+  assert.equal(feb1.getFullYear(), 2026);
+  assert.equal(feb1.getMonth(), 1);
+  assert.equal(feb1.getDate(), 1);
+});
+
+test("CREDIT and TRANSFER sales require an identified customer", () => {
+  assert.throws(
+    () =>
+      parsePendingOperationPayload("SALE", {
+        warehouseId: "wh-1",
+        partnerId: null,
+        newCustomerName: null,
+        documentDate: "2026-06-15",
+        notes: null,
+        externalNumber: null,
+        discountPercent: null,
+        cashRegistered: false,
+        paymentMethod: "CREDIT",
+        lines: [{ productId: "prod-1", quantity: 1, unitPriceLei: 150 }],
+      }),
+    /necesită selectarea unui client/i,
+  );
+
+  const validCashAnonymous = parsePendingOperationPayload("SALE", {
+    warehouseId: "wh-1",
+    partnerId: null,
+    newCustomerName: null,
+    documentDate: "2026-06-15",
+    notes: null,
+    externalNumber: null,
+    discountPercent: null,
+    cashRegistered: true,
+    paymentMethod: "CASH",
+    lines: [{ productId: "prod-1", quantity: 1, unitPriceLei: 150 }],
+  });
+  assert.equal(validCashAnonymous.kind, "SALE");
+  assert.equal(validCashAnonymous.payload.paymentMethod, "CASH");
+});
+
+test("Azi dashboard, global search, 360 partner drawer and PDF table invariants hold", () => {
+  assert.equal(canViewSection("ADMIN", "azi"), true);
+  assert.equal(canViewSection("DIRECTOR", "azi"), true);
+  assert.equal(canViewSection("ANGAJAT", "azi"), true);
+
+  const crmIndex = readFileSync("src/app/crm/page.tsx", "utf8");
+  assert.match(crmIndex, /redirect\("\/crm\/azi"\)/);
+
+  const pdfEngine = readFileSync("src/lib/export/pdf.ts", "utf8");
+  assert.match(pdfEngine, /const rowY = doc\.y;/);
+  assert.match(pdfEngine, /doc\.y = rowY \+ rowHeight;/);
+
+  const paymentActions = readFileSync("src/app/payment-accounts/actions.ts", "utf8");
+  assert.match(paymentActions, /resyncPaymentAccountBuyerAction/);
+  assert.match(paymentActions, /unmarkPaymentAccountPaidAction/);
+  assert.match(paymentActions, /duplicatePaymentAccountAction/);
+});

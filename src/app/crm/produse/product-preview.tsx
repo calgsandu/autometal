@@ -63,7 +63,7 @@ export function ProductPreview({
         {children}
       </button>
       {open ? (
-        <DrawerPortal>
+        <DrawerPortal locked>
           <div className="motion-drawer-backdrop fixed inset-0 z-50 flex justify-end bg-black/30">
             <button
               aria-label="Închide fișa produsului"
@@ -106,7 +106,7 @@ export function ProductPreview({
                     ) : null}
                     {canSell ? (
                       <Link
-                        className="inline-flex h-10 items-center gap-2 rounded-md bg-(--c-accent) px-4 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
+                        className="inline-flex h-10 items-center gap-2 rounded-md bg-white px-4 text-sm font-semibold text-(--c-accent-strong) shadow-xs transition-colors hover:bg-white/90"
                         href={`/crm/vanzari?nou=1&produs=${product.id}`}
                       >
                         <ShoppingCart className="size-4" aria-hidden="true" /> Vinde

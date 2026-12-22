@@ -3,6 +3,7 @@
 import { ClipboardCheck, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { ActionFeedback } from "@/app/components/action-feedback";
+import { useActionToast } from "@/app/components/action-toast";
 import {
   DrawerField,
   DrawerFooter,
@@ -19,7 +20,11 @@ import {
 } from "@/app/components/operation-drawer";
 import { pruneDrafts, useDrawerDraft } from "@/app/components/use-drawer-draft";
 import { textHash } from "@/lib/operations/draft-storage";
-import { ProductSearchCombobox } from "@/app/operations/product-search-combobox";
+import {
+  clearProductSearchCache,
+  ProductSearchCombobox,
+} from "@/app/operations/product-search-combobox";
+import { applyDiscount } from "@/lib/operations/sale-pricing";
 import { SupplierPicker } from "@/app/partners/supplier-picker";
 import {
   AddedLinesFilter,
@@ -79,6 +84,7 @@ export function DocumentRowActions({
   suppliers = [],
   warehouses = [],
   lines = [],
+  discountPercent = null,
   isTransfer = false,
 }: {
   id: string;
@@ -93,6 +99,7 @@ export function DocumentRowActions({
   warehouses?: WarehouseOption[];
   warehouseId?: string;
   lines?: DocLine[];
+  discountPercent?: number | null;
   /** Jumătate de transfer: fără editare pe linii; ștergerea elimină ambele jumătăți. */
   isTransfer?: boolean;
 }) {
@@ -108,6 +115,7 @@ export function DocumentRowActions({
           documentDate={documentDate}
           documentType={documentType}
           lines={lines}
+          discountPercent={discountPercent}
           notes={notes}
           partnerId={partnerId}
           partnerName={partnerName}
@@ -138,6 +146,7 @@ type EditProps = {
   warehouses: WarehouseOption[];
   warehouseId: string;
   lines: DocLine[];
+  discountPercent?: number | null;
   isInventory: boolean;
 };
 
@@ -179,6 +188,7 @@ function EditPanel({
   warehouses,
   warehouseId,
   lines,
+  discountPercent = null,
   isInventory,
   open,
   setOpen,
@@ -259,6 +269,7 @@ function EditPanel({
     updateDocumentLinesAction,
     initial,
     () => {
+      clearProductSearchCache();
       setOpen(false);
       draft.clear();
       onSaved();
@@ -321,7 +332,7 @@ function EditPanel({
               </select>
             </DrawerField>
           ) : null}
-          {isInventory ? null : documentType === "RECEIPT" ? (
+          {isInventory || documentType === "RETURN" ? null : documentType === "RECEIPT" ? (
             <DrawerField label="Furnizor">
               <SupplierPicker
                 className={drawerInputClassName}
@@ -331,8 +342,8 @@ function EditPanel({
               />
             </DrawerField>
           ) : (
-            <DrawerField label="Partener">
-              <input className={drawerInputClassName} name="partnerName" defaultValue={partnerName} placeholder="opțional" />
+            <DrawerField label="Client / Partener">
+              <input className={drawerInputClassName} name="partnerName" defaultValue={partnerName} placeholder="Consumator final (opțional)" />
             </DrawerField>
           )}
         </div>
@@ -356,6 +367,8 @@ function EditPanel({
               key={line.id}
               line={line}
               index={index}
+              documentType={documentType}
+              discountPercent={discountPercent}
               isInventory={isInventory}
               hidden={!matchesLineFilter(filter, line)}
               selectedProductIds={selectedProductIds}
@@ -393,6 +406,8 @@ function EditPanel({
 const EditLineRow = memo(function EditLineRow({
   line,
   index,
+  documentType,
+  discountPercent,
   isInventory,
   hidden,
   selectedProductIds,
@@ -402,6 +417,8 @@ const EditLineRow = memo(function EditLineRow({
 }: {
   line: EditableLine;
   index: number;
+  documentType: string;
+  discountPercent?: number | null;
   isInventory: boolean;
   hidden: boolean;
   selectedProductIds: string[];
@@ -459,14 +476,22 @@ const EditLineRow = memo(function EditLineRow({
               // ponytail: include și produsul rândului; căutarea nu rulează cât
               // rândul are produs, iar „șterge" îl scoate din listă.
               excludedProductIds={selectedProductIds}
-              onSelect={(product) =>
+              onSelect={(product) => {
+                const defaultPrice = isInventory
+                  ? ""
+                  : documentType === "RECEIPT"
+                    ? product.defaultCostLei
+                    : discountPercent
+                      ? applyDiscount(product.salePriceLei, String(discountPercent)) || product.salePriceLei
+                      : product.salePriceLei;
                 onPatch(line.id, {
                   productId: product.id,
                   label: product.label,
                   quantity: quantityAfterSelect(product.id),
-                })
-              }
-              onClear={() => onPatch(line.id, { productId: "", label: "", quantity: "" })}
+                  ...(defaultPrice ? { price: defaultPrice } : {}),
+                });
+              }}
+              onClear={() => onPatch(line.id, { productId: "", label: "", quantity: "", price: "" })}
             />
           </>
         )}
@@ -534,6 +559,8 @@ const EditLineRow = memo(function EditLineRow({
 
 function DeleteForm({ id, title }: { id: string; title: string }) {
   const [state, formAction] = useActionState(deleteDocumentAction, initial);
+  // Meniul „⋯" se ascunde la click, deci eroarea trebuie să iasă și ca notificare toast.
+  useActionToast(state);
   return (
     <form className="grid justify-items-end gap-1" action={formAction} onSubmit={(e) => { if (!window.confirm(`Ștergi ${title}? Stocul va fi reversat.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />

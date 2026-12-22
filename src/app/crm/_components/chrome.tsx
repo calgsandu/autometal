@@ -14,6 +14,7 @@ import {
   PackageMinus,
   ShieldCheck,
   Sun,
+  Truck,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -34,7 +35,7 @@ import type { WorkspaceSectionId } from "@/lib/operations/workspace";
  * se citesc o singură dată, în layout-ul CRM-ului. Layout-ul supraviețuiește
  * navigării între secțiuni, deci nu costă o interogare la fiecare tab.
  */
-export type NavCounts = Partial<Record<"aprobari" | "de-adus" | "conturi-plata" | "de-comandat", number>>;
+export type NavCounts = Partial<Record<"aprobari" | "de-adus" | "conturi-plata" | "de-comandat" | "la-comanda", number>>;
 
 const NavCountsContext = createContext<NavCounts>({});
 
@@ -119,7 +120,7 @@ export function TopBar({
 
   return (
     <div className="flex h-16 items-center gap-3 px-4 lg:gap-3 lg:px-6 xl:gap-5">
-      <Link href="/crm/produse" className="flex shrink-0 items-center gap-2.5" aria-label="Nadin Auto">
+      <Link href="/crm/azi" className="flex shrink-0 items-center gap-2.5" aria-label="Nadin Auto">
         <span className="grid size-9 place-items-center rounded-full bg-(--c-accent-soft) dark:bg-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="" className="h-4 w-6 object-contain" />
@@ -158,7 +159,7 @@ export function TopBar({
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <SearchPalette />
+        <SearchPalette role={role} />
         <ThemeToggle />
         <HeaderNotifications />
         <div className="hidden lg:block">
@@ -464,6 +465,7 @@ export function HeaderNotifications() {
   const counts = useContext(NavCountsContext);
   const items = [
     { key: "aprobari", label: "Operațiuni de aprobat", icon: ShieldCheck, href: crmSectionHref("aprobari") },
+    { key: "la-comanda", label: "Comenzi sosite (sună clientul)", icon: Truck, href: crmSectionHref("la-comanda") },
     { key: "de-adus", label: "Piese de adus în 110A", icon: ClipboardList, href: crmSectionHref("de-adus") },
     { key: "conturi-plata", label: "Proforme neachitate", icon: FileText, href: crmSectionHref("conturi-plata") },
     { key: "de-comandat", label: "Piese de comandat", icon: PackageMinus, href: crmSectionHref("de-comandat") },

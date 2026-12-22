@@ -347,10 +347,13 @@ details > summary svg {
   box-shadow: 0 0 0 3px rgb(37 99 235 / 14%);
 }
 
+.button-danger {
+  border-radius: 0.625rem;
+}
+
 .button-primary,
 .button-secondary,
 .button-danger {
-  border-radius: 0.625rem;
   transition:
     transform var(--duration-fast) var(--ease-out-soft),
     background-color var(--duration-fast) ease,
@@ -534,7 +537,7 @@ details > summary svg {
  * produsele, deci își păstrează etichetele (`line-keep-labels`).
  */
 @media (min-width: 768px) {
-  .motion-line-item ~ .motion-line-item:not(.line-keep-labels) .line-label {
+  .motion-line-item:not(.line-keep-labels):not([style*="display: none"]):not([style*="display:none"]) ~ .motion-line-item:not(.line-keep-labels) .line-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -543,7 +546,7 @@ details > summary svg {
     white-space: nowrap;
   }
 
-  .motion-line-item ~ .motion-line-item:not(.line-keep-labels) .line-offset {
+  .motion-line-item:not(.line-keep-labels):not([style*="display: none"]):not([style*="display:none"]) ~ .motion-line-item:not(.line-keep-labels) .line-offset {
     margin-top: 0;
   }
 

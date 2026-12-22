@@ -74,6 +74,10 @@ const NORMALIZED_CODE = Prisma.sql`
  * Rulează pe ~2.000 de produse, deci scanarea completă e ieftină; dacă tabelul
  * crește mult, aici se pune un index trigram (pg_trgm) pe textul normalizat.
  */
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function findMatchingProductIds(
   query: string,
   limit = 200,
@@ -81,14 +85,16 @@ export async function findMatchingProductIds(
   const terms = searchTerms(query);
   const code = normalizeCode(query);
   const phrase = normalizeText(query).trim();
+  const escapedPhrase = escapeLike(phrase);
   if (terms.length === 0 && !code) return [];
 
   const termConditions = terms.map((term) => {
     const year = parseYearTerm(term);
-    if (year === null) return Prisma.sql`${NORMALIZED_TEXT} LIKE ${`%${term}%`}`;
+    const escaped = escapeLike(term);
+    if (year === null) return Prisma.sql`${NORMALIZED_TEXT} LIKE ${`%${escaped}%`} ESCAPE '\\'`;
     // Anul se caută și ca text (poate fi bucată de cod), și ca an de fabricație
     // acoperit de fitment — altfel „2005" nu găsea o piesă de BMW E46 /98-06/.
-    return Prisma.sql`(${NORMALIZED_TEXT} LIKE ${`%${term}%`} OR ${yearCovered(year)})`;
+    return Prisma.sql`(${NORMALIZED_TEXT} LIKE ${`%${escaped}%`} ESCAPE '\\' OR ${yearCovered(year)})`;
   });
   function conditionsFor(joiner: "AND" | "OR") {
     const conditions: Prisma.Sql[] = [];
@@ -106,10 +112,11 @@ export async function findMatchingProductIds(
    */
   const termScores = terms.flatMap((term) => {
     const year = parseYearTerm(term);
+    const escaped = escapeLike(term);
     return [
-      Prisma.sql`(CASE WHEN ${NORMALIZED_PART} LIKE ${`%${term}%`} THEN 30 ELSE 0 END)`,
-      Prisma.sql`(CASE WHEN ${NORMALIZED_VEHICLE} LIKE ${`%${term}%`} THEN 25 ELSE 0 END)`,
-      Prisma.sql`(CASE WHEN concat(' ', ${NORMALIZED_TEXT}, ' ') LIKE ${`% ${term} %`} THEN 12 ELSE 0 END)`,
+      Prisma.sql`(CASE WHEN ${NORMALIZED_PART} LIKE ${`%${escaped}%`} ESCAPE '\\' THEN 30 ELSE 0 END)`,
+      Prisma.sql`(CASE WHEN ${NORMALIZED_VEHICLE} LIKE ${`%${escaped}%`} ESCAPE '\\' THEN 25 ELSE 0 END)`,
+      Prisma.sql`(CASE WHEN concat(' ', ${NORMALIZED_TEXT}, ' ') LIKE ${`% ${escaped} %`} ESCAPE '\\' THEN 12 ELSE 0 END)`,
       ...(year === null
         ? []
         : [Prisma.sql`(CASE WHEN ${yearCovered(year)} THEN 25 ELSE 0 END)`]),
@@ -121,7 +128,7 @@ export async function findMatchingProductIds(
       WHEN ${code} <> '' AND ${NORMALIZED_CODE} LIKE ${`${code}%`} THEN 600
       WHEN ${code} <> '' AND ${NORMALIZED_CODE} LIKE ${`%${code}%`} THEN 300
       ELSE 0 END)`,
-    Prisma.sql`(CASE WHEN ${phrase} <> '' AND ${NORMALIZED_PART} LIKE ${`%${phrase}%`} THEN 150 ELSE 0 END)`,
+    Prisma.sql`(CASE WHEN ${phrase} <> '' AND ${NORMALIZED_PART} LIKE ${`%${escapedPhrase}%`} ESCAPE '\\' THEN 150 ELSE 0 END)`,
     ...termScores,
   ];
 

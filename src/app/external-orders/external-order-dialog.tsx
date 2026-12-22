@@ -14,6 +14,7 @@ import {
   drawerFormClassName,
   handleEnterNavigation,
   useDrawerAction,
+  useOpenFromUrl,
 } from "@/app/components/operation-drawer";
 import { SupplierPicker } from "@/app/partners/supplier-picker";
 import { IconLabel, rowIconButtonCls } from "@/app/components/icon-buttons";
@@ -39,6 +40,8 @@ type ExternalOrderDialogProps = {
   suppliers: SupplierOption[];
   triggerLabel: string;
   triggerKind?: "primary" | "row";
+  canCreateSupplier?: boolean;
+  openFromUrl?: boolean;
 };
 
 const initialState: ExternalOrderActionState = { ok: false, message: "" };
@@ -48,10 +51,16 @@ export function ExternalOrderDialog({
   suppliers,
   triggerLabel,
   triggerKind = "primary",
+  canCreateSupplier = true,
+  openFromUrl = false,
 }: ExternalOrderDialogProps) {
   const [open, setOpen] = useState(false);
   // Panoul rămâne montat după prima deschidere: ciorna nesalvată nu se pierde.
   const [mounted, setMounted] = useState(false);
+  useOpenFromUrl(openFromUrl && !order, () => {
+    setMounted(true);
+    setOpen(true);
+  });
   const action = order ? updateExternalOrderAction : createExternalOrderAction;
   const [cost, setCost] = useState(order?.supplierPriceLei ?? "");
   const [sale, setSale] = useState(order?.salePriceLei ?? "");
@@ -185,6 +194,7 @@ export function ExternalOrderDialog({
                         name="supplierId"
                         noneLabel="— de stabilit —"
                         suppliers={suppliers}
+                        canCreate={canCreateSupplier}
                       />
                     </Field>
                     <Field label="Cost / buc (lei)">

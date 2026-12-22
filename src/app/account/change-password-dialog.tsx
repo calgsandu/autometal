@@ -1,11 +1,17 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { DrawerPortal } from "@/app/components/drawer-portal";
 import { useActionToast } from "@/app/components/action-toast";
-import { modalBackdropClassName, modalHeaderClassName, modalPanelClassName } from "@/app/components/operation-drawer";
+import {
+  drawerBoundaryProps,
+  modalBackdropClassName,
+  modalHeaderClassName,
+  modalPanelClassName,
+  useModalFocus,
+} from "@/app/components/operation-drawer";
 import {
   changeOwnPasswordAction,
   type PasswordChangeState,
@@ -34,14 +40,24 @@ export function ChangePasswordDialog() {
 }
 
 function PasswordDrawer({ onClose }: { onClose: () => void }) {
+  const panelRef = useRef<HTMLElement>(null);
   const [state, formAction] = useActionState(changeOwnPasswordAction, initialState);
   // Succesul are deja panoul lui pe ecran; doar eroarea are nevoie de notificare.
   useActionToast(state, { success: false });
+  useModalFocus(panelRef, true);
   return (
-    <DrawerPortal>
-      <div className={modalBackdropClassName}>
+    <DrawerPortal locked>
+      <div className={modalBackdropClassName} {...drawerBoundaryProps}>
         <button className="absolute inset-0 cursor-default" type="button" aria-label="Închide" onClick={onClose} />
-        <aside className={modalPanelClassName("md")}>
+        <aside
+          ref={panelRef}
+          className={modalPanelClassName("md")}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            onClose();
+          }}
+        >
           <div className={modalHeaderClassName(true)}>
             <h2 className="text-lg font-semibold text-(--c-ink)">Schimbă parola</h2>
             <CloseIconButton onClick={onClose} />

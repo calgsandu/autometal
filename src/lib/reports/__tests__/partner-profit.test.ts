@@ -8,7 +8,7 @@ const stats = readFileSync("src/lib/stats/queries.ts", "utf8");
 // linie pentru cele externe. Regula trebuie să fie identică în ambele rapoarte,
 // altfel profitul din Statistici nu se potrivește cu cel pe client.
 const costRule =
-  /WHEN l\."productId" IS NOT NULL THEN COALESCE\(p\."costLei", 0\)\s*\n?\s*ELSE COALESCE\(l\."unitCostLei", 0\)/;
+  /WHEN l\."productId" IS NOT NULL THEN COALESCE\(l\."unitCostLei", p\."costLei", 0\)\s*\n?\s*ELSE COALESCE\(l\."unitCostLei", 0\)/;
 assert.match(source, costRule);
 assert.match(stats, costRule);
 

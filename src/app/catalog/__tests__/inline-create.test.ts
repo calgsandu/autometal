@@ -56,9 +56,9 @@ assert.match(
   "descrierea pornește de la ce s-a tastat în căutare",
 );
 
-// Formularul deschis din alt dialog: fără buton propriu, cu părintele ascuns.
+// Formularul deschis din alt dialog: fără buton propriu, modal focalizat peste părinte.
 const dialog = read("src/app/catalog/product-form-dialog.tsx");
-assert.match(dialog, /useDrawerStackChild\(open\)/, "părintele se ascunde cât timp formularul e deschis");
+assert.match(dialog, /useModalFocus\(/, "modalul-copil preia focusul cât timp este deschis");
 assert.match(dialog, /\{controlled \? null : \(/, "în mod controlat dialogul nu-și randează butonul");
 assert.match(dialog, /drawerBoundaryProps/, "evenimentele nu au voie să urce în formularul părinte");
 assert.match(dialog, /if \(saved\.created\) onCreated\?\.\(saved\.created\);/, "produsul creat pleacă spre apelant");
@@ -121,7 +121,7 @@ for (const file of [
 const adminDialogs = read("src/app/admin/admin-dialogs.tsx");
 assert.match(adminDialogs, /<BrandSelect/, "dialogul de model deschide dialogul de brand");
 assert.match(adminDialogs, /<ModelSelect/, "dialogul de compatibilitate deschide dialogul de model");
-assert.match(adminDialogs, /useDrawerStackChild\(open\)/, "panoul-părinte se ascunde sub cel copil");
+assert.match(adminDialogs, /useModalFocus\(/, "modalul-copil preia focusul deasupra părintelui");
 assert.match(adminDialogs, /drawerBoundaryProps/, "evenimentele nu urcă în formularul părinte");
 
 // „Alte compatibilități" nu mai e limitată la ce există deja.

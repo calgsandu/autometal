@@ -1,4 +1,5 @@
 export type WorkspaceSectionId =
+  | "azi"
   | "produse"
   | "receptii"
   | "transferuri"
@@ -49,6 +50,7 @@ export type MenuIconName =
   | "Handshake"
   | "History"
   | "Layers"
+  | "LayoutDashboard"
   | "MapPin"
   | "PackageMinus"
   | "PackagePlus"
@@ -61,6 +63,7 @@ export type MenuIconName =
   | "Shapes"
   | "ShieldCheck"
   | "ShoppingCart"
+  | "Sparkles"
   | "Tag"
   | "TrendingUp"
   | "Truck"
@@ -80,6 +83,11 @@ type NavigationEntry = {
 };
 
 export const workspaceSections: WorkspaceSection[] = [
+  {
+    id: "azi",
+    title: "Azi în magazin",
+    description: "Pulsul zilei, urgențele de rezolvat și scurtături rapide.",
+  },
   {
     id: "produse",
     title: "Produse",
@@ -219,6 +227,12 @@ export const workspaceSections: WorkspaceSection[] = [
 ];
 
 export const navigationEntries: NavigationEntry[] = [
+  {
+    section: "azi",
+    label: "Azi",
+    description: "Pulsul zilei și urgențe",
+    icon: "LayoutDashboard",
+  },
   {
     section: "produse",
     label: "Produse",
@@ -412,6 +426,14 @@ export type NavGroup = {
  * vizibilă dispare singur (ANGAJAT vede Azi, Vânzări și Produse).
  */
 export const navigationGroups: NavGroup[] = [
+  {
+    id: "azi",
+    label: "Azi",
+    description: "Pulsul zilei și ce așteaptă rezolvare",
+    icon: "Sparkles",
+    sections: ["azi"],
+    display: "list",
+  },
   {
     id: "stoc",
     label: "Produse",

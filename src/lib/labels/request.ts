@@ -57,14 +57,19 @@ const fitmentInclude = { include: { carModel: { include: { brand: true } } } } a
 
 export const productLabelInclude = {
   type: true,
+  fitment: fitmentInclude,
   productFitments: { include: { fitment: fitmentInclude } },
 } satisfies Prisma.ProductInclude;
 
 export type LabelProduct = Prisma.ProductGetPayload<{ include: typeof productLabelInclude }>;
 
 export function labelCompatibility(product: LabelProduct) {
+  const fitments =
+    product.productFitments.length > 0
+      ? product.productFitments.map(({ fitment }) => fitment)
+      : [product.fitment];
   return buildCombinedCompatibilityLabel(
-    product.productFitments.map(({ fitment }) => ({
+    fitments.map((fitment) => ({
       brandName: fitment.carModel.brand.name,
       modelName: fitment.carModel.name,
       yearStart: fitment.yearStart,

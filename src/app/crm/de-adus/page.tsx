@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { CircleCheck, ClipboardList, PackageX } from "lucide-react";
 import { getOperationsData, getRestockTransferPrefill, type OperationsData } from "@/lib/operations/queries";
-import type { RestockTransferPrefill } from "@/lib/operations/restock";
 import { StockTransferDialog } from "@/app/operations/stock-document-dialog";
 import { RestockCheckbox } from "@/app/operations/restock-checkbox";
 import { canWriteCatalog } from "@/lib/roles";
@@ -21,11 +20,37 @@ export default async function RestockPage() {
 
   return (
     <>
-      <CrmHeader section="de-adus" role={appUser.role} />
+      <CrmHeader
+        section="de-adus"
+        role={appUser.role}
+        summary="Folosește „Adu în 110A” pentru transferul automat al stocului; butoanele din tabel închid doar reminderul."
+      >
+        {canModify ? (
+          <Suspense fallback={null}>
+            <RestockHeaderAction operationsPromise={operationsPromise} />
+          </Suspense>
+        ) : null}
+      </CrmHeader>
       <Suspense fallback={<WorkspaceSkeleton cards={2} rows={5} />}>
         <Loader operationsPromise={operationsPromise} canModify={canModify} />
       </Suspense>
     </>
+  );
+}
+
+async function RestockHeaderAction({
+  operationsPromise,
+}: {
+  operationsPromise: Promise<OperationsData>;
+}) {
+  const operations = await operationsPromise;
+  if (operations.restockPending.length === 0) return null;
+  const prefill = await getRestockTransferPrefill(operations);
+  return (
+    <StockTransferDialog
+      warehouses={toWarehouseOptions(operations.warehouses)}
+      prefill={prefill ?? undefined}
+    />
   );
 }
 
@@ -37,27 +62,18 @@ async function Loader({
   canModify: boolean;
 }) {
   const operations = await operationsPromise;
-  const prefill = canModify ? await getRestockTransferPrefill(operations) : null;
-  return <RestockWorkspace canModify={canModify} operations={operations} prefill={prefill} />;
+  return <RestockWorkspace canModify={canModify} operations={operations} />;
 }
 
 function RestockWorkspace({
   canModify,
   operations,
-  prefill,
 }: {
   canModify: boolean;
   operations: OperationsData;
-  prefill: RestockTransferPrefill | null;
 }) {
   return (
     <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      {canModify ? (
-        <div className="flex justify-end">
-          {/* Cu poziții de adus, transferul pleacă gata completat spre 110A. */}
-          <StockTransferDialog warehouses={toWarehouseOptions(operations.warehouses)} prefill={prefill ?? undefined} />
-        </div>
-      ) : null}
       <div className="stat-strip grid sm:grid-cols-3">
         <DailyMetric icon={ClipboardList} label="Poziții active" value={formatNumber(operations.restockPending.length)} />
         <DailyMetric icon={CircleCheck} label="Aduse azi" value={formatNumber(operations.restockDeliveredToday.length)} />

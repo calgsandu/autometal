@@ -1,7 +1,7 @@
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, vatFromGross } from "@/lib/company";
 import { XLSX, xlsxResponse } from "@/lib/export/xlsx";
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
 import { productLineSubtitle } from "@/lib/catalog/product-line-label";
@@ -21,7 +21,8 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
   const { id } = await params;
 
   const doc = await prisma.stockDocument.findUnique({
@@ -32,11 +33,12 @@ export async function GET(
 
   const isOutgoing = doc.type === "SALE" || doc.type === "RETURN";
 
-  // Recepțiile/ajustările conțin costuri de aducere — doar ADMIN/DIRECTOR.
-  if (!isOutgoing && !canWriteCatalog(user.role)) {
+  // Recepțiile, ajustările și retururile sunt accesibile doar ADMIN/DIRECTOR; ANGAJAT vede doar vânzări.
+  if (doc.type !== "SALE" && !canWriteCatalog(user.role)) {
     return new Response("Acces interzis", { status: 403 });
   }
   const date = new Intl.DateTimeFormat("ro-MD", {
+    timeZone: "Europe/Chisinau",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -56,10 +58,8 @@ export async function GET(
     ];
   });
 
-  // Prices are VAT-inclusive: TVA = total ÷ 6, "fără TVA" = total − TVA.
-  const total = lineRows.reduce((sum, r) => sum + (r[5] as number), 0);
-  const tva = Math.round((total / 6) * 100) / 100;
-  const faraTva = Math.round((total - tva) * 100) / 100;
+  const total = Math.round(lineRows.reduce((sum, r) => sum + (r[5] as number), 0) * 100) / 100;
+  const { tva, net: faraTva } = vatFromGross(total, COMPANY.vatRate);
 
   const headerRow = ["Nr.", "Cod", "Produs", "Cantitate", "Preț unitar (lei)", "Valoare (lei)"];
   const vatRows: (string | number)[][] = COMPANY.vatPayer
@@ -107,7 +107,7 @@ export async function GET(
   ];
 
   // Number formats on money cells (prices, values, totals).
-  const firstLineRow = 10 + paymentRows.length; // 0-indexed row of the first product line
+  const firstLineRow = aoa.indexOf(headerRow) + 1;
   for (let r = firstLineRow; r < firstLineRow + lineRows.length; r += 1) {
     for (const c of [4, 5]) {
       const cell = ws[XLSX.utils.encode_cell({ r, c })];

@@ -5,7 +5,7 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import { logAudit } from "@/lib/audit";
+import { logAudit, logAuditRequired, type AuditActor } from "@/lib/audit";
 import {
   NEXT_STATUS,
   STATUS_LABELS,
@@ -77,7 +77,21 @@ export async function updateExternalOrderAction(
     const appUser = await requireOrderAccess();
     const id = readString(formData, "orderId");
     if (!id) throw new Error("Lipsește comanda pentru editare.");
+    const existing = await prisma.externalOrder.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+    if (!existing) throw new Error("Comanda nu există.");
+    if (existing.status === "LIVRAT" || existing.status === "ANULAT") {
+      throw new Error("Comanda este deja închisă și nu mai poate fi modificată.");
+    }
     const data = parseOrderForm(formData);
+    if (existing.status === "CONFIRMAT" || existing.status === "RECEPTIONAT") {
+      if (!data.supplierId) throw new Error("Comanda confirmată trebuie să păstreze un furnizor.");
+      if (!data.supplierPriceLei || !data.salePriceLei) {
+        throw new Error("Comanda confirmată trebuie să aibă prețuri de achiziție și de vânzare nenule.");
+      }
+    }
     await assertSupplier(data.supplierId);
 
     const order = await prisma.externalOrder.update({ where: { id }, data });
@@ -104,25 +118,42 @@ export async function setExternalOrderStatusAction(
     const rawStatus = readString(formData, "status");
     if (!id || !rawStatus) throw new Error("Lipsește comanda sau statusul.");
     const status = parseExternalOrderStatus(rawStatus);
-
-    const order = await prisma.externalOrder.findUnique({ where: { id } });
-    if (!order) throw new Error("Comanda nu există.");
-    if (!NEXT_STATUS[order.status].includes(status)) {
+    if (status === "LIVRAT" && !canWriteCatalog(appUser.role)) {
       throw new Error(
-        `Nu se poate trece din „${STATUS_LABELS[order.status]}" în „${STATUS_LABELS[status]}".`,
+        "Confirmarea livrării și înregistrarea vânzării pentru comenzile externe se face de către director sau administrator.",
       );
     }
-    if (status === "CONFIRMAT") {
-      if (!order.supplierId) throw new Error("Alege furnizorul înainte de confirmare.");
-      if (order.supplierPriceLei == null || order.salePriceLei == null) {
-        throw new Error("Completează prețul de achiziție și prețul de vânzare înainte de confirmare.");
-      }
-    }
 
+    let previousStatus: ExternalOrderStatus = "CERERE";
     const timestampField = STATUS_TIMESTAMP[status];
     const updated = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "ExternalOrder" WHERE id = ${id} FOR UPDATE`;
+      const order = await tx.externalOrder.findUnique({ where: { id } });
+      if (!order) throw new Error("Comanda nu există.");
+      previousStatus = order.status;
+      if (!NEXT_STATUS[order.status].includes(status)) {
+        throw new Error(
+          `Nu se poate trece din „${STATUS_LABELS[order.status]}" în „${STATUS_LABELS[status]}".`,
+        );
+      }
+      if (status === "CONFIRMAT") {
+        if (!order.supplierId) throw new Error("Alege furnizorul înainte de confirmare.");
+        if (
+          order.supplierPriceLei == null ||
+          order.salePriceLei == null ||
+          Number(order.supplierPriceLei) <= 0 ||
+          Number(order.salePriceLei) <= 0
+        ) {
+          throw new Error(
+            "Completează prețul de achiziție și prețul de vânzare (> 0 lei) înainte de confirmare.",
+          );
+        }
+      }
+
       const saleDocumentId =
-        status === "LIVRAT" ? await createDeliverySale(tx, order, formData) : undefined;
+        status === "LIVRAT"
+          ? await createDeliverySale(tx, appUser, order, formData)
+          : undefined;
 
       return tx.externalOrder.update({
         where: { id },
@@ -138,7 +169,7 @@ export async function setExternalOrderStatusAction(
       action: "UPDATE",
       entity: "ExternalOrder",
       entityId: updated.id,
-      summary: `Comandă externă #${updated.number}: ${STATUS_LABELS[order.status]} → ${STATUS_LABELS[status]}`,
+      summary: `Comandă externă #${updated.number}: ${STATUS_LABELS[previousStatus]} → ${STATUS_LABELS[status]}`,
     });
     revalidatePath("/crm", "layout");
     return { ok: true, message: `Comanda #${updated.number}: ${STATUS_LABELS[status]}.` };
@@ -158,6 +189,17 @@ export async function deleteExternalOrderAction(
     }
     const id = readString(formData, "orderId");
     if (!id) throw new Error("Lipsește comanda.");
+
+    const existing = await prisma.externalOrder.findUnique({
+      where: { id },
+      select: { saleDocumentId: true, saleDocument: { select: { number: true } } },
+    });
+    if (!existing) throw new Error("Comanda nu există.");
+    if (existing.saleDocumentId) {
+      throw new Error(
+        `Comanda este legată de Vânzarea #${existing.saleDocument?.number ?? ""}. Șterge întâi vânzarea din Documente dacă livrarea trebuie anulată.`,
+      );
+    }
 
     const order = await prisma.externalOrder.delete({ where: { id } });
     await logAudit(prisma, appUser, {
@@ -185,10 +227,12 @@ export async function deleteExternalOrderAction(
  */
 async function createDeliverySale(
   tx: Prisma.TransactionClient,
+  actor: AuditActor,
   order: {
     id: string;
     number: number;
     customerName: string;
+    customerPhone?: string | null;
     productName: string;
     productCode: string | null;
     quantity: number;
@@ -199,54 +243,69 @@ async function createDeliverySale(
   },
   formData: FormData,
 ) {
-  // Livrarea se poate confirma o singură dată: a doua ar dubla vânzarea.
-  // Citirea de dinaintea tranzacției poate fi deja veche, deci rândul se
-  // blochează aici — două file deschise nu pot livra amândouă.
   const locked = await tx.$queryRaw<{ saleDocumentId: string | null }[]>`
     SELECT "saleDocumentId" FROM "ExternalOrder" WHERE id = ${order.id} FOR UPDATE`;
   if (locked.length === 0) throw new Error("Comanda nu există.");
   if (locked[0].saleDocumentId) {
     throw new Error("Comanda are deja o vânzare înregistrată.");
   }
-  if (order.salePriceLei == null) {
-    throw new Error("Completează prețul de vânzare înainte de livrare.");
+  if (order.salePriceLei == null || Number(order.salePriceLei) <= 0) {
+    throw new Error("Completează prețul de vânzare (> 0 lei) înainte de livrare.");
   }
 
-  // Banii au nevoie de metodă: fără ea vânzarea ar cădea în „Nespecificat" la
-  // închiderea de zi și n-ar intra în datoria clientului.
   const paymentMethod = parseRequiredSalePaymentMethod(
     readString(formData, "paymentMethod"),
   );
-  // „Bătut în casă" nu se mai folosește: vânzarea din livrare îl lasă necompletat.
   const cashRegistered = null;
 
   const warehouse = await tx.warehouse.findFirst({
     where: { active: true },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true },
+    select: { id: true, name: true },
   });
   if (!warehouse) throw new Error("Nu există niciun depozit activ.");
 
-  // Clientul e text liber pe comandă; ca vânzarea să intre și în profitul pe
-  // client, îi trebuie un partener — aceeași potrivire pe nume ca la editarea
-  // documentelor.
-  const partner = await tx.partner.upsert({
-    where: { name: order.customerName },
-    create: { name: order.customerName, kind: "CUSTOMER" },
-    update: {},
-    select: { id: true },
+  const existingPartner = await tx.partner.findFirst({
+    where: { name: { equals: order.customerName, mode: "insensitive" } },
+    select: { id: true, kind: true, phone: true },
   });
+  let partnerId: string;
+  if (existingPartner) {
+    const needsKindUpgrade = existingPartner.kind === "SUPPLIER";
+    const needsPhone = !existingPartner.phone && Boolean(order.customerPhone);
+    if (needsKindUpgrade || needsPhone) {
+      await tx.partner.update({
+        where: { id: existingPartner.id },
+        data: {
+          ...(needsKindUpgrade ? { kind: "BOTH" } : {}),
+          ...(needsPhone ? { phone: order.customerPhone } : {}),
+        },
+      });
+    }
+    partnerId = existingPartner.id;
+  } else {
+    const createdPartner = await tx.partner.create({
+      data: {
+        name: order.customerName,
+        phone: order.customerPhone ?? null,
+        kind: "CUSTOMER",
+      },
+      select: { id: true },
+    });
+    partnerId = createdPartner.id;
+  }
 
-  const unitPriceLei = Number(order.salePriceLei);
+  const unitPriceLei = Math.round(Number(order.salePriceLei) * 100) / 100;
+  const totalLei = Math.round(unitPriceLei * order.quantity * 100) / 100;
   const sale = await tx.stockDocument.create({
     data: {
       type: "SALE",
       number: await nextStockDocumentNumber(tx, "SALE"),
       documentDate: new Date(),
       warehouseId: warehouse.id,
-      partnerId: partner.id,
+      partnerId,
       notes: `Comandă la furnizor #${order.number}`,
-      totalLei: unitPriceLei * order.quantity,
+      totalLei,
       paymentMethod,
       cashRegistered,
       lines: {
@@ -264,7 +323,15 @@ async function createDeliverySale(
         ],
       },
     },
-    select: { id: true },
+    select: { id: true, number: true },
+  });
+
+  await logAuditRequired(tx, actor, {
+    action: "CREATE",
+    entity: "StockDocument",
+    entityId: sale.id,
+    summary: `Vânzare #${sale.number} creată din comanda externă #${order.number} (${totalLei} lei) — ${warehouse.name}`,
+    details: { externalOrderId: order.id, paymentMethod, totalLei },
   });
 
   return sale.id;

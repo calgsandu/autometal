@@ -5,10 +5,8 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { documentSnapshot, logAuditRequired } from "@/lib/audit";
-import {
-  aggregateRestockRequests,
-  reconcileSaleRestockTasks,
-} from "@/lib/operations/restock";
+import { reconcileSaleRestockTasks } from "@/lib/operations/restock";
+import { compareCalendarDays, formatDateInputValue } from "@/lib/operations/date-input";
 import {
   ensureSupplierPartner,
   normalizeOptionalPartnerId,
@@ -81,10 +79,31 @@ export async function updateSalePaymentMethodAction(
     await prisma.$transaction(async (tx) => {
       const doc = await tx.stockDocument.findUnique({
         where: { id },
-        select: { id: true, type: true, number: true, paymentMethod: true },
+        select: {
+          id: true,
+          type: true,
+          number: true,
+          paymentMethod: true,
+          partnerId: true,
+          paymentAccount: { select: { id: true, number: true, paidAt: true } },
+        },
       });
       if (!doc) throw new Error("Document inexistent.");
       assertSalePaymentMethodDocumentType(doc.type);
+      if ((paymentMethod === "CREDIT" || paymentMethod === "TRANSFER") && !doc.partnerId) {
+        throw new Error(
+          "Vânzarea este pe Consumator final. Asociază întâi un client înainte de a o trece pe datorie sau transfer.",
+        );
+      }
+      if (
+        doc.paymentAccount?.paidAt &&
+        paymentMethod !== "TRANSFER" &&
+        paymentMethod !== "CREDIT"
+      ) {
+        throw new Error(
+          `Vânzarea aparține Contului de plată #${doc.paymentAccount.number} (achitat prin bancă) și nu poate fi trecută pe numerar/card.`,
+        );
+      }
       if (doc.paymentMethod === paymentMethod) return;
 
       await tx.stockDocument.update({
@@ -136,6 +155,8 @@ export async function deleteDocumentAction(
         lines: { include: { product: { select: { description: true, externalCode: true } } } },
         warehouse: { select: { name: true } },
         partner: { select: { name: true } },
+        paymentAccount: { select: { id: true, number: true, eFacturaStatus: true } },
+        externalOrder: { select: { id: true, number: true } },
       } as const;
       const doc = await tx.stockDocument.findUnique({ where: { id }, include });
       if (!doc) throw new Error("Document inexistent.");
@@ -150,6 +171,23 @@ export async function deleteDocumentAction(
           throw new Error(
             `Vânzarea are ${returnsCount} retur(uri) legate. Șterge întâi retururile.`,
           );
+        }
+        if (doc.paymentAccount) {
+          if (doc.paymentAccount.eFacturaStatus !== "NOT_SENT") {
+            throw new Error(
+              `Vânzarea aparține Contului de plată #${doc.paymentAccount.number} (trimis în e-Factura) și nu poate fi ștearsă.`,
+            );
+          }
+          await tx.paymentAccount.update({
+            where: { id: doc.paymentAccount.id },
+            data: { fulfilledAt: null, saleDocumentId: null },
+          });
+        }
+        if (doc.externalOrder) {
+          await tx.externalOrder.update({
+            where: { id: doc.externalOrder.id },
+            data: { status: "RECEPTIONAT", deliveredAt: null, saleDocumentId: null },
+          });
         }
       }
 
@@ -248,6 +286,7 @@ export async function updateDocumentLinesAction(
 
     const dateRaw = readString(formData, "documentDate");
     const notes = readString(formData, "notes") || null;
+    const hasPartnerNameField = formData.has("partnerName");
     const partnerName = readString(formData, "partnerName");
     const requestedWarehouseId = readString(formData, "warehouseId");
     const selectedPartnerId = normalizeOptionalPartnerId(readString(formData, "partnerId"));
@@ -311,9 +350,15 @@ export async function updateDocumentLinesAction(
           lines: { include: { product: { select: { description: true, externalCode: true } } } },
           warehouse: { select: { name: true } },
           partner: { select: { name: true } },
+          paymentAccount: { select: { id: true, number: true } },
         },
       });
       if (!doc) throw new Error("Document inexistent.");
+      if (doc.type === "SALE" && doc.paymentAccount) {
+        throw new Error(
+          `Vânzarea aparține Contului de plată #${doc.paymentAccount.number}. Modificarea liniilor ar desincroniza proforma/factura.`,
+        );
+      }
 
       const base = parseDocumentBase(baseRaw, doc.type !== "ADJUSTMENT");
       if (!base) throw new Error("Pagina este veche. Reîncarcă pagina și editează din nou.");
@@ -339,7 +384,7 @@ export async function updateDocumentLinesAction(
         (line) => (line.productId ? labels.get(line.productId) || line.productId : line.externalName ?? "piesă externă"),
       );
       const theirsHeader: MergeHeader = {
-        documentDate: doc.documentDate.toISOString().slice(0, 10),
+        documentDate: formatDateInputValue(doc.documentDate),
         notes: doc.notes?.trim() ?? "",
         warehouseId: doc.warehouseId,
         partnerId: doc.partnerId ?? "",
@@ -348,12 +393,17 @@ export async function updateDocumentLinesAction(
       const mergedHeader = mergeDocumentHeader(
         base.header,
         {
-          // Câmp lipsă din formular = neatins.
+          // Câmp lipsă din formular = neatins. Dacă `partnerName` există și a fost golit, se șterge partenerul.
           documentDate: dateRaw || base.header.documentDate,
           notes: notes ?? "",
           warehouseId: requestedWarehouseId || base.header.warehouseId,
           partnerId: doc.type === "RECEIPT" ? (selectedPartnerId ?? "") : base.header.partnerId,
-          partnerName: doc.type !== "RECEIPT" && partnerName ? partnerName : base.header.partnerName,
+          partnerName:
+            doc.type === "SALE" && hasPartnerNameField
+              ? partnerName
+              : doc.type !== "RECEIPT" && partnerName
+                ? partnerName
+                : base.header.partnerName,
         },
         theirsHeader,
       );
@@ -431,11 +481,20 @@ export async function updateDocumentLinesAction(
         if (sourceSale.warehouseId !== doc.warehouseId) {
           throw new Error("Returul și vânzarea sursă au locații diferite.");
         }
-        if (documentDate && documentDate < sourceSale.documentDate) {
+        if (documentDate && compareCalendarDays(documentDate, sourceSale.documentDate) < 0) {
           throw new Error(
             "Data returului nu poate fi înaintea datei vânzării.",
           );
         }
+
+        const returnKey = (line: {
+          productId: string | null;
+          externalCode: string | null;
+          externalName: string | null;
+        }) =>
+          line.productId
+            ? `prod:${line.productId}`
+            : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
 
         const otherReturnLines = await tx.stockDocumentLine.findMany({
           where: {
@@ -445,35 +504,37 @@ export async function updateDocumentLinesAction(
               NOT: { id },
             },
           },
-          select: { productId: true, quantity: true },
+          select: { productId: true, externalCode: true, externalName: true, quantity: true },
         });
         const returnedElsewhere = new Map<string, number>();
         for (const line of otherReturnLines) {
-          if (!line.productId) continue;
-          returnedElsewhere.set(
-            line.productId,
-            (returnedElsewhere.get(line.productId) ?? 0) + line.quantity,
-          );
+          const key = returnKey(line);
+          returnedElsewhere.set(key, (returnedElsewhere.get(key) ?? 0) + line.quantity);
         }
-        const soldByProduct = new Map(
-          sourceSale.lines.map((line) => [line.productId, line]),
-        );
+        const soldByKey = new Map<string, (typeof sourceSale.lines)[number]>();
+        const soldQtyByKey = new Map<string, number>();
+        for (const sLine of sourceSale.lines) {
+          const key = returnKey(sLine);
+          if (!soldByKey.has(key)) soldByKey.set(key, sLine);
+          soldQtyByKey.set(key, (soldQtyByKey.get(key) ?? 0) + sLine.quantity);
+        }
         for (const line of lines) {
-          const sold = line.productId ? soldByProduct.get(line.productId) : null;
-          if (!sold || !line.productId) {
+          const key = returnKey(line);
+          const sold = soldByKey.get(key);
+          if (!sold) {
             throw new Error(
               "Un produs din retur nu face parte din vânzarea sursă.",
             );
           }
-          const available =
-            sold.quantity - (returnedElsewhere.get(line.productId) ?? 0);
+          const totalSold = soldQtyByKey.get(key) ?? sold.quantity;
+          const available = totalSold - (returnedElsewhere.get(key) ?? 0);
           if (line.quantity > available) {
             throw new Error(
-              `Cantitatea returnată depășește ce a rămas de returnat (${Math.max(available, 0)} din ${sold.quantity} vândute).`,
+              `Cantitatea returnată depășește ce a rămas de returnat (${Math.max(available, 0)} din ${totalSold} vândute).`,
             );
           }
           returnPriceByProduct.set(
-            line.productId,
+            key,
             sold.unitPriceEuro == null ? null : Number(sold.unitPriceEuro),
           );
         }
@@ -505,16 +566,44 @@ export async function updateDocumentLinesAction(
 
       // Sales AND returns carry the per-line price in unitPriceEuro (lei).
       const priceField = isSale || doc.type === "RETURN" ? "unitPriceEuro" : "unitCostLei";
+      const existingCostByProduct = new Map(
+        doc.lines.flatMap((line) =>
+          line.productId && line.unitCostLei != null
+            ? [[line.productId, Number(line.unitCostLei)] as const]
+            : [],
+        ),
+      );
+      const addedCatalogIds = isSale
+        ? lines.flatMap((line) =>
+            line.productId && !existingCostByProduct.has(line.productId)
+              ? [line.productId]
+              : [],
+          )
+        : [];
+      if (addedCatalogIds.length > 0) {
+        const addedProducts = await tx.product.findMany({
+          where: { id: { in: addedCatalogIds } },
+          select: { id: true, costLei: true },
+        });
+        for (const p of addedProducts) {
+          if (p.costLei != null) existingCostByProduct.set(p.id, Number(p.costLei));
+        }
+      }
       // Ajustările (ex. inventar) au semne mixte pe linii — formularul trimite
       // diferența cu semn, așa cum e stocată. Restul documentelor sunt pozitive.
-      const newLines = lines.map((line) => ({
-        ...line,
-        price:
-          doc.type === "RETURN"
-            ? (line.productId ? (returnPriceByProduct.get(line.productId) ?? null) : null)
-            : line.price,
-        signedQuantity: line.quantity,
-      }));
+      const newLines = lines.map((line) => {
+        const rKey = line.productId
+          ? `prod:${line.productId}`
+          : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
+        return {
+          ...line,
+          price:
+            doc.type === "RETURN"
+              ? (returnPriceByProduct.get(rKey) ?? null)
+              : line.price,
+          signedQuantity: line.quantity,
+        };
+      });
 
       // 1. Replace lines (liniile externe n-au productId și nu ating stocul).
       await tx.stockDocumentLine.deleteMany({ where: { documentId: id } });
@@ -527,10 +616,16 @@ export async function updateDocumentLinesAction(
           externalSupplierId: nl.externalSupplierId,
           quantity: nl.signedQuantity,
           [priceField]: nl.price,
-          ...(nl.productId ? {} : { unitCostLei: nl.externalCost }),
+          ...(nl.productId
+            ? isSale
+              ? { unitCostLei: existingCostByProduct.get(nl.productId) ?? null }
+              : {}
+            : { unitCostLei: nl.externalCost }),
         })),
       });
-      const total = newLines.reduce((sum, nl) => sum + nl.quantity * (nl.price ?? 0), 0);
+      const total = Math.round(
+        newLines.reduce((sum, nl) => sum + nl.quantity * (nl.price ?? 0), 0) * 100,
+      ) / 100;
 
       // 2. Stocul, pe loturi: fiecare produs făcea până acum 3-4 drumuri
       // separate la Neon, iar documentele lungi treceau de limita tranzacției.
@@ -572,8 +667,14 @@ export async function updateDocumentLinesAction(
       // ponytail: rămâne linie cu linie — prețul se scrie per produs, cu reguli
       // proprii. Recepțiile de sute de linii cer întâi batching aici.
       if (doc.type === "RECEIPT") {
+        const effectiveDate = documentDate ?? doc.documentDate;
         for (const nl of newLines) {
-          if (nl.productId) await applyReceiptCost(tx, nl.productId, nl.price);
+          if (nl.productId) {
+            await applyReceiptCost(tx, nl.productId, nl.price, user, {
+              documentDate: effectiveDate,
+              excludeDocumentId: id,
+            });
+          }
         }
       }
 
@@ -591,15 +692,54 @@ export async function updateDocumentLinesAction(
             })
           : null;
         partnerId = ensureSupplierPartner(partner, mergedPartnerId);
-      } else if (header.partnerName && header.partnerName !== theirsHeader.partnerName) {
-        const partner = await tx.partner.upsert({ where: { name: header.partnerName }, create: { name: header.partnerName }, update: {} });
-        partnerId = partner.id;
+      } else if (doc.type === "SALE") {
+        if (!header.partnerName) {
+          if (doc.paymentMethod === "CREDIT" || doc.paymentMethod === "TRANSFER") {
+            throw new Error(
+              "Vânzarea este pe datorie sau transfer bancar și necesită un client.",
+            );
+          }
+          if (theirsHeader.partnerName) partnerId = null;
+        } else if (header.partnerName !== theirsHeader.partnerName) {
+          const existingPartner = await tx.partner.findUnique({
+            where: { name: header.partnerName },
+            select: { id: true, kind: true },
+          });
+          if (existingPartner) {
+            if (existingPartner.kind === "SUPPLIER") {
+              await tx.partner.update({
+                where: { id: existingPartner.id },
+                data: { kind: "BOTH" },
+              });
+            }
+            partnerId = existingPartner.id;
+          } else {
+            const createdPartner = await tx.partner.create({
+              data: { name: header.partnerName, kind: "CUSTOMER" },
+              select: { id: true },
+            });
+            partnerId = createdPartner.id;
+          }
+        }
       }
+
+      const isInventoryDoc =
+        doc.type === "ADJUSTMENT" &&
+        !doc.transferGroupId &&
+        (doc.notes ?? "").startsWith("Inventar");
+      const normalizedNotes = isInventoryDoc
+        ? header.notes
+          ? header.notes.startsWith("Inventar")
+            ? header.notes
+            : `Inventar: ${header.notes}`
+          : "Inventar"
+        : header.notes || null;
+
       await tx.stockDocument.update({
         where: { id },
         data: {
           documentDate,
-          notes: header.notes || null,
+          notes: normalizedNotes,
           totalLei: total,
           totalEuro: null,
           warehouseId: targetWarehouseId,
@@ -612,27 +752,7 @@ export async function updateDocumentLinesAction(
       }
 
       if (isSale && doc.warehouse.name === "Pavilion 110A") {
-        const existingRestockTasks = await tx.restockTask.count({
-          where: { sourceDocumentId: id },
-        });
-        const removedPendingTasks = await tx.restockTask.deleteMany({
-          where: { sourceDocumentId: id, status: "PENDING" },
-        });
-
-        if (existingRestockTasks === 0 || removedPendingTasks.count > 0) {
-          const catalogLines = newLines.filter(
-            (line): line is typeof line & { productId: string } => line.productId != null,
-          );
-          await tx.restockTask.createMany({
-            data: aggregateRestockRequests(catalogLines).map((line) => ({
-              productId: line.productId,
-              warehouseId: doc.warehouseId,
-              sourceDocumentId: id,
-              quantity: line.quantity,
-              requestedAt: documentDate ?? doc.documentDate,
-            })),
-          });
-        }
+        await reconcileSaleRestockTasks(tx, id);
       }
 
       const updated = await tx.stockDocument.findUnique({

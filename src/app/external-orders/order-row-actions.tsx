@@ -37,21 +37,29 @@ const initialState: ExternalOrderActionState = { ok: false, message: "" };
 export function OrderStatusControl({
   orderId,
   status,
+  canDeliver = true,
 }: {
   orderId: string;
   status: ExternalOrderStatus;
+  canDeliver?: boolean;
 }) {
   const [state, formAction] = useActionState(setExternalOrderStatusAction, initialState);
   const nextStatuses = NEXT_STATUS[status];
   if (nextStatuses.length === 0) return null;
 
-  // Livrarea creează vânzarea, deci are nevoie de metoda de plată: nu mai poate
-  // fi un simplu buton de avans în flux.
   const quickStatuses = nextStatuses.filter((next) => next !== "LIVRAT");
 
   return (
     <div className="grid justify-items-end gap-1">
-      {nextStatuses.includes("LIVRAT") ? <DeliverControl orderId={orderId} /> : null}
+      {nextStatuses.includes("LIVRAT") ? (
+        canDeliver ? (
+          <DeliverControl orderId={orderId} />
+        ) : (
+          <span className="rounded-full bg-(--c-accent-soft) px-2.5 py-1 text-[11px] font-semibold text-(--c-accent-strong)">
+            Așteaptă livrare (Director)
+          </span>
+        )
+      ) : null}
       {quickStatuses.length > 0 ? (
         <form action={formAction} className="grid justify-items-end gap-1">
           <input name="orderId" type="hidden" value={orderId} />

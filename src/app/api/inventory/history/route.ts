@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getCurrentAppUser } from "@/lib/auth/access";
+import { canWriteCatalog } from "@/lib/roles";
 import { getInventoryHistory } from "@/lib/operations/inventory-progress";
 
 /** Câte produse pe o cerere: cât încape în „Numără rămasele" (100), cu loc. */
@@ -10,6 +11,9 @@ export async function GET(request: NextRequest) {
   const user = await getCurrentAppUser();
   if (!user) {
     return new Response("Neautentificat", { status: 401 });
+  }
+  if (!canWriteCatalog(user.role)) {
+    return new Response("Acces interzis", { status: 403 });
   }
   const warehouseId = request.nextUrl.searchParams.get("warehouseId")?.trim();
   const productIds = [

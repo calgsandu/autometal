@@ -1,10 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import type { StockDocumentType } from "@/generated/prisma/enums";
+import type { SalePaymentMethod, StockDocumentType } from "@/generated/prisma/enums";
 
 export type DocumentsSearchParams = {
+  /** Căutare rapidă (#număr, serie factură, notițe, cod/piesă). */
+  q?: string;
   /** Tip document: RECEIPT / SALE / RETURN / ADJUSTMENT. */
   dtype?: string;
+  /** Filtru depozit (id). */
+  wh?: string;
+  /** Filtru metodă de plată: CASH / CARD / CREDIT / TRANSFER / NONE. */
+  pay?: string;
   /** Filtru partener (id). */
   partner?: string;
   /** Interval de date (YYYY-MM-DD). */
@@ -16,6 +22,7 @@ export type DocumentsSearchParams = {
 
 const PAGE_SIZE = 50;
 const TYPES = new Set(["RECEIPT", "SALE", "RETURN", "ADJUSTMENT"]);
+const PAY_METHODS = new Set(["CASH", "CARD", "CREDIT", "TRANSFER"]);
 
 function parseDay(value: string | undefined) {
   if (!value) return null;
@@ -23,12 +30,44 @@ function parseDay(value: string | undefined) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/** Documente de stoc cu filtre (tip/partener/dată) și paginare. */
+/** Documente de stoc cu filtre (căutare/tip/depozit/plată/partener/dată) și paginare. */
 export async function getDocumentsData(params: DocumentsSearchParams = {}) {
   const where: Prisma.StockDocumentWhereInput = {};
+  const q = params.q?.trim() ?? "";
   const dtype = params.dtype && TYPES.has(params.dtype) ? (params.dtype as StockDocumentType) : undefined;
   if (dtype) where.type = dtype;
+  if (params.wh) where.warehouseId = params.wh;
   if (params.partner) where.partnerId = params.partner;
+  if (params.pay === "NONE") {
+    where.paymentMethod = null;
+    if (!dtype) where.type = "SALE";
+  } else if (params.pay && PAY_METHODS.has(params.pay)) {
+    where.paymentMethod = params.pay as SalePaymentMethod;
+  }
+
+  if (q) {
+    const cleanNum = q.replace(/^#/, "").trim();
+    const docNum = /^\d+$/.test(cleanNum) ? Number(cleanNum) : null;
+    where.OR = [
+      ...(docNum !== null ? [{ number: docNum }] : []),
+      { externalNumber: { contains: q, mode: "insensitive" } },
+      { notes: { contains: q, mode: "insensitive" } },
+      { partner: { name: { contains: q, mode: "insensitive" } } },
+      {
+        lines: {
+          some: {
+            OR: [
+              { externalCode: { contains: q, mode: "insensitive" } },
+              { externalName: { contains: q, mode: "insensitive" } },
+              { product: { externalCode: { contains: q, mode: "insensitive" } } },
+              { product: { alternativeCode: { contains: q, mode: "insensitive" } } },
+              { product: { description: { contains: q, mode: "insensitive" } } },
+            ],
+          },
+        },
+      },
+    ];
+  }
 
   const from = parseDay(params.from);
   const toDay = parseDay(params.to);
@@ -38,9 +77,12 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
   }
 
   const pageRaw = Number(params.dpage ?? 1);
-  const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+  const requestedPage = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+  const total = await prisma.stockDocument.count({ where });
+  const pageCount = Math.max(Math.ceil(total / PAGE_SIZE), 1);
+  const page = Math.min(requestedPage, pageCount);
 
-  const [documents, total, partners, warehouses] = await Promise.all([
+  const [documents, partners, warehouses] = await Promise.all([
     prisma.stockDocument.findMany({
       where,
       orderBy: [{ documentDate: "desc" }, { number: "desc" }],
@@ -50,10 +92,8 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
         warehouse: true,
         partner: true,
         _count: { select: { lines: true } },
-        // Drawerul „Detalii" arată doar cod + descriere + fitmentul principal.
-        // `productLabelInclude` aducea în plus TOATE compatibilitățile fiecărui
-        // produs de pe fiecare linie a celor 50 de documente (~500 KB/pagină).
         lines: {
+          orderBy: { createdAt: "asc" },
           include: {
             product: {
               select: {
@@ -70,13 +110,9 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
               },
             },
           },
-          take: 200,
         },
       },
     }),
-    prisma.stockDocument.count({ where }),
-    // `kind` = filtrul de parteneri și lista de furnizori din editarea recepției,
-    // dintr-o singură citire.
     prisma.partner.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, kind: true },
@@ -93,11 +129,14 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
     total,
     page,
     pageSize: PAGE_SIZE,
-    pageCount: Math.max(Math.ceil(total / PAGE_SIZE), 1),
+    pageCount,
     partners,
     warehouses,
     filters: {
+      q,
       dtype: dtype ?? "",
+      wh: params.wh ?? "",
+      pay: params.pay ?? "",
       partner: params.partner ?? "",
       from: params.from ?? "",
       to: params.to ?? "",

@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { Banknote, Download, FileText, Scale, Undo2 } from "lucide-react";
+import { Banknote, Download, FileText, Landmark, Scale, Undo2 } from "lucide-react";
 import { getDayCloseData, type DayCloseData } from "@/lib/reports/day-close";
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, vatFromGross } from "@/lib/company";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { HeroPanel, TableCell, TableHead, WorkspaceSkeleton } from "../_components/ui";
+import { HeroPanel, StatusBadge, TableCell, TableHead, WorkspaceSkeleton } from "../_components/ui";
 import { formatMoney, formatNumber } from "../_components/format";
 import { SalesDayNav } from "../sales-day-nav";
 
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const dayLabelFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
   weekday: "long",
   day: "numeric",
   month: "long",
@@ -83,7 +84,27 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
           { label: "Nespecificat", value: `${formatMoney(data.methods.unspecified.lei)} lei`, amount: data.methods.unspecified.lei, tone: "red" as const },
         ].filter((segment) => segment.amount > 0)}
         stats={[
-          { label: "Bani intrați în casă", value: `${formatMoney(data.cashInHand)} lei`, icon: Banknote, tone: "green" },
+          {
+            label: "Bani intrați în casă (numerar)",
+            value: `${formatMoney(data.cashInHand)} lei`,
+            hint:
+              data.collectedFromPartners > 0 || data.cashReturnsLei > 0
+                ? `vânzări numerar + datorii (${formatMoney(data.collectedFromPartners)}) − retururi numerar (${formatMoney(data.cashReturnsLei)})`
+                : "sertar numerar",
+            icon: Banknote,
+            tone: "green",
+          },
+          ...(data.collectedByBank > 0
+            ? [
+                {
+                  label: "Încasat prin bancă (conturi)",
+                  value: `${formatMoney(data.collectedByBank)} lei`,
+                  hint: `${formatNumber(data.bankPayments.length)} conturi achitate`,
+                  icon: Landmark,
+                  tone: "lilac" as const,
+                },
+              ]
+            : []),
           {
             label: "Net pe zi",
             value: `${formatMoney(data.netLei)} lei`,
@@ -91,11 +112,17 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
             icon: Scale,
             tone: "blue",
           },
-          { label: "Retururi", value: `${formatMoney(data.returnsLei)} lei`, hint: `${formatNumber(data.returnsCount)} documente`, icon: Undo2, tone: "red" },
+          {
+            label: "Retururi",
+            value: `${formatMoney(data.returnsLei)} lei`,
+            hint: `${formatNumber(data.returnsCount)} documente`,
+            icon: Undo2,
+            tone: "red",
+          },
         ]}
       />
 
-      <div className="grid gap-4">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="overflow-hidden crm-card">
           <div className="border-b border-(--c-line-2) px-4 py-3 font-semibold text-(--c-ink)">
             Cum s-a plătit
@@ -135,13 +162,49 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
           </table>
         </div>
 
+        <div className="overflow-hidden crm-card">
+          <div className="border-b border-(--c-line-2) px-4 py-3 font-semibold text-(--c-ink)">
+            Casa de marcat (bonuri fiscale)
+          </div>
+          <table className="w-full border-collapse text-left text-sm">
+            <tbody>
+              <MethodRow
+                label="Bătut la casa de marcat (cu bon)"
+                count={data.cashRegister.registered.count}
+                lei={data.cashRegister.registered.lei}
+              />
+              <MethodRow
+                label="Fără bon fiscal"
+                count={data.cashRegister.notRegistered.count}
+                lei={data.cashRegister.notRegistered.lei}
+              />
+              {data.cashRegister.undeclared.count > 0 ? (
+                <MethodRow
+                  label="Nespecificat (documente vechi)"
+                  count={data.cashRegister.undeclared.count}
+                  lei={data.cashRegister.undeclared.lei}
+                  warn
+                />
+              ) : null}
+              <tr className="border-t-2 border-(--c-line)">
+                <TableCell className="font-semibold">Total verificat</TableCell>
+                <TableCell align="right" className="tabular-nums text-(--c-muted)">
+                  {formatNumber(data.salesCount)}
+                </TableCell>
+                <TableCell align="right" className="whitespace-nowrap font-semibold tabular-nums">
+                  {formatMoney(data.salesTotal)} lei
+                </TableCell>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {data.partnerPayments.length > 0 ? (
         <div className="overflow-hidden crm-card">
           <div className="border-b border-(--c-line) px-4 py-2.5">
             <h2 className="text-sm font-semibold text-(--c-ink)">
-              Încasări pe datorii vechi{" "}
+              Încasări numerar pe datorii vechi{" "}
               <span className="font-normal tabular-nums text-(--c-muted)">{formatMoney(data.collectedFromPartners)} lei</span>
             </h2>
           </div>
@@ -161,18 +224,43 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
         </div>
       ) : null}
 
+      {data.bankPayments.length > 0 ? (
+        <div className="overflow-hidden crm-card">
+          <div className="border-b border-(--c-line) px-4 py-2.5">
+            <h2 className="text-sm font-semibold text-(--c-ink)">
+              Încasări prin transfer bancar (conturi de plată){" "}
+              <span className="font-normal tabular-nums text-(--c-muted)">{formatMoney(data.collectedByBank)} lei</span>
+            </h2>
+          </div>
+          <table className="crm-table w-full min-w-[520px] border-collapse text-left text-sm">
+            <tbody>
+              {data.bankPayments.map((payment) => (
+                <tr key={payment.id} className="border-t border-(--c-line-2)">
+                  <TableCell className="font-medium">{payment.partnerName}</TableCell>
+                  <TableCell secondary className="text-(--c-muted)">{payment.notes ?? "—"}</TableCell>
+                  <TableCell align="right" className="font-semibold tabular-nums">
+                    {formatMoney(payment.amountLei)} lei
+                  </TableCell>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
       <div className="overflow-hidden crm-card">
         <div className="border-b border-(--c-line) px-4 py-2.5">
           <h2 className="text-sm font-semibold text-(--c-ink)">Vânzările zilei</h2>
         </div>
         <div className="overflow-x-auto">
-          <table className="crm-table w-full min-w-[720px] border-collapse text-left text-sm">
+          <table className="crm-table w-full min-w-[760px] border-collapse text-left text-sm">
             <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
               <tr>
                 <TableHead>Ora</TableHead>
                 <TableHead>Document</TableHead>
                 <TableHead secondary>Client</TableHead>
                 <TableHead>Plată</TableHead>
+                <TableHead secondary>Bon</TableHead>
                 <TableHead align="right">Total</TableHead>
                 {COMPANY.vatPayer ? <TableHead align="right" secondary>TVA</TableHead> : null}
               </tr>
@@ -187,19 +275,28 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
                       {sale.partnerName ?? "—"}
                     </TableCell>
                     <TableCell>{salePaymentMethodLabel(sale.paymentMethod)}</TableCell>
+                    <TableCell secondary>
+                      {sale.cashRegistered === true ? (
+                        <StatusBadge tone="green">Cu bon</StatusBadge>
+                      ) : sale.cashRegistered === false ? (
+                        <StatusBadge tone="gray">Fără bon</StatusBadge>
+                      ) : (
+                        <span className="text-(--c-muted-2)">—</span>
+                      )}
+                    </TableCell>
                     <TableCell align="right" className="font-semibold tabular-nums">
                       {formatMoney(sale.totalLei)} lei
                     </TableCell>
                     {COMPANY.vatPayer ? (
                       <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
-                        {formatMoney(sale.totalLei / 6)} lei
+                        {formatMoney(vatFromGross(sale.totalLei, COMPANY.vatRate).tva)} lei
                       </TableCell>
                     ) : null}
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="px-3 py-10 text-center text-(--c-muted)" colSpan={COMPANY.vatPayer ? 6 : 5}>
+                  <td className="px-3 py-10 text-center text-(--c-muted)" colSpan={COMPANY.vatPayer ? 7 : 6}>
                     Nicio vânzare în ziua aleasă.
                   </td>
                 </tr>
@@ -208,6 +305,52 @@ function DayCloseWorkspace({ data }: { data: DayCloseData }) {
           </table>
         </div>
       </div>
+
+      {data.returnDocs.length > 0 ? (
+        <div className="overflow-hidden crm-card">
+          <div className="border-b border-(--c-line) px-4 py-2.5">
+            <h2 className="text-sm font-semibold text-(--c-ink)">
+              Retururile zilei{" "}
+              <span className="font-normal tabular-nums text-(--c-red)">−{formatMoney(data.returnsLei)} lei</span>
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="crm-table w-full min-w-[680px] border-collapse text-left text-sm">
+              <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
+                <tr>
+                  <TableHead>Ora</TableHead>
+                  <TableHead>Document</TableHead>
+                  <TableHead secondary>Client</TableHead>
+                  <TableHead>Restituire</TableHead>
+                  <TableHead align="right">Total</TableHead>
+                </tr>
+              </thead>
+              <tbody>
+                {data.returnDocs.map((ret) => (
+                  <tr key={ret.id} className="motion-table-row border-t border-(--c-line-2) hover:bg-(--c-surface-2)">
+                    <TableCell className="tabular-nums">{ret.time}</TableCell>
+                    <TableCell className="font-semibold">
+                      Retur #{ret.number}
+                      {ret.sourceSaleNumber ? (
+                        <span className="ml-1.5 text-xs font-normal text-(--c-muted)">
+                          (din Vânzare #{ret.sourceSaleNumber})
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell secondary className="text-(--c-muted)">
+                      {ret.partnerName ?? "—"}
+                    </TableCell>
+                    <TableCell>{salePaymentMethodLabel(ret.paymentMethod)}</TableCell>
+                    <TableCell align="right" className="font-semibold tabular-nums text-(--c-red)">
+                      −{formatMoney(ret.totalLei)} lei
+                    </TableCell>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

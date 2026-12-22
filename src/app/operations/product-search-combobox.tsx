@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Pencil, Search } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { focusNextField } from "@/app/components/operation-drawer";
@@ -18,8 +18,12 @@ type SearchResponse = { products?: ProductSearchResult[]; canCreate?: boolean };
  * Răspunsurile recente, pe text căutat, comune tuturor rândurilor. Stocul se
  * schimbă la fiecare vânzare, deci țin doar câteva secunde.
  */
-const SEARCH_CACHE_MS = 20_000;
+const SEARCH_CACHE_MS = 5_000;
 const searchCache = new Map<string, { at: number; data: SearchResponse }>();
+
+export function clearProductSearchCache() {
+  searchCache.clear();
+}
 
 export function ProductSearchCombobox({
   name = "productId",
@@ -258,6 +262,7 @@ export function ProductSearchCombobox({
           aria-hidden="true"
         />
         <input
+          aria-activedescendant={open && visibleResults[activeIndex] ? `${id}-opt-${activeIndex}` : undefined}
           aria-autocomplete="list"
           aria-controls={`${id}-results`}
           aria-expanded={open}
@@ -322,6 +327,7 @@ export function ProductSearchCombobox({
             visibleResults.map((product, index) => (
               <button
                 key={product.id}
+                id={`${id}-opt-${index}`}
                 ref={index === activeIndex ? activeItemRef : null}
                 aria-selected={index === activeIndex}
                 className={`button-secondary flex w-full items-baseline gap-3 border-b border-(--c-line-2) px-3 py-1.5 text-left text-sm text-(--c-ink) ${
@@ -424,10 +430,10 @@ function ProductCard({ label, onEdit }: { label: string; onEdit: () => void }) {
 
   return (
     <div
-      className="min-h-9 cursor-text rounded-md px-2.5 py-2 text-sm leading-5 md:min-h-8 md:py-1.5 hover:bg-(--c-hover)"
+      className="group flex min-h-9 cursor-text items-start justify-between gap-2 rounded-md border border-transparent px-2.5 py-2 text-sm leading-5 hover:border-(--c-line) hover:bg-(--c-hover) md:min-h-8 md:py-1.5"
       role="button"
       tabIndex={0}
-      title="Dublu-click ca să schimbi produsul"
+      title="Dublu-click sau apasă creionul ca să schimbi produsul"
       onDoubleClick={onEdit}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === "F2") {
@@ -436,10 +442,25 @@ function ProductCard({ label, onEdit }: { label: string; onEdit: () => void }) {
         }
       }}
     >
-      <span className="font-mono font-semibold text-(--c-ink)">{code}</span>
-      {rest.length > 0 ? (
-        <span className="ml-2 text-(--c-ink-2)">{rest.join(", ")}</span>
-      ) : null}
+      <div className="min-w-0 flex-1">
+        <span className="font-mono font-semibold text-(--c-ink)">{code}</span>
+        {rest.length > 0 ? (
+          <span className="ml-2 text-(--c-ink-2)">{rest.join(", ")}</span>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        data-enter-skip=""
+        aria-label="Schimbă produsul"
+        title="Schimbă produsul"
+        onClick={(event) => {
+          event.stopPropagation();
+          onEdit();
+        }}
+        className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-(--c-muted-2) opacity-80 transition hover:bg-(--c-surface) hover:text-(--c-ink) md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+      >
+        <Pencil className="size-3.5" aria-hidden="true" />
+      </button>
     </div>
   );
 }

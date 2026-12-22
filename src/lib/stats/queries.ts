@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { firstOfMonthOffset } from "@/lib/operations/date-input";
 import { prisma } from "@/lib/prisma";
 import {
   periodLabelFromKey,
@@ -31,12 +32,12 @@ type Kpi30Row = {
 };
 
 /**
- * Costul unei linii: produsele de catalog îl iau din fișa produsului, liniile
- * externe și-l poartă pe linie. Aceeași regulă ca la vânzare.
+ * Costul unei linii: produsele de catalog preferă costul înghețat la vânzare
+ * (`unitCostLei`) cu rezervă pe fișa produsului, iar liniile externe și-l poartă pe linie.
  */
 const LINE_COST = Prisma.sql`
   CASE
-    WHEN l."productId" IS NOT NULL THEN COALESCE(p."costLei", 0)
+    WHEN l."productId" IS NOT NULL THEN COALESCE(l."unitCostLei", p."costLei", 0)
     ELSE COALESCE(l."unitCostLei", 0)
   END`;
 
@@ -48,41 +49,34 @@ const PRODUCT_LABEL = Prisma.sql`
   CASE
     WHEN l."productId" IS NOT NULL THEN
       CASE
-        WHEN p."externalCode" IS NOT NULL THEN p."externalCode" || ' · ' || p.description
+        WHEN p."externalCode" IS NOT NULL AND p."externalCode" <> '' THEN p."externalCode" || ' · ' || p.description
         ELSE p.description
       END
     ELSE
-      COALESCE(l."externalCode" || ' · ', '')
+      COALESCE(NULLIF(l."externalCode", '') || ' · ', '')
         || COALESCE(l."externalName", 'Piesă externă') || ' (extern)'
   END`;
 
 /**
- * Statistici de vânzări: totaluri zilnice / săptămânale / lunare cu cost și profit.
- *
- * Agregarea se face în Postgres. Înainte se aduceau în memorie toate vânzările
- * din 13 luni împreună cu fiecare linie și produsul ei, apoi se însumau în JS —
- * costul creștea liniar cu vechimea magazinului, deși rezultatul are câteva
- * zeci de rânduri. `LEFT JOIN` pe linii păstrează în numărătoare și vânzările
- * fără linii, exact ca varianta din JS.
+ * Statistici de vânzări nete (vânzări − retururi): totaluri zilnice / săptămânale / lunare
+ * cu cost și profit.
  */
 export async function getStatsData() {
-  const since = new Date();
-  since.setMonth(since.getMonth() - 13);
-  since.setHours(0, 0, 0, 0);
+  const since = firstOfMonthOffset(new Date(), 13);
   const last30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   const saleLines = (from: Date) => Prisma.sql`
-    SELECT d.id,
+    SELECT CASE WHEN d.type = 'SALE' THEN d.id ELSE NULL END AS id,
            d."documentDate" AS doc_date,
-           COALESCE(l.quantity, 0)::int AS qty,
-           COALESCE(l.quantity, 0) * COALESCE(l."unitPriceEuro", 0) AS revenue,
-           COALESCE(l.quantity, 0) * ${LINE_COST} AS cost
+           (CASE WHEN d.type = 'RETURN' THEN -1 ELSE 1 END * COALESCE(l.quantity, 0))::int AS qty,
+           (CASE WHEN d.type = 'RETURN' THEN -1 ELSE 1 END * COALESCE(l.quantity, 0) * COALESCE(l."unitPriceEuro", 0)) AS revenue,
+           (CASE WHEN d.type = 'RETURN' THEN -1 ELSE 1 END * COALESCE(l.quantity, 0) * ${LINE_COST}) AS cost
     FROM "StockDocument" d
     LEFT JOIN "StockDocumentLine" l ON l."documentId" = d.id
     LEFT JOIN "Product" p ON p.id = l."productId"
-    WHERE d.type = 'SALE' AND d."documentDate" >= ${from}`;
+    WHERE d.type IN ('SALE', 'RETURN') AND d."documentDate" >= ${from}`;
 
-  const [periods, topProductRows, kpiRows, returns] = await Promise.all([
+  const [periods, topProductRows, kpiRows, returnsRows] = await Promise.all([
     prisma.$queryRaw<PeriodRow[]>`
       WITH sale_lines AS (${saleLines(since)}),
       buckets AS (
@@ -106,13 +100,14 @@ export async function getStatsData() {
     prisma.$queryRaw<TopProductRow[]>`
       SELECT COALESCE(l."productId", 'extern:' || COALESCE(l."externalName", '?')) AS product_id,
              ${PRODUCT_LABEL} AS label,
-             SUM(l.quantity)::int AS quantity,
-             SUM(l.quantity * COALESCE(l."unitPriceEuro", 0))::float8 AS revenue_lei
+             SUM(CASE WHEN d.type = 'RETURN' THEN -l.quantity ELSE l.quantity END)::int AS quantity,
+             SUM((CASE WHEN d.type = 'RETURN' THEN -1 ELSE 1 END) * l.quantity * COALESCE(l."unitPriceEuro", 0))::float8 AS revenue_lei
       FROM "StockDocument" d
       JOIN "StockDocumentLine" l ON l."documentId" = d.id
       LEFT JOIN "Product" p ON p.id = l."productId"
-      WHERE d.type = 'SALE' AND d."documentDate" >= ${last30}
+      WHERE d.type IN ('SALE', 'RETURN') AND d."documentDate" >= ${last30}
       GROUP BY product_id, label
+      HAVING SUM(CASE WHEN d.type = 'RETURN' THEN -l.quantity ELSE l.quantity END) > 0
       ORDER BY quantity DESC, revenue_lei DESC, product_id
       LIMIT 10`,
 
@@ -124,11 +119,11 @@ export async function getStatsData() {
              COALESCE(SUM(revenue - cost), 0)::float8 AS profit_lei
       FROM sale_lines`,
 
-    prisma.stockDocument.aggregate({
-      where: { type: "RETURN", documentDate: { gte: since } },
-      _count: true,
-      _sum: { totalLei: true },
-    }),
+    prisma.$queryRaw<{ cnt: number; total_lei: number }[]>`
+      SELECT COUNT(*)::int AS cnt,
+             COALESCE(SUM(COALESCE("totalLei", "totalEuro")), 0)::float8 AS total_lei
+      FROM "StockDocument"
+      WHERE type = 'RETURN' AND "documentDate" >= ${last30}`,
   ]);
 
   const kpi = kpiRows[0] ?? {
@@ -150,14 +145,14 @@ export async function getStatsData() {
     weekly: bucketsFor(periods, "week", 8),
     monthly: bucketsFor(periods, "month", 12),
     topProducts,
-    returnsCount: returns._count,
-    returnsLei: Number(returns._sum.totalLei ?? 0),
+    returnsCount: returnsRows[0]?.cnt ?? 0,
+    returnsLei: returnsRows[0]?.total_lei ?? 0,
     last30: {
       salesCount: kpi.sales_count,
       quantity: kpi.quantity,
       revenueLei: kpi.revenue_lei,
       profitLei: kpi.profit_lei,
-      avgSaleLei: kpi.sales_count > 0 ? kpi.revenue_lei / kpi.sales_count : 0,
+      avgSaleLei: kpi.sales_count > 0 ? Math.max(kpi.revenue_lei, 0) / kpi.sales_count : 0,
     },
   };
 }

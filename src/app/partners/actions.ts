@@ -35,6 +35,7 @@ async function requirePartnerWrite() {
   if (!canWriteCatalog(appUser.role)) {
     throw new Error("Nu ai drepturi pentru administrarea partenerilor.");
   }
+  return appUser;
 }
 
 export async function createPartnerAction(
@@ -42,16 +43,34 @@ export async function createPartnerAction(
   formData: FormData,
 ): Promise<PartnerActionState> {
   try {
-    await requirePartnerWrite();
+    const user = await requirePartnerWrite();
     const parsed = parsePartnerForm(formData);
     if (!parsed.ok) throw new Error(parsed.message);
 
-    const existing = await prisma.partner.findUnique({
-      where: { name: parsed.data.name },
+    const existing = await prisma.partner.findFirst({
+      where: {
+        OR: [
+          { name: { equals: parsed.data.name, mode: "insensitive" } },
+          ...(parsed.data.idno ? [{ idno: parsed.data.idno }] : []),
+        ],
+      },
+      select: { name: true, idno: true },
     });
-    if (existing) throw new Error("Există deja un partener cu acest nume.");
+    if (existing) {
+      if (parsed.data.idno && existing.idno === parsed.data.idno) {
+        throw new Error(`Există deja un partener cu IDNO ${parsed.data.idno} (${existing.name}).`);
+      }
+      throw new Error("Există deja un partener cu acest nume.");
+    }
 
     const created = await prisma.partner.create({ data: parsed.data });
+    await logAudit(prisma, user, {
+      action: "CREATE",
+      entity: "Partner",
+      entityId: created.id,
+      summary: `Partener adăugat: ${created.name} (${created.kind})`,
+      details: parsed.data,
+    });
     revalidatePath("/crm", "layout");
     return {
       ok: true,
@@ -74,19 +93,69 @@ export async function updatePartnerAction(
   formData: FormData,
 ): Promise<PartnerActionState> {
   try {
-    await requirePartnerWrite();
+    const user = await requirePartnerWrite();
     const id = readString(formData, "partnerId");
     if (!id) throw new Error("Lipsește partenerul pentru editare.");
 
     const parsed = parsePartnerForm(formData);
     if (!parsed.ok) throw new Error(parsed.message);
 
-    const clash = await prisma.partner.findFirst({
-      where: { name: parsed.data.name, NOT: { id } },
+    const current = await prisma.partner.findUnique({
+      where: { id },
+      select: { id: true, name: true, kind: true, idno: true, discountPercent: true },
     });
-    if (clash) throw new Error("Există deja un partener cu acest nume.");
+    if (!current) throw new Error("Partenerul nu există.");
+
+    const clash = await prisma.partner.findFirst({
+      where: {
+        NOT: { id },
+        OR: [
+          { name: { equals: parsed.data.name, mode: "insensitive" } },
+          ...(parsed.data.idno ? [{ idno: parsed.data.idno }] : []),
+        ],
+      },
+      select: { name: true, idno: true },
+    });
+    if (clash) {
+      if (parsed.data.idno && clash.idno === parsed.data.idno) {
+        throw new Error(`IDNO ${parsed.data.idno} aparține deja partenerului „${clash.name}”.`);
+      }
+      throw new Error("Există deja un partener cu acest nume.");
+    }
+
+    // Protejăm tranzițiile de tip (PartnerKind) care ar ascunde datorii sau ar rupe proforme/comenzi active.
+    if (parsed.data.kind === "SUPPLIER" && current.kind !== "SUPPLIER") {
+      const [salesCount, proformasCount, paymentsCount] = await Promise.all([
+        prisma.stockDocument.count({ where: { partnerId: id, type: "SALE" } }),
+        prisma.paymentAccount.count({ where: { partnerId: id } }),
+        prisma.partnerPayment.count({ where: { partnerId: id } }),
+      ]);
+      if (salesCount + proformasCount + paymentsCount > 0) {
+        throw new Error(
+          "Partenerul are vânzări, proforme sau încasări ca client. Alege tipul „Furnizor și client”, nu doar „Furnizor”.",
+        );
+      }
+    }
+    if (parsed.data.kind === "CUSTOMER" && current.kind !== "CUSTOMER") {
+      const [receiptsCount, ordersCount] = await Promise.all([
+        prisma.stockDocument.count({ where: { partnerId: id, type: "RECEIPT" } }),
+        prisma.externalOrder.count({ where: { supplierId: id } }),
+      ]);
+      if (receiptsCount + ordersCount > 0) {
+        throw new Error(
+          "Partenerul are recepții sau comenzi ca furnizor. Alege tipul „Furnizor și client”, nu doar „Client”.",
+        );
+      }
+    }
 
     await prisma.partner.update({ where: { id }, data: parsed.data });
+    await logAudit(prisma, user, {
+      action: "UPDATE",
+      entity: "Partner",
+      entityId: id,
+      summary: `Partener actualizat: ${parsed.data.name}`,
+      details: { before: current, after: parsed.data },
+    });
     revalidatePath("/crm", "layout");
     return { ok: true, message: "Partenerul a fost actualizat." };
   } catch (error) {
@@ -99,21 +168,37 @@ export async function deletePartnerAction(
   formData: FormData,
 ): Promise<PartnerActionState> {
   try {
-    await requirePartnerWrite();
+    const user = await requirePartnerWrite();
     const id = readString(formData, "partnerId");
     if (!id) throw new Error("Lipsește partenerul.");
 
-    const [documents, paymentAccounts] = await Promise.all([
+    const partner = await prisma.partner.findUnique({
+      where: { id },
+      select: { name: true, kind: true },
+    });
+    if (!partner) throw new Error("Partenerul nu există.");
+
+    const [documents, paymentAccounts, payments, externalOrders, externalLines] = await Promise.all([
       prisma.stockDocument.count({ where: { partnerId: id } }),
       prisma.paymentAccount.count({ where: { partnerId: id } }),
+      prisma.partnerPayment.count({ where: { partnerId: id } }),
+      prisma.externalOrder.count({ where: { supplierId: id } }),
+      prisma.stockDocumentLine.count({ where: { externalSupplierId: id } }),
     ]);
-    if (documents + paymentAccounts > 0) {
+    const totalLinked = documents + paymentAccounts + payments + externalOrders + externalLines;
+    if (totalLinked > 0) {
       throw new Error(
-        `Partenerul are ${documents + paymentAccounts} documente legate și nu poate fi șters.`,
+        `Partenerul are ${totalLinked} operațiuni/documente legate (vânzări, recepții, încasări, proforme sau comenzi) și nu poate fi șters.`,
       );
     }
 
     await prisma.partner.delete({ where: { id } });
+    await logAudit(prisma, user, {
+      action: "DELETE",
+      entity: "Partner",
+      entityId: id,
+      summary: `Partener șters: ${partner.name}`,
+    });
     revalidatePath("/crm", "layout");
     return { ok: true, message: "Partenerul a fost șters." };
   } catch (error) {

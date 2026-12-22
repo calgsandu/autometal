@@ -24,7 +24,11 @@ import {
   drawerSecondaryButton,
 } from "@/app/components/operation-drawer";
 import { useDrawerDraft } from "@/app/components/use-drawer-draft";
-import { ProductSearchCombobox } from "@/app/operations/product-search-combobox";
+import {
+  clearProductSearchCache,
+  ProductSearchCombobox,
+} from "@/app/operations/product-search-combobox";
+import { toast } from "@/app/components/action-toast";
 import { StickerAddButton, type StickerLine } from "@/app/operations/drawer-line-tools";
 import type { ProductSearchResult } from "@/lib/catalog/product-search";
 import { SupplierPicker } from "@/app/partners/supplier-picker";
@@ -148,6 +152,7 @@ export function StockDocumentDialog({ warehouses, suppliers, openFromUrl }: Stoc
     createReceiptAction,
     initialState,
     () => {
+      clearProductSearchCache();
       setPrintable(
         submittedLines.current
           .filter((line) => line.productId && Number(line.qty) > 0)
@@ -442,6 +447,9 @@ export function StockTransferDialog({
     createTransferAction,
     initialState,
     () => {
+      clearProductSearchCache();
+      setOpen(false);
+      setMounted(false);
       resetLines();
       draft.clear();
     },
@@ -479,8 +487,8 @@ export function StockTransferDialog({
   }
 
   function openDrawer() {
-    if (prefill) {
-      // Lista „De adus" poate s-o fi schimbat de la ultima deschidere: o luăm de la capăt.
+    if (prefill && !draft.banner.restoredAt) {
+      // Lista „De adus" se încarcă doar când nu există o ciornă neterminată.
       setSourceId(prefill.sourceWarehouseId);
       fillFromRestock(prefill.sourceWarehouseId);
     }
@@ -723,7 +731,7 @@ export function StockSaleDialog({
   // necontrolate): intră în ciornă cu tot cu linii, altfel s-ar pierde.
   const draft = useDrawerDraft({
     kind: "sale",
-    lines: { lines, discount, customerId, warehouseId },
+    lines: { lines, discount, customerId, warehouseId, paymentMethod },
     setLines: (restored) => {
       nextLineId.current = nextIdAfter(restored.lines);
       // Ciornele vechi n-aveau stocurile pe rând: lipsa lor doar ascunde avertismentul.
@@ -731,16 +739,33 @@ export function StockSaleDialog({
       setDiscount(restored.discount);
       setCustomerId(restored.customerId);
       if (restored.warehouseId) setWarehouseId(restored.warehouseId);
+      if (restored.paymentMethod) setPaymentMethod(restored.paymentMethod);
     },
     reset: resetForm,
   });
   const { attachForm } = draft;
-  const { pending, onSubmit } = useDrawerAction(createSaleAction, initialState, () => {
-    setOpen(false);
-    setMounted(false);
-    resetForm();
-    draft.clear();
-  });
+  const { pending, onSubmit } = useDrawerAction(
+    createSaleAction,
+    initialState,
+    (saved) => {
+      clearProductSearchCache();
+      setOpen(false);
+      setMounted(false);
+      resetForm();
+      draft.clear();
+      if (saved.documentId) {
+        toast.success(saved.message, {
+          action: {
+            label: "PDF intern",
+            onClick: () => window.open(`/api/export/document/${saved.documentId}/pdf`, "_blank"),
+          },
+        });
+      } else {
+        toast.success(saved.message);
+      }
+    },
+    false,
+  );
   const today = useMemo(() => formatDateInputValue(new Date()), []);
   const warehouseName = warehouses.find((warehouse) => warehouse.id === warehouseId)?.name ?? "locația aleasă";
 
@@ -830,14 +855,17 @@ export function StockSaleDialog({
     rememberWarehouse("sale", id);
   }
 
-  /** Clientul ales își aduce discountul din fișă; operatorul îl poate schimba. */
+  /** Clientul ales își aduce discountul din fișă; prețurile manuale rămân neatinse dacă discountul nu se schimbă. */
   function selectCustomer(id: string, discountPercent?: number | null) {
     setCustomerId(id);
     const preset =
       discountPercent === undefined
         ? customerOptions.find((customer) => customer.id === id)?.discountPercent
         : discountPercent;
-    changeDiscount(preset ? String(preset) : "0");
+    const nextDiscount = preset ? String(preset) : "0";
+    if (nextDiscount !== discount) {
+      changeDiscount(nextDiscount);
+    }
   }
 
   function clearProduct(id: number) {
@@ -1192,9 +1220,9 @@ export function StockSaleDialog({
                     ]}
                     required
                   />
-                  {paymentMethod === "credit" && !customerId ? (
-                    <p className="rounded-md bg-(--c-amber-soft) px-3 py-2 text-sm text-(--c-amber) md:col-span-2">
-                      Pe datorie cu „Consumator final”: datoria nu se scrie pe nimeni. Alege clientul sus.
+                  {(paymentMethod === "credit" || paymentMethod === "transfer") && !customerId ? (
+                    <p className="rounded-md border border-(--c-red-line) bg-(--c-red-soft) px-3 py-2 text-sm font-medium text-(--c-red) md:col-span-2">
+                      {paymentMethod === "credit" ? "Pe datorie" : "Transfer bancar"} necesită un client selectat sus (nu se poate salva pe „Consumator final”).
                     </p>
                   ) : null}
                   <details className="group md:col-span-2">

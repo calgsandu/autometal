@@ -39,12 +39,51 @@ export type CatalogOptions = {
   onlyInStock?: boolean;
 };
 
+const PRODUCT_INCLUDE = {
+  type: true,
+  fitment: {
+    include: {
+      carModel: {
+        include: {
+          brand: true,
+        },
+      },
+    },
+  },
+  productFitments: {
+    include: {
+      fitment: {
+        include: {
+          carModel: { include: { brand: true } },
+        },
+      },
+    },
+  },
+  warehouseStocks: {
+    select: {
+      warehouseId: true,
+      quantity: true,
+      warehouse: { select: { name: true } },
+    },
+    orderBy: { warehouse: { name: "asc" as const } },
+  },
+} satisfies Prisma.ProductInclude;
+
+const ALPHABETICAL_ORDER: Prisma.ProductOrderByWithRelationInput[] = [
+  { fitment: { carModel: { brand: { name: "asc" } } } },
+  { fitment: { carModel: { name: "asc" } } },
+  { fitment: { yearStart: "asc" } },
+  { fitment: { label: "asc" } },
+  { description: "asc" },
+  { id: "asc" },
+];
+
 export async function getCatalogData(
   params: CatalogSearchParams,
   options: CatalogOptions = {},
 ) {
   const query = params.q?.trim() ?? "";
-  const matchedIds = query ? await findMatchingProductIds(query) : null;
+  const matchedIds = query ? await findMatchingProductIds(query, 500) : null;
   const stockFilter: Prisma.ProductWhereInput[] = [];
   if (options.onlyInStock || params.stoc === "1") stockFilter.push({ stock: { gt: 0 } });
   if (params.stoc === "mic") stockFilter.push(lowStockWhere);
@@ -60,66 +99,16 @@ export async function getCatalogData(
   const withStock = (base: Prisma.ProductWhereInput): Prisma.ProductWhereInput =>
     stockFilter.length > 0 ? { AND: [base, ...stockFilter] } : base;
   const where = withStock(buildProductWhere(params, matchedIds));
-  const page = normalizePage(params.page);
-  const skip = (page - 1) * PAGE_SIZE;
+  const requestedPage = normalizePage(params.page);
 
   const [
-    products,
-    productCount,
     brands,
     models,
     types,
     warehouses,
     fitments,
-    stockSummary,
+    pagedResult,
   ] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      include: {
-        type: true,
-        fitment: {
-          include: {
-            carModel: {
-              include: {
-                brand: true,
-              },
-            },
-          },
-        },
-        productFitments: {
-          include: {
-            fitment: {
-              include: {
-                carModel: { include: { brand: true } },
-              },
-            },
-          },
-        },
-        warehouseStocks: {
-          select: {
-            warehouseId: true,
-            quantity: true,
-            warehouse: { select: { name: true } },
-          },
-          orderBy: { warehouse: { name: "asc" } },
-        },
-      },
-      // Alfabetic în mașină: marcă → model → anii → denumire. Ordinea din pricelist
-      // (sourceRow) punea „Panou spate colț" înaintea „Arca față".
-      // ponytail: collation C a bazei; singurele descrieri care nu încep cu A–Z sunt
-      // „Ș…" (toate pe modelul ȘTERGĂTOARE), deci nu e nevoie de collation ICU.
-      orderBy: [
-        { fitment: { carModel: { brand: { name: "asc" } } } },
-        { fitment: { carModel: { name: "asc" } } },
-        { fitment: { yearStart: "asc" } },
-        { fitment: { label: "asc" } },
-        { description: "asc" },
-        { id: "asc" },
-      ],
-      skip,
-      take: PAGE_SIZE,
-    }),
-    prisma.product.count({ where }),
     prisma.brand.findMany({ orderBy: { name: "asc" } }),
     prisma.carModel.findMany({
       where: params.brand ? { brandId: params.brand } : undefined,
@@ -140,16 +129,54 @@ export async function getCatalogData(
           orderBy: [{ yearStart: "asc" }, { yearEnd: "asc" }],
         })
       : [],
-    getStockSummary(),
+    (async () => {
+      if (matchedIds) {
+        // Păstrează ordinea de relevanță calculată de `findMatchingProductIds` (cod exact primul!).
+        const rank = new Map(matchedIds.map((id, index) => [id, index]));
+        const matchingRows = await prisma.product.findMany({
+          where,
+          select: { id: true },
+        });
+        matchingRows.sort((a, b) => (rank.get(a.id) ?? 999999) - (rank.get(b.id) ?? 999999));
+        const productCount = matchingRows.length;
+        const pageCount = Math.max(Math.ceil(productCount / PAGE_SIZE), 1);
+        const page = Math.min(requestedPage, pageCount);
+        const pageIds = matchingRows
+          .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+          .map((row) => row.id);
+        const fetched =
+          pageIds.length > 0
+            ? await prisma.product.findMany({
+                where: { id: { in: pageIds } },
+                include: PRODUCT_INCLUDE,
+              })
+            : [];
+        const byId = new Map(fetched.map((p) => [p.id, p]));
+        const products = pageIds.map((id) => byId.get(id)).filter((p) => p !== undefined);
+        return { products, productCount, page, pageCount };
+      }
+
+      const productCount = await prisma.product.count({ where });
+      const pageCount = Math.max(Math.ceil(productCount / PAGE_SIZE), 1);
+      const page = Math.min(requestedPage, pageCount);
+      const products = await prisma.product.findMany({
+        where,
+        include: PRODUCT_INCLUDE,
+        orderBy: ALPHABETICAL_ORDER,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      });
+      return { products, productCount, page, pageCount };
+    })(),
   ]);
 
   return {
-    products,
-    productCount,
+    products: pagedResult.products,
+    productCount: pagedResult.productCount,
     pagination: {
-      page,
+      page: pagedResult.page,
       pageSize: PAGE_SIZE,
-      pageCount: Math.max(Math.ceil(productCount / PAGE_SIZE), 1),
+      pageCount: pagedResult.pageCount,
     },
     params: {
       q: params.q,
@@ -165,28 +192,7 @@ export async function getCatalogData(
     types,
     warehouses,
     fitments,
-    stockSummary,
   };
-}
-
-/**
- * Cifrele din capul paginii Produse, pe tot catalogul: câte piese sunt în stoc,
- * aproape terminate (același prag ca `lowStockWhere`) și lipsă, plus valoarea
- * stocului la prețul de vânzare. Un singur dus-întors.
- */
-async function getStockSummary() {
-  const [row] = await prisma.$queryRaw<
-    { total: number; out: number; low: number; pieces: number; value: number }[]
-  >`
-    SELECT
-      count(*)::int AS total,
-      (count(*) FILTER (WHERE COALESCE(stock, 0) <= 0))::int AS out,
-      (count(*) FILTER (WHERE stock > 0 AND stock <= COALESCE("minStock", 3)))::int AS low,
-      COALESCE(sum(GREATEST(COALESCE(stock, 0), 0)), 0)::int AS pieces,
-      COALESCE(sum(GREATEST(COALESCE(stock, 0), 0) * COALESCE("salePriceLei", 0)), 0)::float8 AS value
-    FROM "Product"
-  `;
-  return { ...row, inStock: row.total - row.out - row.low };
 }
 
 function normalizePage(page: string | undefined) {

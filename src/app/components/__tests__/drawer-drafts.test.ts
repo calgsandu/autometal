@@ -129,13 +129,12 @@ assert.match(
 );
 
 const drawer = read("src/app/components/operation-drawer.tsx");
-// `visible` = deschis ȘI fără dialog-copil peste el; panoul ascuns, oricare ar
-// fi motivul, nu blochează scrollul paginii.
+// `visible` = deschis; panoul ascuns nu blochează scrollul paginii, iar dialogurile-copil sunt modale peste el.
 assert.match(drawer, /DrawerPortal locked=\{visible\}/, "panoul ascuns nu blochează scrollul paginii");
 assert.match(
   drawer,
-  /const visible = open && childCount === 0;/,
-  "panoul se dă la o parte cât timp are un dialog-copil deschis",
+  /const visible = open;/,
+  "panoul rămâne vizibil sub dialogul-copil modal, iar închis eliberează scrollul",
 );
 // Evenimentele React urcă prin arborele de componente, nu prin DOM: fără
 // oprirea lor, copilul randat în portal ar trimite formularul părinte și

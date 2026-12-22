@@ -295,7 +295,7 @@ export function Pagination({
  * pastila se colorează când filtrul e activ. Merge în formulare GET simple.
  */
 export const filterControlCls =
-  "min-w-0 cursor-pointer bg-transparent font-medium text-inherit outline-none [color-scheme:light]";
+  "min-w-0 cursor-pointer bg-transparent font-medium text-inherit outline-none [color-scheme:inherit] [&>option]:bg-(--c-surface) [&>option]:text-(--c-ink)";
 
 export function FilterField({
   icon,
@@ -472,10 +472,17 @@ export function HeroPanel({
       </div>
 
       {segments.length > 0 && total > 0 ? (
-        <div className="mt-2.5 grid gap-3" style={{ gridTemplateColumns: segments.map((s) => `minmax(0, ${Math.max(s.amount, total * 0.08)}fr)`).join(" ") }}>
+        <div
+          className="mt-2.5 grid gap-3"
+          style={{
+            gridTemplateColumns: segments
+              .map((s) => `minmax(0, ${s.amount > 0 ? Math.max(s.amount, total * 0.08) : total * 0.06}fr)`)
+              .join(" "),
+          }}
+        >
           {segments.map((segment) => (
             <div key={segment.label} className="min-w-0">
-              <div className={`h-1 rounded-full ${barTones[segment.tone]}`} />
+              <div className={`h-1 rounded-full ${segment.amount > 0 ? barTones[segment.tone] : "bg-white/20"}`} />
               <p className="mt-1 truncate text-xs">
                 <span className="text-(--c-faint)">{segment.label}</span>{" "}
                 <span className="font-medium tabular-nums">{segment.value}</span>

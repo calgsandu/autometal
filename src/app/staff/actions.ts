@@ -135,6 +135,9 @@ export async function resetStaffPasswordAction(
     );
     const target = await prisma.appUser.findUnique({ where: { id: userId } });
     if (!target) throw new Error("Utilizatorul nu există.");
+    if (target.id === admin.id) {
+      throw new Error("Folosește opțiunea „Schimbă parola” din meniul contului tău.");
+    }
 
     await prisma.$transaction(async (tx) => {
       await clearEnrollmentGrant(tx, target.id);
@@ -299,6 +302,13 @@ export async function setStaffActiveAction(
 
     if (!active) {
       await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(702411, 1)`;
+        const currentUsers = await tx.appUser.findMany({
+          select: { id: true, role: true, active: true },
+        });
+        if (wouldDeactivateLastAdmin(currentUsers, target.id)) {
+          throw new Error("Trebuie să rămână cel puțin un administrator activ.");
+        }
         await tx.appUser.update({
           where: { id: target.id },
           data: { active: false },
@@ -345,13 +355,16 @@ export async function setUserRoleAction(
   formData: FormData,
 ): Promise<StaffActionState> {
   try {
-    await requireStaffAdmin();
+    const admin = await requireStaffAdmin();
     const userId = parseUserId(formData);
     const role = String(formData.get("role") ?? "") as AppRole;
     if (!VALID_ROLES.includes(role)) throw new Error("Rol invalid.");
+    if (userId === admin.id && role !== "ADMIN") {
+      throw new Error("Nu îți poți schimba propriul rol de administrator.");
+    }
 
     const users = await prisma.appUser.findMany({
-      select: { id: true, authUserId: true, role: true, active: true },
+      select: { id: true, authUserId: true, username: true, name: true, role: true, active: true },
     });
     if (
       wouldRemoveLastAdmin(users, userId, role) ||
@@ -362,13 +375,33 @@ export async function setUserRoleAction(
 
     const target = users.find((user) => user.id === userId);
     if (!target) throw new Error("Utilizatorul nu există.");
+    const previousRole = target.role;
     const previousAuthRole = toAuthRole(target.role);
     const nextAuthRole = toAuthRole(role);
     if (previousAuthRole !== nextAuthRole) {
       await setAuthRole(target.authUserId, nextAuthRole);
     }
     try {
-      await prisma.appUser.update({ where: { id: userId }, data: { role } });
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(702411, 1)`;
+        const currentUsers = await tx.appUser.findMany({
+          select: { id: true, role: true, active: true },
+        });
+        if (
+          wouldRemoveLastAdmin(currentUsers, userId, role) ||
+          (role !== "ADMIN" && wouldDeactivateLastAdmin(currentUsers, userId))
+        ) {
+          throw new Error("Trebuie să rămână cel puțin un administrator activ.");
+        }
+        await tx.appUser.update({ where: { id: userId }, data: { role } });
+        await logAuditRequired(tx, admin, {
+          action: "UPDATE",
+          entity: "AppUser",
+          entityId: target.id,
+          summary: `Rol actualizat pentru ${target.username ?? target.name ?? target.id}: ${previousRole} → ${role}`,
+          details: { username: target.username, beforeRole: previousRole, afterRole: role },
+        });
+      });
     } catch (error) {
       if (previousAuthRole !== nextAuthRole) {
         await setAuthRole(target.authUserId, previousAuthRole).catch(() => undefined);

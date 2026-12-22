@@ -92,34 +92,35 @@ function StaffWorkspace({
                   </TableCell>
                   <TableCell align="right">
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <RoleForm userId={user.id} currentRole={user.role} />
-                      <RowMenu label={user.username ?? user.name ?? "utilizator"}>
-                        <ResetPasswordDialog
-                          userId={user.id}
-                          username={user.username ?? user.name ?? user.id}
-                        />
-                        {user.id !== currentUserId &&
-                        user.twoFactorStatus === "ACTIVE" &&
-                        user.username ? (
-                          <ResetTwoFactorDialog userId={user.id} username={user.username} />
-                        ) : null}
-                        {user.id !== currentUserId &&
-                        user.active &&
-                        user.twoFactorStatus !== "ACTIVE" &&
-                        user.username ? (
-                          <IssueTwoFactorActivationDialog
+                      {user.id !== currentUserId ? (
+                        <RoleForm userId={user.id} currentRole={user.role} />
+                      ) : null}
+                      {user.id !== currentUserId ? (
+                        <RowMenu label={user.username ?? user.name ?? "utilizator"}>
+                          <ResetPasswordDialog
                             userId={user.id}
-                            username={user.username}
+                            username={user.username ?? user.name ?? user.id}
                           />
-                        ) : null}
-                        {user.id !== currentUserId ? (
+                          {user.twoFactorStatus === "ACTIVE" && user.username ? (
+                            <ResetTwoFactorDialog userId={user.id} username={user.username} />
+                          ) : null}
+                          {user.active &&
+                          user.twoFactorStatus !== "ACTIVE" &&
+                          user.username ? (
+                            <IssueTwoFactorActivationDialog
+                              userId={user.id}
+                              username={user.username}
+                            />
+                          ) : null}
                           <StaffActiveButton
                             userId={user.id}
                             active={user.active}
                             label={user.username ?? user.name ?? user.id}
                           />
-                        ) : null}
-                      </RowMenu>
+                        </RowMenu>
+                      ) : (
+                        <span className="text-xs font-medium text-(--c-muted-2)">Contul tău</span>
+                      )}
                     </div>
                   </TableCell>
                 </tr>

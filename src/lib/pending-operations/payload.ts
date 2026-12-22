@@ -33,6 +33,16 @@ function parseSalePayload(value: unknown): PendingSalePayload {
   const externalNumber = readOptionalString(record.externalNumber);
   const discountPercent = readOptionalPercent(record.discountPercent);
 
+  if (
+    (paymentMethod === "CREDIT" || paymentMethod === "TRANSFER") &&
+    !partnerId &&
+    !newCustomerName
+  ) {
+    throw new Error(
+      "Vânzările pe datorie sau prin transfer bancar necesită selectarea unui client.",
+    );
+  }
+
   if (!Array.isArray(record.lines) || record.lines.length === 0) {
     throw new Error("Adaugă cel puțin un produs.");
   }

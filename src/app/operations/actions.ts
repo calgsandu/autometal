@@ -16,9 +16,13 @@ import {
   calculateReceiptTotalLei,
   parseReceiptLines,
 } from "@/lib/operations/receipt-lines";
+import { compareCalendarDays, formatDateInputValue } from "@/lib/operations/date-input";
 import { parseTransferLines } from "@/lib/operations/transfer-lines";
 import { parseSaleLines } from "@/lib/operations/sales";
-import { parseRequiredSalePaymentMethod } from "@/lib/operations/sale-payment-method";
+import {
+  parseOptionalSalePaymentMethod,
+  parseRequiredSalePaymentMethod,
+} from "@/lib/operations/sale-payment-method";
 import { reconcileSaleRestockTasks, restockTasksCoveredBy } from "@/lib/operations/restock";
 import { DOCUMENT_TX_OPTIONS } from "@/lib/operations/transaction-limits";
 import {
@@ -43,13 +47,17 @@ import {
 import { applyReceiptCost, type CostUpdate } from "@/lib/operations/receipt-cost";
 import {
   applyWarehouseStockDeltas,
+  ensureWarehouseStockRow,
   ensureWarehouseStockRows,
+  nextStockDocumentNumber as nextDocumentNumber,
+  syncProductAggregateStock,
   syncProductAggregateStocks,
 } from "@/lib/operations/stock-mutations";
 
 export type OperationActionState = {
   ok: boolean;
   message: string;
+  documentId?: string;
 };
 
 const initialError: OperationActionState = {
@@ -121,8 +129,15 @@ export async function createReceiptAction(
           kind: "RECEIPT",
         });
         await syncProductAggregateStock(tx, line.productId);
-        // Prețul recepționat devine costul produsului.
-        const costUpdate = await applyReceiptCost(tx, line.productId, line.unitCostLei);
+        // Prețul recepționat devine costul produsului (și intră în PriceChange),
+        // doar dacă nu există o recepție mai nouă pentru același produs.
+        const costUpdate = await applyReceiptCost(
+          tx,
+          line.productId,
+          line.unitCostLei,
+          user,
+          { documentDate, excludeDocumentId: document.id },
+        );
         if (costUpdate) costUpdates.push(costUpdate);
       }
 
@@ -182,6 +197,14 @@ export async function createTransferAction(
         validateSaleAvailability(sourceStock.quantity, line.quantity);
       }
 
+      const warehouseNames = await tx.warehouse.findMany({
+        where: { id: { in: [sourceWarehouseId, destinationWarehouseId] } },
+        select: { id: true, name: true },
+      });
+      const nameOf = (id: string) => warehouseNames.find((w) => w.id === id)?.name ?? id;
+      const sourceName = nameOf(sourceWarehouseId);
+      const destName = nameOf(destinationWarehouseId);
+
       const firstNumber = await nextDocumentNumber(tx, "ADJUSTMENT");
       const transferNote = notes ? `Transfer: ${notes}` : "Transfer între locații";
       // Jumătățile de transfer se leagă între ele: se șterg doar împreună.
@@ -195,7 +218,7 @@ export async function createTransferAction(
           warehouseId: sourceWarehouseId,
           transferGroupId,
           idempotencyKey: token,
-          notes: `${transferNote}. Ieșire către locația destinație.`,
+          notes: `${transferNote}. Ieșire către ${destName}.`,
           lines: {
             create: lines.map((line) => ({
               productId: line.productId,
@@ -211,7 +234,7 @@ export async function createTransferAction(
           documentDate,
           warehouseId: destinationWarehouseId,
           transferGroupId,
-          notes: `${transferNote}. Intrare din locația sursă.`,
+          notes: `${transferNote}. Intrare din ${sourceName}.`,
           lines: {
             create: lines,
           },
@@ -234,15 +257,9 @@ export async function createTransferAction(
         await syncProductAggregateStock(tx, line.productId);
       }
 
-      const warehouseNames = await tx.warehouse.findMany({
-        where: { id: { in: [sourceWarehouseId, destinationWarehouseId] } },
-        select: { id: true, name: true },
-      });
-      const nameOf = (id: string) => warehouseNames.find((w) => w.id === id)?.name ?? id;
-
-      // Marfa adusă în 110A închide singură pozițiile din „De adus" — nu mai
-      // trebuie bifate de mână după transfer.
-      if (nameOf(destinationWarehouseId) === "Pavilion 110A") {
+      // Marfa adusă în 110A închide singură pozițiile din „De adus" — iar un
+      // transfer parțial scade cantitatea rămasă de adus pe prima poziție deschisă.
+      if (destName === "Pavilion 110A") {
         for (const line of lines) {
           const pendingTasks = await tx.restockTask.findMany({
             where: { productId: line.productId, warehouseId: destinationWarehouseId, status: "PENDING" },
@@ -250,12 +267,25 @@ export async function createTransferAction(
             select: { id: true, quantity: true },
           });
           const covered = restockTasksCoveredBy(pendingTasks, line.quantity);
-          if (covered.length === 0) continue;
-          await tx.restockTask.updateMany({
-            where: { id: { in: covered } },
-            data: { status: "DELIVERED", resolvedAt: new Date() },
-          });
-          restockDelivered += covered.length;
+          const coveredSet = new Set(covered);
+          if (covered.length > 0) {
+            await tx.restockTask.updateMany({
+              where: { id: { in: covered } },
+              data: { status: "DELIVERED", resolvedAt: new Date() },
+            });
+            restockDelivered += covered.length;
+          }
+          const coveredQty = pendingTasks
+            .filter((t) => coveredSet.has(t.id))
+            .reduce((sum, t) => sum + t.quantity, 0);
+          const leftover = line.quantity - coveredQty;
+          const partialTarget = leftover > 0 ? pendingTasks.find((t) => !coveredSet.has(t.id)) : undefined;
+          if (partialTarget && partialTarget.quantity > leftover) {
+            await tx.restockTask.update({
+              where: { id: partialTarget.id },
+              data: { quantity: partialTarget.quantity - leftover },
+            });
+          }
         }
       }
       await logAuditRequired(tx, user, {
@@ -311,7 +341,7 @@ export async function createSaleAction(
 
     const parsed = parsePendingOperationPayload("SALE", {
       warehouseId,
-      documentDate: documentDate.toISOString().slice(0, 10),
+      documentDate: formatDateInputValue(documentDate),
       partnerId: selectedPartnerId,
       newCustomerName,
       notes,
@@ -340,6 +370,7 @@ export async function createSaleAction(
         user,
         payload,
         saleRequestSummary(payload, warehouse.name),
+        token,
       );
       revalidatePath("/crm", "layout");
       return {
@@ -355,6 +386,7 @@ export async function createSaleAction(
     revalidatePath("/crm", "layout");
     return {
       ok: true,
+      documentId: sale.id,
       message: `Vânzarea #${sale.number} a fost salvată cu ${productCount(lines.length)}.`,
     };
   } catch (error) {
@@ -376,6 +408,10 @@ export async function createReturnAction(
     const saleDocumentId = readString(formData, "saleDocumentId");
     const documentDate = readDate(formData, "documentDate");
     const notes = readString(formData, "notes");
+    const requestedRefundMethod = parseOptionalSalePaymentMethod(
+      readString(formData, "paymentMethod"),
+    );
+    const sourceLineIds = readStrings(formData, "sourceLineId");
     const productIds = readStrings(formData, "productId");
     const quantities = readStrings(formData, "quantity");
 
@@ -383,24 +419,27 @@ export async function createReturnAction(
       throw new Error("Alege vânzarea pentru retur.");
     }
 
-    const selectedProducts = new Set<string>();
-    const lines = productIds.flatMap((rawProductId, index) => {
-      const productId = rawProductId.trim();
+    const selectedKeys = new Set<string>();
+    const rowCount = Math.max(productIds.length, sourceLineIds.length);
+    const lines = Array.from({ length: rowCount }, (_, index) => index).flatMap((index) => {
+      const sourceLineId = (sourceLineIds[index] ?? "").trim();
+      const productId = (productIds[index] ?? "").trim();
       const rawQuantity = (quantities[index] ?? "").trim();
       const quantity = Number(rawQuantity);
-      if (!rawQuantity || quantity === 0 || !productId) return [];
+      if (!rawQuantity || quantity === 0 || (!productId && !sourceLineId)) return [];
       if (!Number.isInteger(quantity) || quantity < 0) {
         throw new Error(
           `Cantitatea de retur de pe poziția ${index + 1} trebuie să fie un număr întreg pozitiv.`,
         );
       }
-      if (selectedProducts.has(productId)) {
+      const dedupeKey = sourceLineId || `prod:${productId}`;
+      if (selectedKeys.has(dedupeKey)) {
         throw new Error(
           `Produsul de pe poziția ${index + 1} este adăugat de mai multe ori.`,
         );
       }
-      selectedProducts.add(productId);
-      return [{ productId, quantity }];
+      selectedKeys.add(dedupeKey);
+      return [{ sourceLineId: sourceLineId || null, productId: productId || null, quantity }];
     });
 
     if (lines.length === 0) {
@@ -424,51 +463,75 @@ export async function createReturnAction(
       if (!sale || sale.type !== "SALE") {
         throw new Error("Vânzarea aleasă nu există.");
       }
-      if (documentDate < sale.documentDate) {
+      if (compareCalendarDays(documentDate, sale.documentDate) < 0) {
         throw new Error(
           "Data returului nu poate fi înaintea datei vânzării.",
         );
       }
 
-      const soldByProduct = new Map(
-        sale.lines.map((line) => [line.productId, line]),
-      );
+      const returnLineKey = (line: {
+        productId: string | null;
+        externalCode: string | null;
+        externalName: string | null;
+      }) =>
+        line.productId
+          ? `prod:${line.productId}`
+          : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
 
-      // Retururile anterioare pe aceeași vânzare se cumulează — nu se poate
-      // returna mai mult decât s-a vândut, indiferent în câte documente.
+      const soldById = new Map(sale.lines.map((line) => [line.id, line]));
+      const soldByProduct = new Map(
+        sale.lines.flatMap((line) => (line.productId ? [[line.productId, line] as const] : [])),
+      );
+      const soldQtyByKey = new Map<string, number>();
+      for (const sLine of sale.lines) {
+        const key = returnLineKey(sLine);
+        soldQtyByKey.set(key, (soldQtyByKey.get(key) ?? 0) + sLine.quantity);
+      }
+
+      // Retururile anterioare pe aceeași vânzare se cumulează — inclusiv pe piese externe.
       const priorReturnLines = await tx.stockDocumentLine.findMany({
         where: { document: { type: "RETURN", sourceDocumentId: sale.id } },
-        select: { productId: true, quantity: true },
+        select: { productId: true, externalCode: true, externalName: true, quantity: true },
       });
       const alreadyReturned = new Map<string, number>();
       for (const line of priorReturnLines) {
-        if (!line.productId) continue;
-        alreadyReturned.set(
-          line.productId,
-          (alreadyReturned.get(line.productId) ?? 0) + line.quantity,
-        );
+        const key = returnLineKey(line);
+        alreadyReturned.set(key, (alreadyReturned.get(key) ?? 0) + line.quantity);
       }
 
-      let totalLei = 0;
+      let rawTotalLei = 0;
+      const requestedByKey = new Map<string, number>();
       const returnLines = lines.map((line) => {
-        const sold = soldByProduct.get(line.productId);
+        const sold =
+          (line.sourceLineId ? soldById.get(line.sourceLineId) : undefined) ??
+          (line.productId ? soldByProduct.get(line.productId) : undefined);
         if (!sold) {
           throw new Error("Produsul ales nu face parte din vânzarea selectată.");
         }
-        const remaining = sold.quantity - (alreadyReturned.get(line.productId) ?? 0);
-        if (!Number.isInteger(line.quantity) || line.quantity > remaining) {
+        const key = returnLineKey(sold);
+        const cumulativeRequested = (requestedByKey.get(key) ?? 0) + line.quantity;
+        requestedByKey.set(key, cumulativeRequested);
+        const totalSoldForKey = soldQtyByKey.get(key) ?? sold.quantity;
+        const remaining = totalSoldForKey - (alreadyReturned.get(key) ?? 0);
+        if (!Number.isInteger(line.quantity) || cumulativeRequested > remaining) {
           throw new Error(
-            `Cantitatea returnată depășește ce a rămas de returnat (${Math.max(remaining, 0)} din ${sold.quantity} vândute).`,
+            `Cantitatea returnată depășește ce a rămas de returnat (${Math.max(remaining, 0)} din ${totalSoldForKey} vândute).`,
           );
         }
         const unit = Number(sold.unitPriceEuro ?? 0);
-        totalLei += unit * line.quantity;
+        rawTotalLei += unit * line.quantity;
         return {
-          productId: line.productId,
+          productId: sold.productId,
+          externalName: sold.productId ? null : sold.externalName,
+          externalCode: sold.productId ? null : sold.externalCode,
+          externalSupplierId: sold.productId ? null : sold.externalSupplierId,
+          unitCostLei: sold.unitCostLei,
           quantity: line.quantity,
           unitPriceEuro: sold.unitPriceEuro,
         };
       });
+      const totalLei = Math.round(rawTotalLei * 100) / 100;
+      const refundMethod = requestedRefundMethod ?? sale.paymentMethod ?? null;
 
       const returnDoc = await tx.stockDocument.create({
         data: {
@@ -478,6 +541,7 @@ export async function createReturnAction(
           warehouseId: sale.warehouseId,
           partnerId: sale.partnerId,
           sourceDocumentId: sale.id,
+          paymentMethod: refundMethod,
           idempotencyKey: token,
           notes: notes
             ? `Retur pentru Vânzare #${sale.number}. ${notes}`
@@ -491,11 +555,21 @@ export async function createReturnAction(
         action: "CREATE",
         entity: "StockDocument",
         entityId: returnDoc.id,
-        summary: `Retur #${returnDoc.number} creat pentru Vânzare #${sale.number} (${returnLines.length} produse, ${totalLei} lei)`,
-        details: { lines: returnLines.map((l) => ({ productId: l.productId, quantity: l.quantity, price: Number(l.unitPriceEuro ?? 0) })) },
+        summary: `Retur #${returnDoc.number} creat pentru Vânzare #${sale.number} (${returnLines.length} poziții, ${totalLei} lei)`,
+        details: {
+          paymentMethod: refundMethod,
+          lines: returnLines.map((l) => ({
+            productId: l.productId,
+            externalName: l.externalName,
+            externalCode: l.externalCode,
+            quantity: l.quantity,
+            price: Number(l.unitPriceEuro ?? 0),
+          })),
+        },
       });
 
       for (const line of returnLines) {
+        if (!line.productId) continue;
         await updateWarehouseStock(tx, {
           productId: line.productId,
           warehouseId: sale.warehouseId,
@@ -722,19 +796,6 @@ async function requireSalesWrite() {
 }
 
 type StockDocumentKind = "RECEIPT" | "ADJUSTMENT" | "SALE" | "RETURN";
-async function nextDocumentNumber(tx: TransactionClient, type: StockDocumentKind) {
-  // Advisory lock per tip de document: două tranzacții simultane nu mai pot
-  // lua același număr (unique [type, number] ar fi respins una din ele urât).
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`stockdoc:${type}`}))`;
-
-  const last = await tx.stockDocument.findFirst({
-    where: { type },
-    orderBy: { number: "desc" },
-    select: { number: true },
-  });
-
-  return (last?.number ?? 0) + 1;
-}
 
 async function updateWarehouseStock(
   tx: TransactionClient,
@@ -760,62 +821,6 @@ async function updateWarehouseStock(
   if ((rows[0]?.quantity ?? 0) < 0) {
     throw new Error("Stoc insuficient în locația selectată (modificat între timp).");
   }
-}
-
-async function ensureWarehouseStockRow(
-  tx: TransactionClient,
-  productId: string,
-  warehouseId: string,
-) {
-  const existing = await tx.warehouseStock.findUnique({
-    where: {
-      productId_warehouseId: {
-        productId,
-        warehouseId,
-      },
-    },
-  });
-
-  if (existing) {
-    return existing;
-  }
-
-  // Seed the FIRST per-warehouse row from the product's catalog stock so a
-  // product imported with stock can be sold/moved. Once any warehouse row
-  // exists, product.stock is already the sum of the rows, so a new row must
-  // start at 0 — seeding it again would double the aggregate stock.
-  const otherRows = await tx.warehouseStock.count({ where: { productId } });
-  const product =
-    otherRows === 0
-      ? await tx.product.findUnique({
-          where: { id: productId },
-          select: { stock: true },
-        })
-      : null;
-
-  return tx.warehouseStock.create({
-    data: {
-      productId,
-      warehouseId,
-      quantity: product?.stock ?? 0,
-    },
-  });
-}
-
-async function syncProductAggregateStock(tx: TransactionClient, productId: string) {
-  const stocks = await tx.warehouseStock.findMany({
-    where: { productId },
-    select: { quantity: true },
-  });
-  const total = stocks.reduce((sum, stock) => sum + stock.quantity, 0);
-
-  await tx.product.update({
-    where: { id: productId },
-    data: {
-      stock: total,
-      manuallyEdited: true,
-    },
-  });
 }
 
 function readString(formData: FormData, key: string) {

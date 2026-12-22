@@ -15,6 +15,7 @@ type CatalogFiltersProps = {
   /** Variantele (anii) modelului ales; goală până se alege un model. */
   fitments: VehicleFitment[];
   types: ProductType[];
+  hideOutOfStockFilter?: boolean;
 };
 
 export function CatalogFilters({
@@ -22,20 +23,30 @@ export function CatalogFilters({
   models,
   fitments,
   types,
+  hideOutOfStockFilter = false,
 }: CatalogFiltersProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const urlQuery = searchParams.get("q") ?? "";
+  const [query, setQuery] = useState(urlQuery);
   const [searching, startSearch] = useTransition();
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // Sincronizare când URL-ul se schimbă extern (ex. „Resetează filtrele" sau link din Rapoarte).
+  useEffect(() => {
+    if (timer.current === undefined) {
+      setQuery(urlQuery);
+    }
+  }, [urlQuery]);
 
   // Căutarea din bara de sus aduce termenul aici; câmpul rămâne montat între
   // căutări, deci n-ar citi singur noul `q` din adresă.
   useEffect(() => {
     const onSet = (event: Event) => {
       window.clearTimeout(timer.current);
+      timer.current = undefined;
       setQuery(String((event as CustomEvent).detail ?? ""));
     };
     window.addEventListener(CATALOG_SEARCH_EVENT, onSet);
@@ -47,6 +58,7 @@ export function CatalogFilters({
     setQuery(value);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
+      timer.current = undefined;
       const next = new URLSearchParams(searchParams);
       if (value.trim()) next.set("q", value.trim());
       else next.delete("q");
@@ -206,7 +218,7 @@ export function CatalogFilters({
           <option value="1">Doar în stoc</option>
           <option value="ok">Stoc suficient</option>
           <option value="mic">Aproape terminate</option>
-          <option value="0">Fără stoc</option>
+          {!hideOutOfStockFilter ? <option value="0">Fără stoc</option> : null}
         </select>
       </label>
       </MobileFilters>
@@ -216,6 +228,7 @@ export function CatalogFilters({
           type="button"
           onClick={() => {
             window.clearTimeout(timer.current);
+            timer.current = undefined;
             setQuery("");
             router.push(crmCatalogFilterHref(new URLSearchParams()));
           }}

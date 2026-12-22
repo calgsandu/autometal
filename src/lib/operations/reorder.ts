@@ -13,12 +13,24 @@ const DEFAULT_MIN_STOCK = 3;
  */
 export async function getReorderList(now = new Date()) {
   const since = new Date(now.getTime() - REORDER_DAYS * 24 * 60 * 60 * 1000);
-  const sold = await prisma.stockDocumentLine.groupBy({
-    by: ["productId"],
-    where: { productId: { not: null }, document: { type: "SALE", documentDate: { gte: since } } },
-    _sum: { quantity: true },
-  });
-  const soldBy = new Map(sold.map((row) => [row.productId!, row._sum.quantity ?? 0]));
+  const [sold, returned] = await Promise.all([
+    prisma.stockDocumentLine.groupBy({
+      by: ["productId"],
+      where: { productId: { not: null }, document: { type: "SALE", documentDate: { gte: since } } },
+      _sum: { quantity: true },
+    }),
+    prisma.stockDocumentLine.groupBy({
+      by: ["productId"],
+      where: { productId: { not: null }, document: { type: "RETURN", documentDate: { gte: since } } },
+      _sum: { quantity: true },
+    }),
+  ]);
+  const returnedBy = new Map(returned.map((row) => [row.productId!, row._sum.quantity ?? 0]));
+  const soldBy = new Map<string, number>();
+  for (const row of sold) {
+    const net = (row._sum.quantity ?? 0) - (returnedBy.get(row.productId!) ?? 0);
+    if (net > 0) soldBy.set(row.productId!, net);
+  }
   if (soldBy.size === 0) return [];
 
   const products = await prisma.product.findMany({
@@ -30,6 +42,9 @@ export async function getReorderList(now = new Date()) {
       stock: true,
       minStock: true,
       fitment: { include: { carModel: { include: { brand: true } } } },
+      productFitments: {
+        select: { fitment: { include: { carModel: { include: { brand: true } } } } },
+      },
     },
   });
   const low = products.filter((product) => (product.stock ?? 0) <= (product.minStock ?? DEFAULT_MIN_STOCK));

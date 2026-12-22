@@ -76,7 +76,9 @@ async function Loader({
           </TableCell>
           <TableCell><BrandName name={f.carModel.brand.name} className="whitespace-nowrap" /> {f.carModel.name}</TableCell>
           <TableCell>{formatYearLabel(f.yearStart, f.yearEnd, f.yearOpenEnded)}</TableCell>
-          <TableCell className="tabular-nums text-(--c-muted)">{formatNumber(f._count.products)}</TableCell>
+          <TableCell className="tabular-nums text-(--c-muted)">
+            {formatNumber(Math.max(f._count.products, f._count.productFitments))}
+          </TableCell>
           {canModify ? (
             <TableCell align="right">
               <RowActions>

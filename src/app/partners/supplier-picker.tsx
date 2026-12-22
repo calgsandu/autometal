@@ -23,6 +23,7 @@ export function SupplierPicker({
   onChange,
   emptyLabel = "Alege furnizorul",
   noneLabel,
+  canCreate = true,
 }: {
   name: string;
   suppliers: readonly { id: string; name: string }[];
@@ -35,6 +36,7 @@ export function SupplierPicker({
   emptyLabel?: string;
   /** Textul opțiunii goale când furnizorul chiar poate lipsi („Fără furnizor"). */
   noneLabel?: string;
+  canCreate?: boolean;
 }) {
   const { options, add } = useOptimisticOptions(suppliers);
   const controlled = value !== undefined;
@@ -64,26 +66,29 @@ export function SupplierPicker({
           </option>
         ))}
       </select>
-      {/* Pe același rând cu selectul: sub el, rândul formularului se dezalinia. */}
-      <button
-        aria-label="Furnizor nou"
-        className="button-secondary grid size-9 shrink-0 place-items-center rounded-md border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)"
-        title="Furnizor nou"
-        type="button"
-        onClick={() => setCreating(true)}
-      >
-        <Plus className="size-4" aria-hidden="true" />
-      </button>
+      {canCreate ? (
+        <>
+          <button
+            aria-label="Furnizor nou"
+            className="button-secondary grid size-9 shrink-0 place-items-center rounded-md border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)"
+            title="Furnizor nou"
+            type="button"
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
 
-      <PartnerFormDialog
-        defaultKind="SUPPLIER"
-        open={creating}
-        onOpenChange={setCreating}
-        onCreated={(partner) => {
-          add(partner);
-          select(partner.id);
-        }}
-      />
+          <PartnerFormDialog
+            defaultKind="SUPPLIER"
+            open={creating}
+            onOpenChange={setCreating}
+            onCreated={(partner) => {
+              add(partner);
+              select(partner.id);
+            }}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

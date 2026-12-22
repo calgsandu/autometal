@@ -19,7 +19,7 @@ export default async function ExternalOrdersPage() {
     <>
       <CrmHeader section="la-comanda" role={appUser.role}>
         <Suspense fallback={<ButtonSkeleton />}>
-          <HeaderAction dataPromise={dataPromise} />
+          <HeaderAction dataPromise={dataPromise} canModify={canModify} />
         </Suspense>
       </CrmHeader>
       <Suspense fallback={<WorkspaceSkeleton cards={4} rows={5} />}>
@@ -29,9 +29,22 @@ export default async function ExternalOrdersPage() {
   );
 }
 
-async function HeaderAction({ dataPromise }: { dataPromise: Promise<ExternalOrdersData> }) {
+async function HeaderAction({
+  dataPromise,
+  canModify,
+}: {
+  dataPromise: Promise<ExternalOrdersData>;
+  canModify: boolean;
+}) {
   const data = await dataPromise;
-  return <ExternalOrderDialog suppliers={data.suppliers} triggerLabel="Comandă nouă" />;
+  return (
+    <ExternalOrderDialog
+      suppliers={data.suppliers}
+      canCreateSupplier={canModify}
+      openFromUrl
+      triggerLabel="Comandă nouă"
+    />
+  );
 }
 
 async function Loader({

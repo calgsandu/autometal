@@ -96,6 +96,7 @@ function attribute(value: string) {
 
 function text(value: string) {
   return value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");

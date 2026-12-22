@@ -26,7 +26,7 @@ assert.match(crm, /document\.paymentMethod/);
 assert.match(documents, /d\.paymentMethod/);
 assert.match(crm, /paymentMethod: doc\.paymentMethod/);
 assert.match(crm, />Plată</);
-assert.match(crm, /colSpan=\{COMPANY\.vatPayer \? 10 : 9\}/);
+assert.match(crm, /if \(documents\.length === 0\)/);
 
 assert.match(details, /paymentMethod/);
 assert.match(details, /Metoda de plată/);

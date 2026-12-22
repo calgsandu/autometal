@@ -3,19 +3,34 @@
  * fiecare secțiune are ruta ei și le importă de aici.
  */
 
+export const CRM_TIME_ZONE = "Europe/Chisinau";
+
 const dateFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: CRM_TIME_ZONE,
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
 });
 
 export const dateTimeFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: CRM_TIME_ZONE,
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
 });
+
+const isoDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: CRM_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function formatChisinauDay(value: Date = new Date()) {
+  return isoDayFormat.format(value);
+}
 
 const moneyFormat = new Intl.NumberFormat("ro-MD", { maximumFractionDigits: 2 });
 const numberFormat = new Intl.NumberFormat("ro-MD", { maximumFractionDigits: 0 });

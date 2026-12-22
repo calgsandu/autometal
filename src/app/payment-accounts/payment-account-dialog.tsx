@@ -13,6 +13,7 @@ import {
   focusFirstLineSearch,
   handleEnterNavigation,
   useDrawerAction,
+  useOpenFromUrl,
 } from "@/app/components/operation-drawer";
 import { useDrawerDraft } from "@/app/components/use-drawer-draft";
 import { ProductSearchCombobox } from "@/app/operations/product-search-combobox";
@@ -22,8 +23,10 @@ import {
   createPaymentAccountAction,
   type PaymentAccountActionState,
 } from "@/app/payment-accounts/actions";
+import { COMPANY } from "@/lib/company";
 import { formatDateInputValue } from "@/lib/operations/date-input";
 import { quantityAfterSelect } from "@/lib/operations/default-quantity";
+import { applyDiscount } from "@/lib/operations/sale-pricing";
 import { calculatePaymentTotals } from "@/lib/payment-accounts/totals";
 
 type CustomerOption = {
@@ -31,6 +34,7 @@ type CustomerOption = {
   name: string;
   idno: string | null;
   address: string | null;
+  discountPercent?: number | null;
 };
 
 type WarehouseOption = { id: string; name: string };
@@ -58,13 +62,21 @@ const inputClassName =
 export function PaymentAccountDialog({
   customers,
   warehouses,
+  canCreateCustomer = true,
+  openFromUrl = true,
 }: {
   customers: CustomerOption[];
   warehouses: WarehouseOption[];
+  canCreateCustomer?: boolean;
+  openFromUrl?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Panoul rămâne montat după prima deschidere: ciorna nesalvată nu se pierde.
   const [mounted, setMounted] = useState(false);
+  useOpenFromUrl(openFromUrl, () => {
+    setMounted(true);
+    setOpen(true);
+  });
   // „Client nou" deschide fișa de partener: contul de plată cere IDNO și adresă,
   // iar varianta veche (nume + două câmpuri libere) lăsa clientul pe jumătate.
   const [customerForm, setCustomerForm] = useState(false);
@@ -111,13 +123,14 @@ export function PaymentAccountDialog({
     warehouses[0]?.id ??
     "";
   const selectedCustomer = customerOptions.find((customer) => customer.id === customerId);
+  const customerDiscount = selectedCustomer?.discountPercent ? String(selectedCustomer.discountPercent) : "0";
   const totals = calculatePaymentTotals(
     lines.map((line) => ({
       quantity: Number(line.quantity) || 0,
       unitPriceGross: Number(line.price) || 0,
     })),
-    0.2,
-    true,
+    COMPANY.vatRate,
+    COMPANY.vatPayer,
   );
 
   function addLine() {
@@ -178,16 +191,23 @@ export function PaymentAccountDialog({
                           </option>
                         ))}
                       </select>
-                      <button
-                        aria-label="Client nou"
-                        className="button-secondary grid size-9 shrink-0 place-items-center rounded-md border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)"
-                        title="Client nou"
-                        type="button"
-                        onClick={() => setCustomerForm(true)}
-                      >
-                        <UserPlus className="size-4" aria-hidden="true" />
-                      </button>
+                      {canCreateCustomer ? (
+                        <button
+                          aria-label="Client nou"
+                          className="button-secondary grid size-9 shrink-0 place-items-center rounded-md border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)"
+                          title="Client nou"
+                          type="button"
+                          onClick={() => setCustomerForm(true)}
+                        >
+                          <UserPlus className="size-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
                     </div>
+                    {selectedCustomer?.discountPercent ? (
+                      <span className="text-xs font-medium text-(--c-green)">
+                        Discount client: {selectedCustomer.discountPercent}% (aplicat la selectarea produselor)
+                      </span>
+                    ) : null}
                     {/* Fără IDNO și adresă contul nu se poate emite: spunem pe loc. */}
                     {selectedCustomer && (!selectedCustomer.idno || !selectedCustomer.address) ? (
                       <span className="text-xs font-medium text-(--c-amber)">
@@ -244,14 +264,18 @@ export function PaymentAccountDialog({
                               initialProduct={
                                 line.productId ? { id: line.productId, label: line.label } : null
                               }
-                              onSelect={(product) =>
+                              onSelect={(product) => {
+                                const discounted =
+                                  customerDiscount !== "0"
+                                    ? applyDiscount(product.salePriceLei, customerDiscount)
+                                    : product.salePriceLei;
                                 updateLine(line.id, {
                                   productId: product.id,
                                   label: product.label,
                                   quantity: quantityAfterSelect(product.id),
-                                  price: product.salePriceLei,
-                                })
-                              }
+                                  price: discounted || product.salePriceLei,
+                                });
+                              }}
                               onClear={() =>
                                 updateLine(line.id, { productId: "", label: "", quantity: "" })
                               }
@@ -308,7 +332,7 @@ export function PaymentAccountDialog({
                       placeholder="Termen de achitare, condiții de ridicare etc."
                     />
                   </Field>
-                  <DrawerTotal total={money(totals.gross)} vat={money(totals.vat)} />
+                  <DrawerTotal total={money(totals.gross)} vat={money(totals.vat)} showVat={COMPANY.vatPayer} />
                 </div>
               </form>
         </OperationDrawer>

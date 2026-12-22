@@ -62,7 +62,7 @@ function StatsWorkspace({
   return (
     <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
       <HeroPanel
-        label="Venit în ultimele 30 de zile"
+        label="Venit net în ultimele 30 de zile"
         value={`${formatMoney(data.last30.revenueLei)} lei`}
         note={`din ${formatNumber(data.last30.salesCount)} vânzări`}
         segments={
@@ -80,11 +80,11 @@ function StatsWorkspace({
         }
         stats={[
           { label: "Coș mediu", value: `${formatMoney(data.last30.avgSaleLei)} lei`, icon: ShoppingCart, tone: "blue" },
-          { label: "Produse vândute", value: formatNumber(data.last30.quantity), icon: TrendingUp, tone: "lilac" },
+          { label: "Produse vândute net", value: formatNumber(data.last30.quantity), icon: TrendingUp, tone: "lilac" },
           ...(canModify && data.last30.revenueLei > 0
             ? [{ label: "Marjă", value: `${Math.round((data.last30.profitLei / data.last30.revenueLei) * 100)}%`, icon: PiggyBank, tone: "green" as const }]
             : []),
-          { label: "Retururi, 13 luni", value: formatNumber(data.returnsCount), hint: `${formatMoney(data.returnsLei)} lei`, icon: Undo2, tone: "red" },
+          { label: "Retururi (30 zile)", value: formatNumber(data.returnsCount), hint: `${formatMoney(data.returnsLei)} lei`, icon: Undo2, tone: "red" },
         ]}
       />
 
@@ -98,56 +98,49 @@ function StatsWorkspace({
         <PeriodStatsTable title="Pe luni (ultimele 12)" rows={data.monthly} canModify={canModify} />
       </div>
 
-      <PeriodStatsTable title="Pe zile (ultimele 14 cu vânzări)" rows={data.daily} canModify={canModify} />
+      <PeriodStatsTable title="Pe zile (ultimele 14 cu mișcare)" rows={data.daily} canModify={canModify} />
 
-      <TopProductsChart rows={data.topProducts} />
+      <div className="grid gap-3 xl:grid-cols-2">
+        <TopProductsChart rows={data.topProducts} />
 
-      {partnerProfit ? <PartnerProfitTable rows={partnerProfit} /> : null}
-
-      <div className="overflow-hidden crm-card">
-        <div className="border-b border-(--c-line) px-4 py-2.5">
-          <h2 className="text-sm font-semibold text-(--c-ink)">Top produse vândute (30 zile)</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="crm-table w-full min-w-[560px] border-collapse text-left text-sm">
-            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
-              <tr>
-                <TableHead>Produs</TableHead>
-                <TableHead align="right">Cantitate</TableHead>
-                <TableHead align="right">Venit</TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              {data.topProducts.length > 0 ? (
-                data.topProducts.map((product) => {
-                  const max = data.topProducts[0]?.quantity || 1;
-                  return (
+        <div className="overflow-hidden crm-card">
+          <div className="border-b border-(--c-line) px-4 py-2.5">
+            <h2 className="text-sm font-semibold text-(--c-ink)">Detalii top produse (30 zile)</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="crm-table w-full min-w-[460px] border-collapse text-left text-sm">
+              <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
+                <tr>
+                  <TableHead>Produs</TableHead>
+                  <TableHead align="right">Cantitate</TableHead>
+                  <TableHead align="right">Venit net</TableHead>
+                </tr>
+              </thead>
+              <tbody>
+                {data.topProducts.length > 0 ? (
+                  data.topProducts.map((product) => (
                     <tr key={product.productId} className="motion-table-row border-t border-(--c-line-2)">
                       <TableCell>
                         <p className="font-medium text-(--c-ink)">{product.label}</p>
-                        <div className="mt-1.5 h-1.5 w-full max-w-64 rounded-full bg-(--c-line-2)">
-                          <div
-                            className="h-1.5 rounded-full bg-(--c-accent)"
-                            style={{ width: `${Math.max((product.quantity / max) * 100, 4)}%` }}
-                          />
-                        </div>
                       </TableCell>
                       <TableCell align="right" className="tabular-nums font-semibold">{formatNumber(product.quantity)}</TableCell>
                       <TableCell align="right" className="tabular-nums">{formatMoney(product.revenueLei)} lei</TableCell>
                     </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td className="px-3 py-10 text-center text-(--c-muted)" colSpan={3}>
-                    Nu există vânzări în ultimele 30 de zile.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                  ))
+                ) : (
+                  <tr>
+                    <td className="px-3 py-10 text-center text-(--c-muted)" colSpan={3}>
+                      Nu există vânzări în ultimele 30 de zile.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+
+      {partnerProfit ? <PartnerProfitTable rows={partnerProfit} /> : null}
     </section>
   );
 }

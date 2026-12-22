@@ -94,9 +94,9 @@ function PriceHistoryWorkspace({ data }: { data: PriceHistoryData }) {
                       <p className="mt-0.5 text-xs tabular-nums text-(--c-muted)">{change.code}</p>
                     ) : null}
                   </TableCell>
-                  <PriceCell before={change.costBefore} after={change.costAfter} unit="lei" />
-                  <PriceCell before={change.saleBefore} after={change.saleAfter} unit="lei" />
-                  <PriceCell before={change.euroBefore} after={change.euroAfter} unit="EUR" secondary />
+                  <PriceCell before={change.costBefore} after={change.costAfter} unit="lei" kind="cost" />
+                  <PriceCell before={change.saleBefore} after={change.saleAfter} unit="lei" kind="price" />
+                  <PriceCell before={change.euroBefore} after={change.euroAfter} unit="EUR" kind="price" secondary />
                   <TableCell secondary className="text-(--c-muted)">
                     {formatText(change.changedByName)}
                   </TableCell>
@@ -108,8 +108,8 @@ function PriceHistoryWorkspace({ data }: { data: PriceHistoryData }) {
         {data.changes.length === 0 ? (
           <div className="px-4 py-12 text-center text-sm text-(--c-muted)">
             {data.filters.q
-              ? "Niciun produs cu acest nume și-a schimbat prețul."
-              : "Nicio schimbare de preț înregistrată încă. Se scriu automat la fiecare editare de produs."}
+              ? "Niciun produs cu acest nume nu și-a schimbat prețul."
+              : "Nicio schimbare de preț înregistrată încă. Se scriu automat la editarea produsului și la recepțiile cu cost nou."}
           </div>
         ) : null}
       </div>
@@ -124,16 +124,18 @@ function PriceHistoryWorkspace({ data }: { data: PriceHistoryData }) {
   );
 }
 
-/** „vechi → nou", cu săgeata colorată după direcția schimbării. */
+/** „vechi → nou", cu săgeata colorată semantic: costul crescut = roșu, prețul de vânzare crescut = verde. */
 function PriceCell({
   before,
   after,
   unit,
+  kind = "cost",
   secondary = false,
 }: {
   before: number | null;
   after: number | null;
   unit: string;
+  kind?: "cost" | "price";
   secondary?: boolean;
 }) {
   if (before === after) {
@@ -147,6 +149,18 @@ function PriceCell({
   const rose = before !== null && after !== null && after > before;
   const fell = before !== null && after !== null && after < before;
   const delta = before !== null && after !== null ? after - before : null;
+  const toneClass =
+    kind === "cost"
+      ? rose
+        ? "text-(--c-red)"
+        : fell
+          ? "text-(--c-green)"
+          : "text-(--c-ink)"
+      : rose
+        ? "text-(--c-green)"
+        : fell
+          ? "text-(--c-yellow)"
+          : "text-(--c-ink)";
 
   return (
     <TableCell align="right" secondary={secondary} className="tabular-nums">
@@ -154,9 +168,7 @@ function PriceCell({
         {before === null ? "—" : formatMoney(before)}
       </span>
       <span className="mx-1 text-(--c-faint)">→</span>
-      <span
-        className={`font-semibold ${rose ? "text-(--c-red)" : fell ? "text-(--c-green)" : "text-(--c-ink)"}`}
-      >
+      <span className={`font-semibold ${toneClass}`}>
         {after === null ? "—" : formatMoney(after)}
       </span>
       <span className="ml-1 text-xs text-(--c-muted-2)">{unit}</span>

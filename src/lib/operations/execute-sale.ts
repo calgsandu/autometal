@@ -4,6 +4,7 @@ import {
   type AuditActor,
 } from "@/lib/audit";
 import { validateSaleAvailability } from "@/lib/operations/inventory";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 import { aggregateRestockRequests } from "@/lib/operations/restock";
 import {
   decrementWarehouseStock,
@@ -21,10 +22,11 @@ const RESTOCK_WAREHOUSE_NAME = "Pavilion 110A";
 type SaleValidationClient = typeof prisma | Prisma.TransactionClient;
 
 export function saleTotalLei(payload: PendingSalePayload) {
-  return payload.lines.reduce(
+  const raw = payload.lines.reduce(
     (total, line) => total + line.quantity * line.unitPriceLei,
     0,
   );
+  return Math.round(raw * 100) / 100;
 }
 
 export function saleRequestSummary(
@@ -112,15 +114,45 @@ export async function executeSale(
 ) {
   const warehouse = await validateSaleRequest(tx, payload);
   const partnerId = await resolveCustomer(tx, payload);
-  const documentDate = new Date(`${payload.documentDate}T12:00:00`);
+  if (
+    (payload.paymentMethod === "CREDIT" || payload.paymentMethod === "TRANSFER") &&
+    !partnerId
+  ) {
+    throw new Error(
+      "Vânzările pe datorie sau prin transfer bancar necesită selectarea unui client.",
+    );
+  }
+  const todayKey = formatDateInputValue(new Date());
+  const documentDate =
+    payload.documentDate === todayKey
+      ? new Date()
+      : new Date(`${payload.documentDate}T12:00:00`);
+  const catalogIds = payload.lines.flatMap((line) =>
+    line.productId ? [line.productId] : [],
+  );
+  const catalogCosts =
+    catalogIds.length > 0
+      ? await tx.product.findMany({
+          where: { id: { in: catalogIds } },
+          select: { id: true, costLei: true },
+        })
+      : [];
+  const costByProductId = new Map(
+    catalogCosts.map((product) => [
+      product.id,
+      product.costLei == null ? null : Number(product.costLei),
+    ]),
+  );
   const lines = payload.lines.map((line) => ({
     productId: line.productId,
     externalName: line.externalName ?? null,
     externalCode: line.externalCode ?? null,
     externalSupplierId: line.externalSupplierId ?? null,
-    unitCostLei: line.unitCostLei ?? null,
+    unitCostLei: line.productId
+      ? (costByProductId.get(line.productId) ?? null)
+      : (line.unitCostLei ?? null),
     quantity: line.quantity,
-    unitPriceEuro: line.unitPriceLei,
+    unitPriceEuro: Math.round(line.unitPriceLei * 100) / 100,
   }));
   // Liniile externe nu ating stocul/catalogul — doar liniile de catalog.
   const catalogLines = lines.filter(

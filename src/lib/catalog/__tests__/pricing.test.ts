@@ -4,6 +4,8 @@ import { computeSalePrice, receiptPricingUpdate } from "@/lib/catalog/pricing";
 assert.equal(computeSalePrice(null), null);
 assert.equal(computeSalePrice(120), 250, "2×120 = 240 → rotunjit la 250");
 assert.equal(computeSalePrice(0), 0);
+assert.equal(computeSalePrice(10), 20, "piesele mici (<12.50 lei) nu se rotunjesc la 0 lei");
+assert.equal(computeSalePrice(3), 10, "2×3 = 6 → rotunjit la 10 lei, nu 0");
 
 // Cost neschimbat = nimic de scris.
 assert.equal(receiptPricingUpdate({ costLei: 120, salePriceLei: 250 }, 120), null);

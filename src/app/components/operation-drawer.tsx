@@ -130,6 +130,7 @@ export function ModalSectionTitle({ icon: Icon, title, hint }: { icon: LucideIco
  * copilului (care sunt mai adânc) apucă să ruleze primele.
  */
 export const drawerBoundaryProps = {
+  onClick: (event: React.SyntheticEvent) => event.stopPropagation(),
   onKeyDown: (event: React.SyntheticEvent) => event.stopPropagation(),
   onSubmit: (event: React.SyntheticEvent) => event.stopPropagation(),
   onInput: (event: React.SyntheticEvent) => event.stopPropagation(),
@@ -452,12 +453,20 @@ export function DrawerCard({
 }
 
 /** Totalul documentului: cardul închis, cel mai vizibil lucru din formular. */
-export function DrawerTotal({ total, vat }: { total: string; vat: string }) {
+export function DrawerTotal({
+  total,
+  vat,
+  showVat = true,
+}: {
+  total: string;
+  vat?: string;
+  showVat?: boolean;
+}) {
   return (
     <div className="self-start rounded-xl bg-(--c-accent) px-4 py-3.5 text-right text-white shadow-sm">
       <p className="text-sm text-white/70">Total</p>
       <p className="text-[1.5rem] font-semibold leading-tight tracking-tight tabular-nums">{total} lei</p>
-      <p className="text-xs text-white/60">din care TVA {vat} lei</p>
+      {showVat && vat ? <p className="text-xs text-white/60">din care TVA {vat} lei</p> : null}
     </div>
   );
 }
@@ -624,11 +633,17 @@ export function DrawerSubmit({ label, pending }: { label: string; pending?: bool
 const FOCUSABLE_FIELDS =
   'input:not([type="hidden"]):not([disabled]):not([data-enter-skip]), select:not([disabled]):not([data-enter-skip]), textarea:not([disabled]):not([data-enter-skip])';
 
-/** Mută focusul pe câmpul următor din același formular. False = era ultimul. */
+function isElementVisible(element: HTMLElement) {
+  return element.offsetParent !== null || element.getClientRects().length > 0;
+}
+
+/** Mută focusul pe câmpul următor vizibil din același formular. False = era ultimul. */
 export function focusNextField(from: HTMLElement) {
   const form = from.closest("form");
   if (!form) return false;
-  const fields = Array.from(form.querySelectorAll<HTMLElement>(FOCUSABLE_FIELDS));
+  const fields = Array.from(form.querySelectorAll<HTMLElement>(FOCUSABLE_FIELDS)).filter(
+    (el) => el === from || isElementVisible(el),
+  );
   const next = fields[fields.indexOf(from) + 1];
   if (!next) return false;
   next.focus();
@@ -674,7 +689,9 @@ export function handleEnterNavigation(
   const onLastFieldOfCurrentLine =
     !!line &&
     Array.from(line.querySelectorAll<HTMLElement>(FOCUSABLE_FIELDS)).at(-1) === target;
-  const onFirstLine = !!lines && lines.querySelector(`.${DRAWER_LINE_MARKER}`) === line;
+  const onFirstLine =
+    !!lines &&
+    Array.from(lines.querySelectorAll<HTMLElement>(`.${DRAWER_LINE_MARKER}`)).find(isElementVisible) === line;
 
   if (!(onLastFieldOfCurrentLine && onFirstLine) && focusNextField(target)) return;
   if (!addLine) {
@@ -695,7 +712,7 @@ export function handleEnterNavigation(
  * iar pe monitor rămâneau două treimi de ecran nefolosite.
  */
 export const drawerPanelClassName =
-  "motion-drawer-panel relative flex h-full w-full flex-col overflow-y-auto bg-(--c-surface-2) shadow-xl md:max-w-[90vw]";
+  "motion-drawer-panel relative flex h-full w-full flex-col overflow-y-auto bg-(--c-surface-2) shadow-xl md:max-w-[90vw] 2xl:max-w-[84rem]";
 export const drawerFormClassName = "grid gap-3 px-5 py-3.5";
 export const drawerInputClassName =
   "field-control h-9 w-full rounded-md border border-(--c-line) bg-(--c-surface) px-2.5 text-sm outline-none placeholder:text-(--c-muted-2)";

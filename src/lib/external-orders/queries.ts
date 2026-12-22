@@ -19,6 +19,7 @@ export type ExternalOrderRow = {
   salePriceLei: number | null;
   offerValidUntil: Date | null;
   notes: string | null;
+  saleDocumentId: string | null;
   createdAt: Date;
   deliveredAt: Date | null;
 };
@@ -29,21 +30,26 @@ export type ExternalOrdersData = {
   suppliers: { id: string; name: string }[];
 };
 
-export async function getExternalOrdersData(): Promise<ExternalOrdersData> {
-  const [orders, suppliers] = await Promise.all([
-    prisma.externalOrder.findMany({
-      include: { supplier: { select: { name: true } } },
-      orderBy: { number: "desc" },
-      take: 300,
-    }),
-    prisma.partner.findMany({
-      where: { kind: { in: ["SUPPLIER", "BOTH"] } },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
-
-  const rows: ExternalOrderRow[] = orders.map((order) => ({
+function mapRow(order: {
+  id: string;
+  number: number;
+  status: ExternalOrderStatus;
+  customerName: string;
+  customerPhone: string | null;
+  productName: string;
+  productCode: string | null;
+  quantity: number;
+  supplierId: string | null;
+  supplier: { name: string } | null;
+  supplierPriceLei: { toString(): string } | null;
+  salePriceLei: { toString(): string } | null;
+  offerValidUntil: Date | null;
+  notes: string | null;
+  saleDocumentId: string | null;
+  createdAt: Date;
+  deliveredAt: Date | null;
+}): ExternalOrderRow {
+  return {
     id: order.id,
     number: order.number,
     status: order.status,
@@ -58,13 +64,36 @@ export async function getExternalOrdersData(): Promise<ExternalOrdersData> {
     salePriceLei: order.salePriceLei != null ? Number(order.salePriceLei) : null,
     offerValidUntil: order.offerValidUntil,
     notes: order.notes,
+    saleDocumentId: order.saleDocumentId,
     createdAt: order.createdAt,
     deliveredAt: order.deliveredAt,
-  }));
+  };
+}
+
+export async function getExternalOrdersData(): Promise<ExternalOrdersData> {
+  const [activeOrders, archiveOrders, suppliers] = await Promise.all([
+    // Toate comenzile în lucru vin fără limită, ca să nu fie împinse afară de arhivă.
+    prisma.externalOrder.findMany({
+      where: { status: { notIn: [...FINAL_STATUSES] } },
+      include: { supplier: { select: { name: true } } },
+      orderBy: { number: "desc" },
+    }),
+    prisma.externalOrder.findMany({
+      where: { status: { in: [...FINAL_STATUSES] } },
+      include: { supplier: { select: { name: true } } },
+      orderBy: { number: "desc" },
+      take: 250,
+    }),
+    prisma.partner.findMany({
+      where: { kind: { in: ["SUPPLIER", "BOTH"] } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   return {
-    active: rows.filter((row) => !FINAL_STATUSES.includes(row.status)),
-    archive: rows.filter((row) => FINAL_STATUSES.includes(row.status)),
+    active: activeOrders.map(mapRow),
+    archive: archiveOrders.map(mapRow),
     suppliers,
   };
 }

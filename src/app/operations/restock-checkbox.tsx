@@ -39,6 +39,7 @@ export function RestockCheckbox({
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="warehouseId" value={warehouseId} />
       <CheckboxInput
+        kind={kind}
         label={label}
         onChecked={() => {
           formRef.current?.requestSubmit();
@@ -51,27 +52,29 @@ export function RestockCheckbox({
 
 function CheckboxInput({
   label,
+  kind,
   onChecked,
 }: {
   label: string;
+  kind: "delivered" | "unavailable" | "pending";
   onChecked: () => void;
 }) {
   const status = useFormStatus();
+  const toneCls =
+    kind === "unavailable"
+      ? "border-(--c-red-line) bg-(--c-surface) text-(--c-red) hover:bg-(--c-red-soft)"
+      : kind === "pending"
+        ? "border-(--c-accent-line) bg-(--c-surface) text-(--c-accent-strong) hover:bg-(--c-accent-soft)"
+        : "border-(--c-green-line) bg-(--c-surface) text-(--c-green) hover:bg-(--c-green-soft)";
 
   return (
-    <label className="inline-flex items-center justify-end gap-2 text-xs font-semibold text-(--c-ink-2)">
-      <input
-        aria-label={label}
-        className="size-4 rounded border-(--c-muted-2) accent-(--c-green)"
-        disabled={status.pending}
-        type="checkbox"
-        onChange={(event) => {
-          if (event.currentTarget.checked) {
-            onChecked();
-          }
-        }}
-      />
-      {status.pending ? "..." : label}
-    </label>
+    <button
+      type="button"
+      disabled={status.pending}
+      onClick={onChecked}
+      className={`button-secondary inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition ${toneCls} disabled:opacity-50`}
+    >
+      {status.pending ? "…" : label}
+    </button>
   );
 }

@@ -2,6 +2,7 @@ import { Download, FileText } from "lucide-react";
 import { productLineLabel, productLineSubtitle, type ProductLineInfo } from "@/lib/catalog/product-line-label";
 import type { VehicleFitmentInfo } from "@/lib/catalog/vehicle-label";
 import { COMPANY } from "@/lib/company";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 import type { OperationsData } from "@/lib/operations/queries";
 import type { SalePaymentMethodStatus } from "@/lib/operations/sale-payment-method";
 import { SalePaymentMethodBadge, SalePaymentMethodControl } from "@/app/operations/sale-payment-method-control";
@@ -205,9 +206,8 @@ export function toDocumentDetails(
  * (`<details>`, fără JavaScript) în loc să ocupe jumătate din bara vânzărilor.
  */
 export function SalesRegisterExport() {
-  const now = new Date();
-  const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const today = now.toISOString().slice(0, 10);
+  const today = formatDateInputValue(new Date());
+  const firstOfMonth = `${today.slice(0, 7)}-01`;
   const inputCls =
     "h-9 rounded-md border border-(--c-line) bg-(--c-surface) px-2 text-sm text-(--c-ink)";
   const buttonCls =
@@ -288,14 +288,35 @@ export function RecentDocumentsTable({
           <tbody>
             {documents.map((document) => {
               const docTotal = documentTotalLei(document);
+              const isTransferOrAdjustment = document.type === "ADJUSTMENT";
+              const totalUnits = document.lines.reduce((sum, line) => sum + Math.abs(line.quantity), 0);
               return (
               <tr key={document.id} className="motion-table-row border-t border-(--c-line-2) hover:bg-(--c-surface-2)">
                 <TableCell className="whitespace-nowrap">
                   <span className="block font-semibold">{formatDocumentType(document)} #{document.number}</span>
                   <span className="block text-xs text-(--c-muted)">{formatDate(document.documentDate)}</span>
-                  <span className="mt-1 block font-semibold tabular-nums lg:hidden">{formatMoney(docTotal)} lei</span>
+                  {document.partner?.name ? (
+                    <span className="mt-0.5 block max-w-48 truncate text-xs font-medium text-(--c-ink-2)" title={document.partner.name}>
+                      {document.partner.name}
+                    </span>
+                  ) : null}
+                  {document.externalNumber ? (
+                    <span className="block font-mono text-[11px] text-(--c-muted-2)">
+                      Fact. {document.externalNumber}
+                    </span>
+                  ) : null}
+                  {!isTransferOrAdjustment ? (
+                    <span className="mt-1 block font-semibold tabular-nums lg:hidden">{formatMoney(docTotal)} lei</span>
+                  ) : null}
                 </TableCell>
-                <TableCell secondary className="whitespace-nowrap">{document.warehouse.name}</TableCell>
+                <TableCell secondary className="whitespace-nowrap">
+                  <span className="block">{document.warehouse.name}</span>
+                  {isTransferOrAdjustment && document.notes ? (
+                    <span className="block max-w-44 truncate text-xs text-(--c-muted)" title={document.notes}>
+                      {document.notes}
+                    </span>
+                  ) : null}
+                </TableCell>
                 <TableCell>
                   {document.type === "SALE" ? (
                     <SaleLines lines={document.lines} />
@@ -303,9 +324,14 @@ export function RecentDocumentsTable({
                     <div className="grid gap-1">
                       {document.lines.map((line) => (
                         <span key={line.id}>
+                          {(line.product?.externalCode ?? line.externalCode) ? (
+                            <span className="mr-1.5 font-semibold text-(--c-ink)">
+                              {line.product?.externalCode ?? line.externalCode}
+                            </span>
+                          ) : null}
                           {line.product
                             ? line.product.description
-                            : `${line.externalCode ? `${line.externalCode} ` : ""}${line.externalName ?? "Piesă externă"}`}
+                            : `${line.externalName ?? "Piesă externă"}`}
                           <span className="tabular-nums text-(--c-muted)"> x{line.quantity}</span>
                           <VehicleSubline product={line.product} />
                         </span>
@@ -314,11 +340,19 @@ export function RecentDocumentsTable({
                   )}
                 </TableCell>
                 <TableCell align="center" className="whitespace-nowrap max-lg:hidden">
-                  <span className="block tabular-nums font-semibold">{formatMoney(docTotal)} lei</span>
-                  <span className="block text-xs text-(--c-muted)">
-                    {formatNumber(document.lines.reduce((sum, line) => sum + line.quantity, 0))} buc.
-                    {COMPANY.vatPayer ? ` · TVA ${formatMoney(docTotal / 6)}` : null}
-                  </span>
+                  {isTransferOrAdjustment ? (
+                    <span className="block tabular-nums font-semibold text-(--c-muted)">
+                      {formatNumber(totalUnits)} buc.
+                    </span>
+                  ) : (
+                    <>
+                      <span className="block tabular-nums font-semibold">{formatMoney(docTotal)} lei</span>
+                      <span className="block text-xs text-(--c-muted)">
+                        {formatNumber(totalUnits)} buc.
+                        {COMPANY.vatPayer ? ` · TVA ${formatMoney(docTotal / 6)}` : null}
+                      </span>
+                    </>
+                  )}
                 </TableCell>
                 {hasSales ? <TableCell align="center" secondary>
                   {document.type === "SALE" ? (
@@ -337,7 +371,7 @@ export function RecentDocumentsTable({
                         <DocumentRowActions
                           id={document.id}
                           title={`${formatDocumentType(document)} #${document.number}`}
-                          documentDate={document.documentDate.toISOString().slice(0, 10)}
+                          documentDate={formatDateInputValue(document.documentDate)}
                           documentType={document.type}
                           notes={document.notes ?? ""}
                           partnerId={document.partner?.id ?? ""}
@@ -346,6 +380,7 @@ export function RecentDocumentsTable({
                           warehouses={warehouses}
                           warehouseId={document.warehouseId}
                           lines={toDocLines(document)}
+                          discountPercent={document.discountPercent == null ? null : Number(document.discountPercent)}
                           isTransfer={Boolean(document.transferGroupId)}
                         />
                       </div>

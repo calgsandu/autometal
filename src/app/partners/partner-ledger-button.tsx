@@ -120,7 +120,7 @@ export function PartnerLedgerButton({
                       {entry.amountLei > 0 ? "+" : ""}
                       {money.format(entry.amountLei)}
                     </span>
-                    {entry.kind === "PAYMENT" ? (
+                    {entry.kind === "PAYMENT" && !entry.lockedByPaymentAccount ? (
                       <DeletePayment
                         id={entry.id}
                         onDeleted={() =>

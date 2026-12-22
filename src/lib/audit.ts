@@ -84,6 +84,10 @@ export function documentSnapshot(doc: {
   documentDate: Date;
   sourceDocumentId?: string | null;
   transferGroupId?: string | null;
+  paymentMethod?: string | null;
+  cashRegistered?: boolean | null;
+  externalNumber?: string | null;
+  discountPercent?: { toString(): string } | number | null;
   notes: string | null;
   totalLei: { toString(): string } | null;
   totalEuro: { toString(): string } | null;
@@ -106,6 +110,10 @@ export function documentSnapshot(doc: {
     documentDate: doc.documentDate.toISOString().slice(0, 10),
     sourceDocumentId: doc.sourceDocumentId ?? null,
     transferGroupId: doc.transferGroupId ?? null,
+    paymentMethod: doc.paymentMethod ?? null,
+    cashRegistered: doc.cashRegistered ?? null,
+    externalNumber: doc.externalNumber ?? null,
+    discountPercent: doc.discountPercent != null ? Number(doc.discountPercent) : null,
     notes: doc.notes,
     totalLei: doc.totalLei != null ? Number(doc.totalLei) : null,
     totalEuro: doc.totalEuro != null ? Number(doc.totalEuro) : null,
@@ -123,6 +131,8 @@ export function documentSnapshot(doc: {
           : null,
       quantity: line.quantity,
       price: Number(line.unitPriceEuro ?? line.unitCostLei ?? 0),
+      unitPriceEuro: line.unitPriceEuro != null ? Number(line.unitPriceEuro) : null,
+      unitCostLei: line.unitCostLei != null ? Number(line.unitCostLei) : null,
     })),
   };
 }

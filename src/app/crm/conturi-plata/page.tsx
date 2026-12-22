@@ -21,7 +21,7 @@ export default async function PaymentAccountsPage() {
     <>
       <CrmHeader section="conturi-plata" role={appUser.role}>
         <Suspense fallback={<ButtonSkeleton />}>
-          <HeaderAction dataPromise={dataPromise} />
+          <HeaderAction dataPromise={dataPromise} canModify={canModify} />
         </Suspense>
       </CrmHeader>
       <Suspense fallback={<WorkspaceSkeleton cards={4} rows={5} />}>
@@ -31,9 +31,21 @@ export default async function PaymentAccountsPage() {
   );
 }
 
-async function HeaderAction({ dataPromise }: { dataPromise: Promise<PaymentAccountsData> }) {
+async function HeaderAction({
+  dataPromise,
+  canModify,
+}: {
+  dataPromise: Promise<PaymentAccountsData>;
+  canModify: boolean;
+}) {
   const data = await dataPromise;
-  return <PaymentAccountDialog customers={data.customers} warehouses={data.warehouses} />;
+  return (
+    <PaymentAccountDialog
+      customers={data.customers}
+      warehouses={data.warehouses}
+      canCreateCustomer={canModify}
+    />
+  );
 }
 
 async function Loader({
