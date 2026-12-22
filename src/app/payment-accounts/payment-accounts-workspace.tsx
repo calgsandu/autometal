@@ -296,7 +296,7 @@ function reminderText(account: PaymentAccountsData["accounts"][number], daysUnti
     "Bună ziua!",
     `Vă reamintim de contul de plată nr. ${account.number} din ${date.format(new Date(account.issueDate))}, în sumă de ${money.format(Number(account.totalGross))} lei. ${term}`,
     "Dacă ați achitat deja, vă rugăm să ignorați acest mesaj. Mulțumim!",
-    "Nadin Auto",
+    "MetalAuto",
   ].join("\n");
 }
 

@@ -18,6 +18,9 @@ type CatalogDictionary = {
     brands: (count: number) => string;
     local: string;
     noPhoto: string;
+    price: (lei: number) => string;
+    call: string;
+    directions: string;
   };
   model: {
     categories: string;
@@ -78,7 +81,7 @@ type CatalogDictionary = {
     years: string;
     referenceImage: string;
     allPartsFor: (model: string) => string;
-    searchAnother: string;
+    pairPrice: (price: string) => string;
     otherPartsFor: string;
     part: string;
   };
@@ -99,6 +102,7 @@ type CatalogDictionary = {
     description: string;
     searchTitle: string;
     searchDescription: string;
+    carDescription: (car: string) => string;
   };
 };
 
@@ -107,7 +111,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     nav: { brands: "Mărci", categories: "Categorii", search: "Caută o piesă" },
     footer: {
       question: "Nu găsești piesa?",
-      answer: "Întreabă-ne direct.",
+      answer: "Sună-ne și îți spunem dacă o avem.",
       search: "Caută în catalog",
     },
     common: {
@@ -121,6 +125,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       brands: (count) => `${count} ${count === 1 ? "marcă" : "mărci"}`,
       local: "Producție locală",
       noPhoto: "Fără fotografie",
+      price: (lei) => `${catalogNumberFormat("ro").format(lei)} lei`,
+      call: "Sună",
+      directions: "Vezi pe hartă",
     },
     model: {
       categories: "Categorii de piese",
@@ -148,7 +155,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       quickSearch: "Căutate des:",
       explainer:
         "Fiecare piesă din catalog e legată de model și anii de fabricație — alegi mașina și vezi exact ce avem pentru ea.",
-      warehouseAlt: "Depozitul Nadin Auto",
+      warehouseAlt: "Depozitul MetalAuto",
       stats: {
         products: "repere în catalog",
         brands: "mărci auto",
@@ -184,7 +191,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       years: "Ani de fabricație",
       referenceImage: "Imagine de referință a categoriei",
       allPartsFor: (model) => `Toate piesele pentru ${model}`,
-      searchAnother: "Caută altă piesă",
+      pairPrice: (price) => `Perechea, stânga + dreapta: ${price}`,
       otherPartsFor: "Alte piese pentru",
       part: "piesă",
     },
@@ -201,18 +208,20 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Cod",
     },
     metadata: {
-      title: "Nadin Auto — Catalog piese de caroserie",
+      title: "MetalAuto — Catalog piese de caroserie",
       description:
-        "Catalog public Nadin Auto: piese de caroserie pentru 30 de mărci auto — praguri, aripi, panouri, faruri și multe altele.",
-      searchTitle: "Caută piese auto — Nadin Auto",
+        "Catalog public MetalAuto: piese de caroserie pentru 30 de mărci auto — praguri, aripi, panouri, faruri și multe altele.",
+      searchTitle: "Caută piese auto — MetalAuto",
       searchDescription: "Caută piese de caroserie după cod, denumire, marcă sau model.",
+      carDescription: (car) =>
+        `Praguri, aripi, arce și panouri pentru ${car}. Sună la magazinul din Chișinău.`,
     },
   },
   ru: {
     nav: { brands: "Марки", categories: "Категории", search: "Найти деталь" },
     footer: {
       question: "Не нашли нужную деталь?",
-      answer: "Свяжитесь с нами.",
+      answer: "Позвоните, и мы подскажем.",
       search: "Поиск по каталогу",
     },
     common: {
@@ -226,6 +235,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       brands: (count) => `${count} ${russianPlural(count, "марка", "марки", "марок")}`,
       local: "Местное производство",
       noPhoto: "Нет фото",
+      price: (lei) => `${catalogNumberFormat("ru").format(lei)} лей`,
+      call: "Позвонить",
+      directions: "Показать на карте",
     },
     model: {
       categories: "Категории деталей",
@@ -253,7 +265,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       quickSearch: "Часто ищут:",
       explainer:
         "Каждая деталь связана с моделью и годами выпуска — выберите автомобиль и сразу увидите подходящие позиции.",
-      warehouseAlt: "Склад Nadin Auto",
+      warehouseAlt: "Склад MetalAuto",
       stats: {
         products: "позиций в каталоге",
         brands: "автомобильных марок",
@@ -289,7 +301,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       years: "Годы выпуска",
       referenceImage: "Изображение категории",
       allPartsFor: (model) => `Все детали для ${model}`,
-      searchAnother: "Найти другую деталь",
+      pairPrice: (price) => `Пара, левая + правая: ${price}`,
       otherPartsFor: "Другие детали для",
       part: "деталь",
     },
@@ -306,11 +318,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Код",
     },
     metadata: {
-      title: "Nadin Auto — Каталог кузовных деталей",
+      title: "MetalAuto — Каталог кузовных деталей",
       description:
-        "Открытый каталог Nadin Auto: кузовные детали для автомобилей — пороги, крылья, панели, фары и многое другое.",
-      searchTitle: "Поиск автозапчастей — Nadin Auto",
+        "Открытый каталог MetalAuto: кузовные детали для автомобилей — пороги, крылья, панели, фары и многое другое.",
+      searchTitle: "Поиск автозапчастей — MetalAuto",
       searchDescription: "Поиск кузовных деталей по коду, названию, марке или модели.",
+      carDescription: (car) =>
+        `Пороги, крылья, арки и панели для ${car}. Звоните в магазин в Кишинёве.`,
     },
   },
 };

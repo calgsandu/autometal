@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, STORE } from "@/lib/company";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { LanguageSwitcher } from "./language-switcher";
@@ -37,12 +37,12 @@ export default async function VitrinaLayout({
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
             <Image
               src="/logo.png"
-              alt="Nadin Auto"
+              alt="MetalAuto"
               width={48}
               height={32}
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
-            <span className="whitespace-nowrap text-base font-medium">Nadin Auto</span>
+            <span className="whitespace-nowrap text-base font-medium">MetalAuto</span>
           </Link>
           <div className="hidden items-center gap-6 text-[15px] text-(--c-muted) sm:flex">
             <Link
@@ -59,6 +59,12 @@ export default async function VitrinaLayout({
             </Link>
           </div>
           <div className="flex items-center gap-4">
+            <a
+              href={STORE.phoneHref}
+              className="hidden whitespace-nowrap text-[15px] font-medium transition-colors hover:text-(--c-accent) md:block"
+            >
+              {STORE.phone}
+            </a>
             <Suspense fallback={null}>
               <LanguageSwitcher locale={locale} />
             </Suspense>
@@ -80,13 +86,30 @@ export default async function VitrinaLayout({
             {copy.footer.question} {copy.footer.answer}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
+            <a
+              href={STORE.phoneHref}
+              className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+            >
+              {copy.common.call} {STORE.phone}
+            </a>
             <Link
               href={catalogHref(locale, "/cauta")}
-              className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+              className="rounded-full border border-(--c-line-strong) bg-(--c-surface) px-6 py-3 text-sm font-medium transition-colors hover:bg-(--c-hover)"
             >
               {copy.footer.search}
             </Link>
           </div>
+          <p className="mt-6 text-[15px] text-(--c-muted)">
+            {STORE.street}, {STORE.city}.{" "}
+            <a
+              href={STORE.mapsUrl}
+              target="_blank"
+              rel="noopener"
+              className="whitespace-nowrap font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
+            >
+              {copy.common.directions}
+            </a>
+          </p>
           <div className="mt-16 flex flex-col gap-2 border-t border-(--c-line) pt-8 text-sm text-(--c-muted) md:flex-row md:items-center md:justify-between">
             <p>
               © {new Date().getFullYear()} {COMPANY.legalName}

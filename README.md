@@ -1,4 +1,4 @@
-# Nadin Auto
+# MetalAuto
 
 Internal CRM and public catalog for an auto parts business in Moldova. Covers the daily work of the shop: stock, sales, purchasing, documents and finance.
 

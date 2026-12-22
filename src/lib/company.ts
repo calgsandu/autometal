@@ -3,7 +3,7 @@
  * Completează IDNO/adresa reale înainte de a folosi documentele fiscal.
  */
 export const COMPANY = {
-  name: "NADIN AUTO",
+  name: "METALAUTO",
   legalName: "«NADIN AUTO» S.R.L.",
   idno: "1017600020085",
   vatCode: "0612067",
@@ -20,6 +20,18 @@ export const COMPANY = {
    * facturi, registru și UI — confirmă cu contabilul înainte de a schimba.
    */
   vatPayer: true,
+} as const;
+
+/**
+ * Magazinul, așa cum îl vede clientul (site și reclame). Separat de `COMPANY`:
+ * firma juridică și adresa ei rămân cele din acte.
+ */
+export const STORE = {
+  phone: "068 677 885",
+  phoneHref: "tel:+37368677885",
+  street: "Calea Orheiului 112, buticul 110A",
+  city: "Chișinău",
+  mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
 } as const;
 
 /**

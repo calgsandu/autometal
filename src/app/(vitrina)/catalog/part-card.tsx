@@ -5,7 +5,7 @@ import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n
 
 /**
  * Cardul unei piese din vitrină (model, căutare, „alte piese”). Toate cardurile
- * au aceeași formă — zonă de imagine fixă, apoi cod, denumire, compatibilitate —
+ * au aceeași formă — zonă de imagine fixă, apoi cod, denumire, compatibilitate, preț —
  * ca grila să stea dreaptă și când doar unele piese au poză. Fără etichete,
  * puncte sau contoare: doar textul de care are nevoie cumpărătorul.
  */
@@ -22,13 +22,15 @@ export function PartCard({
     description: string;
     isLocal: boolean;
     fitLabel?: string;
+    priceLei: number | null;
   };
   /** Rândul mic de sub denumire: compatibilitatea sau mașina + tipul. */
   meta?: string;
   priority?: boolean;
 }) {
-  const image = productImage(part.code);
+  const image = productImage(part.code, part.id);
   const subtitle = meta ?? part.fitLabel;
+  const copy = catalogCopy(locale).common;
 
   return (
     <Link
@@ -60,7 +62,12 @@ export function PartCard({
             <p className="line-clamp-1 text-[13px] text-(--c-muted-2)">{subtitle}</p>
           ) : null}
           {part.isLocal ? (
-            <p className="mt-1 text-[13px] text-(--c-muted)">{catalogCopy(locale).common.local}</p>
+            <p className="mt-1 text-[13px] text-(--c-muted)">{copy.local}</p>
+          ) : null}
+          {part.priceLei != null ? (
+            <p className="mt-2 text-[17px] font-semibold tabular-nums text-(--c-ink)">
+              {copy.price(part.priceLei)}
+            </p>
           ) : null}
         </div>
       </div>

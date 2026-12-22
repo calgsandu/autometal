@@ -2,6 +2,8 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/vitrina/slug";
 import { displayName } from "@/lib/vitrina/display-name";
+import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
+import { buildMatcher, fold, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
 import {
   catalogCopy,
   localizedValue,
@@ -252,6 +254,8 @@ export type PublicProduct = {
   description: string;
   isLocal: boolean;
   fitLabel: string;
+  /** Prețul de vânzare pe bucată, în lei; null = nu se afișează. */
+  priceLei: number | null;
 };
 
 type LocalizablePublicProductRow = {
@@ -260,8 +264,18 @@ type LocalizablePublicProductRow = {
   description: string;
   descriptionRu: string | null;
   isLocal: boolean;
+  salePriceLei: { toString(): string } | null;
   fitment: { label: string; labelRu: string | null };
 };
+
+/** Vitrina e doar catalog, fără prețuri. `true` le afișează din nou peste tot. */
+const SHOW_PRICES: boolean = false;
+
+function publicPrice(value: { toString(): string } | null) {
+  if (!SHOW_PRICES) return null;
+  const price = Number(value ?? 0);
+  return price > 0 ? price : null;
+}
 
 export function localizePublicProduct(
   product: LocalizablePublicProductRow,
@@ -270,9 +284,10 @@ export function localizePublicProduct(
   return {
     id: product.id,
     code: product.externalCode,
-    description: localizedValue(locale, product.description, product.descriptionRu),
+    description: partTitle(localizedValue(locale, product.description, product.descriptionRu), locale),
     isLocal: product.isLocal,
     fitLabel: localizedValue(locale, product.fitment.label, product.fitment.labelRu),
+    priceLei: publicPrice(product.salePriceLei),
   };
 }
 
@@ -332,7 +347,11 @@ export type ProductDetails = {
   isLocal: boolean;
   type: string;
   typeSource: string;
-  fitLabel: string;
+  /** Toate mașinile pe care se potrivește, dacă sunt mai multe decât cea principală. */
+  compatibility: string[];
+  priceLei: number | null;
+  /** Prețul pentru stânga + dreapta, când există și partea cealaltă. */
+  pairPriceLei: number | null;
   years: string | null;
   brand: { name: string; slug: string };
   model: { name: string; slug: string };
@@ -346,22 +365,51 @@ export const getProductDetails = cache(
       include: {
         type: true,
         fitment: { include: { carModel: { include: { brand: true } } } },
+        productFitments: {
+          include: { fitment: { include: { carModel: { include: { brand: true } } } } },
+        },
       },
     });
     if (!product) return null;
 
     const fitment = product.fitment;
     const carModel = fitment.carModel;
-    let years: string | null = null;
-    if (fitment.yearStart != null) {
-      const copy = catalogCopy(locale).common;
-      const to = fitment.yearOpenEnded
-        ? copy.present
-        : fitment.yearEnd != null
-          ? String(fitment.yearEnd)
-          : null;
-      years = to ? `${fitment.yearStart} – ${to}` : copy.fromYear(fitment.yearStart);
-    }
+    const copy = catalogCopy(locale).common;
+    const yearsOf = (entry: typeof fitment) => {
+      if (entry.yearStart == null) return null;
+      const to = entry.yearOpenEnded ? copy.present : entry.yearEnd;
+      return to != null ? `${entry.yearStart} – ${to}` : copy.fromYear(entry.yearStart);
+    };
+    const years = yearsOf(fitment);
+    const cars = new Set(
+      [fitment, ...product.productFitments.map((entry) => entry.fitment)].map((entry) =>
+        [
+          `${displayName(entry.carModel.brand.name)} ${displayName(entry.carModel.name)}`,
+          yearsOf(entry),
+        ]
+          .filter(Boolean)
+          .join(", "),
+      ),
+    );
+
+    const otherSide = (
+      await prisma.product.findMany({
+        where: { id: { not: product.id }, fitmentId: product.fitmentId, typeId: product.typeId },
+        select: { externalCode: true, description: true, salePriceLei: true },
+      })
+    ).find((entry) => isOtherSide(product, entry));
+    const priceLei = publicPrice(product.salePriceLei);
+    const otherPrice = publicPrice(otherSide?.salePriceLei ?? null);
+
+    const description = partTitle(
+      localizedValue(locale, product.description, product.descriptionRu),
+      locale,
+    );
+    // Notele repetă de obicei denumirea; rămân doar cele care spun ceva nou.
+    const notes = partTitle(
+      (locale === "ru" && product.notesRu?.trim()) || product.notes || "",
+      locale,
+    );
 
     const sameType = await prisma.product.findMany({
       where: {
@@ -396,15 +444,14 @@ export const getProductDetails = cache(
     return {
       id: product.id,
       code: product.externalCode,
-      description: localizedValue(locale, product.description, product.descriptionRu),
-      notes:
-        locale === "ru"
-          ? product.notesRu?.trim() || product.notes
-          : product.notes,
+      description,
+      notes: notes && !fold(description).includes(fold(notes)) ? notes : null,
+      priceLei,
+      pairPriceLei: priceLei != null && otherPrice != null ? priceLei + otherPrice : null,
       isLocal: product.isLocal,
       type: localizedValue(locale, product.type.name, product.type.nameRu),
       typeSource: product.type.name,
-      fitLabel: localizedValue(locale, fitment.label, fitment.labelRu),
+      compatibility: cars.size > 1 ? [...cars] : [],
       years,
       brand: { name: displayName(carModel.brand.name), slug: slugify(carModel.brand.name) },
       model: { name: displayName(carModel.name), slug: slugify(carModel.name) },
@@ -424,61 +471,82 @@ export type SearchHit = PublicProduct & {
   modelSlug: string;
 };
 
+// ponytail: indexul stă în memoria procesului, deci o piesă nouă apare în căutare
+// în cel mult 5 minute; peste ~20.000 de piese, trece pe unaccent + pg_trgm.
+const SEARCH_INDEX_TTL_MS = 5 * 60 * 1000;
+type SearchIndex = { id: string; entry: SearchEntry }[];
+let searchIndex: { expires: number; rows: Promise<SearchIndex> } | null = null;
+
+function getSearchIndex(): Promise<SearchIndex> {
+  if (!searchIndex || searchIndex.expires < Date.now()) {
+    const rows = loadSearchIndex();
+    const current = { expires: Date.now() + SEARCH_INDEX_TTL_MS, rows };
+    searchIndex = current;
+    // O citire eșuată nu rămâne în memorie: următoarea căutare încearcă din nou.
+    rows.catch(() => {
+      if (searchIndex === current) searchIndex = null;
+    });
+  }
+  return searchIndex.rows;
+}
+
+async function loadSearchIndex(): Promise<SearchIndex> {
+  const [products, fitments] = await Promise.all([
+    prisma.product.findMany({
+      select: {
+        id: true,
+        description: true,
+        descriptionRu: true,
+        externalCode: true,
+        fitmentId: true,
+        type: { select: { name: true, nameRu: true } },
+        productFitments: { select: { fitmentId: true } },
+      },
+      orderBy: { description: "asc" },
+    }),
+    prisma.vehicleFitment.findMany({
+      select: {
+        id: true,
+        label: true,
+        labelRu: true,
+        yearStart: true,
+        yearEnd: true,
+        yearOpenEnded: true,
+        carModel: { select: { name: true, brand: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  const byId = new Map(fitments.map((fitment) => [fitment.id, fitment]));
+  return products.map((product) => {
+    const cars = [product.fitmentId, ...product.productFitments.map((entry) => entry.fitmentId)]
+      .map((id) => byId.get(id))
+      .filter((fitment) => fitment != null);
+    const text = [
+      product.description,
+      product.descriptionRu ?? "",
+      product.type.name,
+      product.type.nameRu ?? "",
+      ...cars.flatMap((car) => [car.label, car.labelRu ?? "", car.carModel.name, car.carModel.brand.name]),
+    ];
+    return { id: product.id, entry: searchEntry(text, [product.externalCode], cars) };
+  });
+}
+
 export async function searchPublicProducts(
   query: string,
   locale: CatalogLocale = "ro",
 ): Promise<SearchHit[]> {
-  const terms = query.trim().split(/\s+/).filter((term) => term.length >= 2);
-  if (terms.length === 0) return [];
+  const matches = buildMatcher(query);
+  if (!matches) return [];
+  const ids = (await getSearchIndex())
+    .filter(({ entry }) => matches(entry))
+    .slice(0, 80)
+    .map(({ id }) => id);
+  if (ids.length === 0) return [];
   const products = await prisma.product.findMany({
-    where: {
-      AND: terms.map((term) => ({
-        OR: [
-          { description: { contains: term, mode: "insensitive" as const } },
-          { descriptionRu: { contains: term, mode: "insensitive" as const } },
-          { externalCode: { contains: term, mode: "insensitive" as const } },
-          { type: { name: { contains: term, mode: "insensitive" as const } } },
-          { type: { nameRu: { contains: term, mode: "insensitive" as const } } },
-          { fitment: { label: { contains: term, mode: "insensitive" as const } } },
-          { fitment: { labelRu: { contains: term, mode: "insensitive" as const } } },
-          {
-            fitment: {
-              carModel: { name: { contains: term, mode: "insensitive" as const } },
-            },
-          },
-          {
-            productFitments: {
-              some: {
-                fitment: {
-                  carModel: { name: { contains: term, mode: "insensitive" as const } },
-                },
-              },
-            },
-          },
-          {
-            fitment: {
-              carModel: {
-                brand: { name: { contains: term, mode: "insensitive" as const } },
-              },
-            },
-          },
-          {
-            productFitments: {
-              some: {
-                fitment: {
-                  carModel: {
-                    brand: { name: { contains: term, mode: "insensitive" as const } },
-                  },
-                },
-              },
-            },
-          },
-        ],
-      })),
-    },
+    where: { id: { in: ids } },
     include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
     orderBy: { description: "asc" },
-    take: 80,
   });
   return products.map((product) => ({
     ...localizePublicProduct(product, locale),

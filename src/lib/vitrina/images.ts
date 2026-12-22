@@ -5,8 +5,7 @@ import { slugify } from "@/lib/vitrina/slug";
 /**
  * Imagini reale per produs: pune fișiere în public/produse/ numite după codul
  * piesei trecut prin slugify (ex. "P11323 1" -> p11323-1.jpg). Suportă
- * webp/jpg/png. Sursa oficială: pachetul foto B2B Polcar (nu se scrape-uiește
- * catalogul lor — e protejat cu Turnstile și e copyright).
+ * webp/jpg/png. Codurile P = Potrykus (poze din catalogul lor PDF 2022/08).
  */
 const PRODUCT_DIR = path.join(process.cwd(), "public", "produse");
 
@@ -24,12 +23,16 @@ function productFiles(): Set<string> {
   return fileCache;
 }
 
-export function productImage(code: string | null): string | null {
-  if (!code) return null;
-  const base = slugify(code);
-  if (!base) return null;
-  for (const ext of ["webp", "jpg", "png"]) {
-    if (productFiles().has(`${base}.${ext}`)) return `/produse/${base}.${ext}`;
+/**
+ * Poza numită după id-ul produsului (cel din adresa paginii) are prioritate:
+ * pentru piese fără cod sau coduri care dau același slug ("P74011-1M" / "P74011 1M").
+ */
+export function productImage(code: string | null, id?: string): string | null {
+  for (const base of [id, slugify(code ?? "")]) {
+    if (!base) continue;
+    for (const ext of ["webp", "jpg", "png"]) {
+      if (productFiles().has(`${base}.${ext}`)) return `/produse/${base}.${ext}`;
+    }
   }
   return null;
 }

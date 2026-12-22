@@ -7,10 +7,13 @@ import { Reveal, StaggerGroup } from "../../motion";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { STORE } from "@/lib/company";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 
 export const revalidate = 3600;
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export async function generateMetadata({
   params,
@@ -20,10 +23,18 @@ export async function generateMetadata({
   const [{ id }, locale] = await Promise.all([params, getRequestCatalogLocale()]);
   const product = await getProductDetails(id, locale);
   if (!product) return {};
+  const copy = catalogCopy(locale);
   const suffix = `/piesa/${id}`;
   return {
-    title: `${product.description} — Nadin Auto`,
-    description: `${product.brand.name} ${product.model.name}, ${product.fitLabel}, cod ${product.code ?? product.type}`,
+    title: `${product.description}, ${product.brand.name} ${product.model.name} — MetalAuto`,
+    description: [
+      `${product.brand.name} ${product.model.name}`,
+      product.years,
+      product.code ? `${copy.product.code} ${product.code}` : product.type,
+      product.priceLei != null ? copy.common.price(product.priceLei) : null,
+    ]
+      .filter(Boolean)
+      .join(", "),
     alternates: {
       canonical: catalogHref(locale, suffix),
       languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
@@ -41,19 +52,47 @@ export default async function ProductPage({
   const product = await getProductDetails(id, locale);
   if (!product) notFound();
 
-  const realImage = productImage(product.code);
+  const realImage = productImage(product.code, product.id);
   const modelHref = catalogHref(locale, `/${product.brand.slug}/${product.model.slug}`);
 
   const specs: [string, ReactNode][] = [
     [copy.product.car, `${product.brand.name} ${product.model.name}`],
     [copy.product.years, product.years ?? copy.common.allYears],
-    [copy.product.compatibility, product.fitLabel],
     [copy.product.category, product.type],
   ];
+  if (product.compatibility.length > 0) {
+    specs.push([
+      copy.product.compatibility,
+      product.compatibility.map((car) => (
+        <span key={car} className="block">
+          {car}
+        </span>
+      )),
+    ]);
+  }
   if (product.notes) specs.push([copy.product.notes, product.notes]);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: `${product.description}, ${product.brand.name} ${product.model.name}`,
+    category: product.type,
+    ...(product.code ? { sku: product.code } : {}),
+    ...(realImage ? { image: new URL(realImage, siteUrl).toString() } : {}),
+    ...(product.priceLei != null
+      ? { offers: { "@type": "Offer", price: product.priceLei, priceCurrency: "MDL" } }
+      : {}),
+  };
 
   return (
     <>
+      {product.priceLei != null ? (
+        <script
+          type="application/ld+json"
+          // `<` scăpat: denumirile vin din baza de date.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        />
+      ) : null}
       <section className="mx-auto max-w-6xl px-6 pb-16 pt-28 md:pt-32">
         <Reveal>
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-(--c-muted)">
@@ -105,6 +144,19 @@ export default async function ProductPage({
               <p className="mt-1 text-[15px] text-(--c-muted)">{copy.common.local}</p>
             ) : null}
 
+            {product.priceLei != null ? (
+              <div className="mt-6">
+                <p className="text-[2rem] font-semibold leading-none tracking-tight tabular-nums">
+                  {copy.common.price(product.priceLei)}
+                </p>
+                {product.pairPriceLei != null ? (
+                  <p className="mt-2 text-[15px] text-(--c-muted)">
+                    {copy.product.pairPrice(copy.common.price(product.pairPriceLei))}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <dl className="mt-6 divide-y divide-(--c-line) rounded-[1.25rem] border border-(--c-line) bg-(--c-surface) text-[15px]">
               {specs.map(([label, value]) => (
                 <div key={label} className="flex justify-between gap-6 px-5 py-3.5">
@@ -115,19 +167,30 @@ export default async function ProductPage({
             </dl>
 
             <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href={STORE.phoneHref}
+                className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+              >
+                {copy.common.call} {STORE.phone}
+              </a>
               <Link
                 href={modelHref}
-                className="rounded-full bg-(--c-accent) px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-(--c-accent-hover)"
+                className="rounded-full border border-(--c-line-strong) bg-(--c-surface) px-6 py-3 text-sm font-medium transition-colors hover:bg-(--c-hover)"
               >
                 {copy.product.allPartsFor(product.model.name)}
               </Link>
-              <Link
-                href={catalogHref(locale, "/cauta")}
-                className="rounded-full border border-(--c-line-strong) bg-(--c-surface) px-6 py-3 text-sm font-medium transition-colors hover:bg-(--c-hover)"
-              >
-                {copy.product.searchAnother}
-              </Link>
             </div>
+            <p className="mt-5 text-[15px] text-(--c-muted)">
+              {STORE.street}, {STORE.city}.{" "}
+              <a
+                href={STORE.mapsUrl}
+                target="_blank"
+                rel="noopener"
+                className="whitespace-nowrap font-medium text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
+              >
+                {copy.common.directions}
+              </a>
+            </p>
           </Reveal>
         </div>
       </section>

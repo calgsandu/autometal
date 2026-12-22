@@ -7,6 +7,7 @@ const row = {
   description: "Prag stânga",
   descriptionRu: "Левый порог",
   isLocal: false,
+  salePriceLei: "700.00",
   fitment: { label: "toți anii", labelRu: "все годы" },
 };
 
@@ -17,5 +18,7 @@ assert.equal(
 );
 assert.equal(localizePublicProduct(row, "ro").fitLabel, "toți anii");
 assert.equal(localizePublicProduct(row, "ru").fitLabel, "все годы");
+// Vitrina e catalog: prețul din CRM nu trebuie să ajungă pe site.
+assert.equal(localizePublicProduct(row, "ro").priceLei, null);
 
 console.log("localized catalog data tests passed");

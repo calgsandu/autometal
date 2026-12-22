@@ -28,7 +28,8 @@ export async function generateMetadata({
   if (!brand) return {};
   const suffix = `/${brandSlug}`;
   return {
-    title: locale === "ru" ? `${brand.name}: кузовные детали — Nadin Auto` : `${brand.name}: piese de caroserie — Nadin Auto`,
+    title: locale === "ru" ? `${brand.name}: кузовные детали — MetalAuto` : `${brand.name}: piese de caroserie — MetalAuto`,
+    description: catalogCopy(locale).metadata.carDescription(brand.name),
     alternates: {
       canonical: catalogHref(locale, suffix),
       languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },

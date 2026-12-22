@@ -149,13 +149,13 @@ function customerUpdateMessage(order: ExternalOrderRow): { label: string; text: 
     const total = order.salePriceLei != null ? ` (${formatMoney(order.salePriceLei * order.quantity)} lei)` : "";
     return {
       label: "Anunță că a sosit",
-      text: `Bună ziua, ${order.customerName}!\nPiesa comandată (${order.productName} ×${order.quantity}${total}) a sosit și poate fi ridicată de la Nadin Auto. Vă așteptăm!`,
+      text: `Bună ziua, ${order.customerName}!\nPiesa comandată (${order.productName} ×${order.quantity}${total}) a sosit și poate fi ridicată de la MetalAuto. Vă așteptăm!`,
     };
   }
   if (order.status === "OFERTAT" && order.salePriceLei != null) {
     return {
       label: "Trimite oferta",
-      text: `Bună ziua, ${order.customerName}!\nOferta Nadin Auto pentru ${order.productName} (×${order.quantity}): ${formatMoney(order.salePriceLei)} lei / buc.${order.offerValidUntil ? ` Oferta este valabilă până la ${formatDate(order.offerValidUntil)}.` : ""} Așteptăm confirmarea dvs.!`,
+      text: `Bună ziua, ${order.customerName}!\nOferta MetalAuto pentru ${order.productName} (×${order.quantity}): ${formatMoney(order.salePriceLei)} lei / buc.${order.offerValidUntil ? ` Oferta este valabilă până la ${formatDate(order.offerValidUntil)}.` : ""} Așteptăm confirmarea dvs.!`,
     };
   }
   return null;

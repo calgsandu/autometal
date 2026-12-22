@@ -28,8 +28,9 @@ export async function generateMetadata({
   const suffix = `/${brand}/${model}`;
   return {
     title: locale === "ru"
-      ? `${data.brand.name} ${data.model.name}: детали — Nadin Auto`
-      : `${data.brand.name} ${data.model.name}: piese — Nadin Auto`,
+      ? `${data.brand.name} ${data.model.name}: детали — MetalAuto`
+      : `${data.brand.name} ${data.model.name}: piese — MetalAuto`,
+    description: catalogCopy(locale).metadata.carDescription(`${data.brand.name} ${data.model.name}`),
     alternates: {
       canonical: catalogHref(locale, suffix),
       languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
