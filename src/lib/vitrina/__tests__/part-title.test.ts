@@ -7,6 +7,7 @@ assert.equal(partTitle("Порог 4/5 дверей R", "ru"), "Порог 4/5 �
 assert.equal(partTitle("Prag / element reparație / L==R"), "Prag, element reparație, stânga sau dreapta");
 assert.equal(partTitle("Carenaje față 1set==2buc L++R"), "Carenaje față set 2 buc stânga + dreapta");
 assert.equal(partTitle("Arca aripă spate 4/5uși SDN==HB L"), "Arca aripă spate 4/5 uși SDN/HB stânga");
+assert.equal(partTitle("Scară++++prag interior ușă față L"), "Scară + prag interior ușă față stânga");
 // Notele interne nu ajung la client.
 assert.equal(partTitle("Carenaj spate L / nu mai comandăm /"), "Carenaj spate stânga");
 assert.equal(partTitle("Prag 4/5uși L / 2buc 15 euro /"), "Prag 4/5 uși stânga");

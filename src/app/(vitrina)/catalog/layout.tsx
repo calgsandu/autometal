@@ -1,11 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { IBM_Plex_Sans } from "next/font/google";
-import { COMPANY, STORE } from "@/lib/company";
+import { COMPANY } from "@/lib/company";
+import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { pageMetadata } from "@/lib/vitrina/seo";
+import { storeNode, websiteNode } from "@/lib/vitrina/structured-data";
+import { JsonLd } from "./json-ld";
 import { LanguageSwitcher } from "./language-switcher";
 
 // O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
@@ -16,17 +20,12 @@ const font = IBM_Plex_Sans({
   axes: ["wdth"],
 });
 
+export const viewport: Viewport = { themeColor: "#ffffff" };
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestCatalogLocale();
-  const copy = catalogCopy(locale).metadata;
-  return {
-    title: copy.title,
-    description: copy.description,
-    alternates: {
-      canonical: catalogHref(locale),
-      languages: { ro: catalogHref("ro"), ru: catalogHref("ru") },
-    },
-  };
+  const { title, description } = catalogCopy(locale).metadata;
+  return pageMetadata({ locale, title, description });
 }
 
 export default async function VitrinaLayout({
@@ -34,11 +33,25 @@ export default async function VitrinaLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getRequestCatalogLocale();
   const copy = catalogCopy(locale);
+  const pages = [
+    { name: copy.nav.categories, suffix: "/categorii" },
+    { name: copy.info.faq, suffix: "/intrebari" },
+    { name: copy.info.contact, suffix: "/contacte" },
+    { name: copy.info.privacy, suffix: "/confidentialitate" },
+    { name: copy.info.terms, suffix: "/termeni" },
+  ];
   return (
     <div
       lang={locale}
       className={`vitrina ${font.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
+      <JsonLd nodes={[storeNode(locale), websiteNode(locale)]} />
+      <a
+        href="#continut"
+        className="fixed left-3 top-3 z-[60] -translate-y-24 rounded-lg bg-(--c-accent) px-5 py-3 font-semibold text-white focus:translate-y-0"
+      >
+        {copy.nav.skip}
+      </a>
       <header className="fixed inset-x-0 top-0 z-50 bg-white">
         <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
@@ -71,12 +84,16 @@ export default async function VitrinaLayout({
               {copy.nav.shop}
             </Link>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <a
               href={STORE.phoneHref}
-              className="hidden whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) lg:block"
+              aria-label={`${copy.common.call} ${STORE.phone}`}
+              className="grid size-10 place-items-center whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) lg:block lg:size-auto"
             >
-              {STORE.phone}
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 lg:hidden" fill="currentColor">
+                <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.58 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z" />
+              </svg>
+              <span className="hidden lg:inline">{STORE.phone}</span>
             </a>
             <Suspense fallback={null}>
               <LanguageSwitcher locale={locale} />
@@ -91,7 +108,9 @@ export default async function VitrinaLayout({
         </nav>
       </header>
 
-      <main className="w-full max-w-full overflow-x-clip">{children}</main>
+      <main id="continut" className="w-full max-w-full overflow-x-clip">
+        {children}
+      </main>
 
       <footer className="v-blue bg-(--c-deep) text-white">
         <div className="mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-8 md:pt-24">
@@ -111,7 +130,21 @@ export default async function VitrinaLayout({
               {copy.footer.search}
             </Link>
           </div>
-          <div className="mt-10 flex flex-col gap-2 border-t border-white/25 pt-6 text-base text-white/80 md:mt-24 md:flex-row md:items-center md:justify-between">
+          <nav
+            aria-label={copy.footer.pages}
+            className="mt-10 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/25 pt-6 font-medium md:mt-24"
+          >
+            {pages.map((page) => (
+              <Link
+                key={page.suffix}
+                href={catalogHref(locale, page.suffix)}
+                className="text-white/90 transition-colors hover:text-white hover:underline hover:underline-offset-4"
+              >
+                {page.name}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-6 flex flex-col gap-2 text-base text-white/80 md:flex-row md:items-center md:justify-between">
             <p>
               © {new Date().getFullYear()} {COMPANY.legalName}
             </p>
@@ -122,7 +155,7 @@ export default async function VitrinaLayout({
               href="https://tasta.dev"
               className="group inline-flex items-center gap-1.5 transition-colors hover:text-white"
             >
-              <span>Aplicație de</span>
+              <span>{copy.footer.credit}</span>
               <svg
                 width="15"
                 height="15"

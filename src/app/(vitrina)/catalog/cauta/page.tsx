@@ -8,29 +8,32 @@ import { PartCard } from "../part-card";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { pageMetadata } from "@/lib/vitrina/seo";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getRequestCatalogLocale();
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}): Promise<Metadata> {
+  const [{ q }, locale] = await Promise.all([searchParams, getRequestCatalogLocale()]);
   const copy = catalogCopy(locale).metadata;
-  const suffix = "/cauta";
-  return {
+  return pageMetadata({
+    locale,
+    suffix: "/cauta",
     title: copy.searchTitle,
     description: copy.searchDescription,
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
-  };
+    index: !q,
+  });
 }
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; toate?: string }>;
+  searchParams: Promise<{ q?: string }>;
 }) {
-  const [{ q, toate }, locale] = await Promise.all([
+  const [{ q }, locale] = await Promise.all([
     searchParams,
     getRequestCatalogLocale(),
   ]);
@@ -41,7 +44,7 @@ export default async function SearchPage({
   const showroom = hits.length === 0 ? await getShowroomData(locale) : null;
 
   const chip = (type: { name: string; slug: string }) => (
-    <Link key={type.slug} href={`${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(type.name)}`} className="v-chip">
+    <Link key={type.slug} href={catalogHref(locale, `/categorii/${type.slug}`)} className="v-chip">
       {type.name}
     </Link>
   );
@@ -82,13 +85,12 @@ export default async function SearchPage({
         <div className="mt-9 space-y-9 md:mt-14 md:space-y-14">
           <div>
             <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryCategory}</h2>
-            <div className="mt-4 flex flex-wrap gap-2 md:mt-5">{showroom.types.slice(0, 12).map(chip)}</div>
-            <details open={toate !== undefined} className="group mt-2">
-              <summary className="v-chip v-chip-dark w-fit cursor-pointer group-open:hidden! [&::-webkit-details-marker]:hidden">
+            <div className="mt-4 flex flex-wrap gap-2 md:mt-5">
+              {showroom.types.slice(0, 12).map(chip)}
+              <Link href={catalogHref(locale, "/categorii")} className="v-chip v-chip-dark">
                 {copy.common.allCategories}
-              </summary>
-              <div className="flex flex-wrap gap-2">{showroom.types.slice(12).map(chip)}</div>
-            </details>
+              </Link>
+            </div>
           </div>
           <div>
             <h2 className="v-display text-2xl leading-none md:text-4xl">{copy.search.tryBrand}</h2>

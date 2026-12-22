@@ -6,7 +6,12 @@ import { brandLogo, modelImage } from "@/lib/vitrina/images";
 import { StaggerGroup } from "../motion";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { brandMeta, carName, stockLead } from "@/lib/vitrina/phrases";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { pageMetadata } from "@/lib/vitrina/seo";
+import { collectionNode } from "@/lib/vitrina/structured-data";
+import { JsonLd } from "../json-ld";
+import { Trail } from "../trail";
 
 export const revalidate = 3600;
 
@@ -26,15 +31,11 @@ export async function generateMetadata({
   ]);
   const brand = await getBrandData(brandSlug, locale);
   if (!brand) return {};
-  const suffix = `/${brandSlug}`;
-  return {
-    title: locale === "ru" ? `${brand.name}: кузовные детали — Autometal` : `${brand.name}: piese de caroserie — Autometal`,
-    description: catalogCopy(locale).metadata.carDescription(brand.name),
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
-  };
+  return pageMetadata({
+    locale,
+    suffix: `/${brandSlug}`,
+    ...brandMeta(locale, { car: carName(brand), count: brand.productCount, types: brand.types }),
+  });
 }
 
 export default async function BrandPage({
@@ -48,25 +49,38 @@ export default async function BrandPage({
   ]);
   const copy = catalogCopy(locale);
   const brand = await getBrandData(brandSlug, locale);
-  if (!brand || brand.models.length === 0) notFound();
+  if (!brand) notFound();
 
+  const suffix = `/${brand.slug}`;
   const logo = brandLogo(brand.slug);
+  const lead = stockLead(locale, { car: carName(brand), count: brand.productCount, types: brand.types });
 
   return (
     <>
+      <JsonLd
+        nodes={[
+          collectionNode({
+            locale,
+            suffix,
+            name: brand.name,
+            description: lead,
+            items: brand.models.map((model) => ({
+              name: carName(brand, model) ?? model.name,
+              suffix: `${suffix}/${model.slug}`,
+            })),
+          }),
+        ]}
+      />
       <section className="bg-white">
         <div className="mx-auto max-w-7xl px-5 pb-6 pt-20 sm:px-8 md:pb-12 md:pt-32">
-          <nav aria-label="Breadcrumb" className="text-(--c-muted)">
-            <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
-              {copy.common.catalog}
-            </Link>
-          </nav>
+          <Trail locale={locale} crumbs={[{ name: brand.name, suffix }]} />
           <div className="mt-3 flex items-center justify-between gap-6">
             <h1 className="v-display min-w-0 text-[clamp(2.3rem,7vw,6rem)] leading-[0.95]">{brand.name}</h1>
             {logo ? (
               <Image src={logo} alt="" width={224} height={160} className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
             ) : null}
           </div>
+          <p className="mt-3 max-w-3xl text-pretty text-lg leading-snug md:mt-5 md:text-2xl">{lead}</p>
         </div>
       </section>
 
@@ -107,9 +121,11 @@ export default async function BrandPage({
                   <p className="v-display text-lg leading-[1.05] transition-colors group-hover:text-(--c-accent) md:text-3xl">
                     {model.name}
                   </p>
-                  <p className="mt-1 text-(--c-muted) max-md:text-sm">
-                    {model.years ?? copy.common.allYears}
-                  </p>
+                  {carName(brand) ? (
+                    <p className="mt-1 text-(--c-muted) max-md:text-sm">
+                      {model.years ?? copy.common.allYears}
+                    </p>
+                  ) : null}
                 </div>
               </Link>
             );

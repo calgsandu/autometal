@@ -12,6 +12,7 @@ import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import { Exploded, type CategoryItem } from "./exploded";
 import { Garage, type GarageVehicle } from "./garage";
+import { MAIN_TYPES } from "./main-types";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
 import { Strip } from "./strip";
@@ -21,18 +22,6 @@ import { Wall, type WallGroup } from "./wall";
 import { Years, type YearModel } from "./years";
 
 export const revalidate = 3600;
-
-/** Categoriile principale: numele din baza de date și piesa decupată care le reprezintă. */
-const MAIN_TYPES: { type: string; slug: string }[] = [
-  { type: "Panou", slug: "p41711-1w" },
-  { type: "Arcă", slug: "p45113-1" },
-  { type: "Aripă", slug: "p41723-1d" },
-  { type: "Prag", slug: "p14902-1" },
-  { type: "Podea", slug: "p13735-1z" },
-  { type: "Prag + arcă", slug: "p23536-1" },
-  { type: "Scară", slug: "p23522-3" },
-  { type: "Jgheab", slug: "p14971-1" },
-];
 
 const FIRST_YEAR = 1980;
 
@@ -62,12 +51,11 @@ export default async function CatalogPage() {
     }),
   })).filter((vehicle) => vehicle.parts.length > 0);
 
-  const searchHref = (query: string) =>
-    `${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(query)}`;
+  const typeHref = (type: { slug: string }) => catalogHref(locale, `/categorii/${type.slug}`);
   const categories: CategoryItem[] = MAIN_TYPES.flatMap(({ type: sourceName, ...item }) => {
     const type = types.find((entry) => entry.sourceName === sourceName);
     return type
-      ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: searchHref(type.name) }]
+      ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: typeHref(type) }]
       : [];
   });
   const wall: WallGroup[] = SHELF_GROUPS.flatMap(({ id, at, outline, model, type: sourceName, codes }) => {
@@ -79,8 +67,9 @@ export default async function CatalogPage() {
       // La grupurile unei mașini, mașina scrie deja în titlu.
       return part && image ? [{ ...part, car: model ? null : part.car, code, image }] : [];
     });
-    if (!name || !parts.length) return [];
-    return [{ id, at, outline, name, parts, href: model ? catalogHref(locale, model.path) : searchHref(name) }];
+    const href = model ? catalogHref(locale, model.path) : type ? typeHref(type) : null;
+    if (!name || !href || !parts.length) return [];
+    return [{ id, at, outline, name, parts, href }];
   });
   const mainNames = new Set(MAIN_TYPES.map((item) => item.type));
   const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 8);
@@ -118,13 +107,13 @@ export default async function CatalogPage() {
         >
           {otherTypes.map((type) => (
             <li key={type.slug} className="shrink-0">
-              <Link href={searchHref(type.name)} className="v-chip">
+              <Link href={typeHref(type)} className="v-chip">
                 {type.name}
               </Link>
             </li>
           ))}
           <li className="shrink-0">
-            <Link href={catalogHref(locale, "/cauta?toate")} className="v-chip v-chip-dark">
+            <Link href={catalogHref(locale, "/categorii")} className="v-chip v-chip-dark">
               {copy.common.allCategories}
             </Link>
           </li>

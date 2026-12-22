@@ -1,11 +1,9 @@
 /**
- * Feedback la navigare, cât timp layoutul cerut încă își face treaba pe
- * server. Layoutul CRM așteaptă sesiunea și contorul de aprobări ÎNAINTE de a
- * randa ceva, iar `crm/loading.tsx` nu acoperă asta: un `loading.tsx` acoperă
- * copiii segmentului, nu layoutul din același folder. Fără ăsta, click pe CRM
- * lăsa ecranul vechi înghețat până răspundea serverul.
+ * Feedback la navigare, cât timp serverul verifică sesiunea. Nu e `loading.tsx` în
+ * rădăcină dinadins: ar trimite „200 OK” înainte să știm dacă pagina există, iar
+ * catalogul ar răspunde la fel și pentru piesele șterse, și pentru `/`.
  */
-export default function Loading() {
+export function PageLoading() {
   return (
     <div aria-busy="true" aria-live="polite" className="min-h-[100dvh] bg-(--c-hover)">
       <span className="sr-only">Se încarcă</span>

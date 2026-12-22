@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { StatusLink, StatusScreen } from "@/app/components/status-screen";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, message } = catalogCopy(await getRequestCatalogLocale()).notFound;
+  return { title: `${title} — Autometal`, description: message, alternates: {} };
+}
 
 /**
  * 404-ul vitrinei: aici ajung linkurile către o piesă/marcă scoasă din catalog,

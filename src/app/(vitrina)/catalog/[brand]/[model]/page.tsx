@@ -8,11 +8,13 @@ import { StaggerGroup } from "../../motion";
 import { PartCard } from "../../part-card";
 import { Strip } from "../../strip";
 import type { Metadata } from "next";
-import {
-  catalogCopy,
-  catalogHref,
-} from "@/lib/vitrina/i18n";
+import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { brandMeta, carName, modelMeta, stockLead } from "@/lib/vitrina/phrases";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { pageMetadata } from "@/lib/vitrina/seo";
+import { collectionNode } from "@/lib/vitrina/structured-data";
+import { JsonLd } from "../../json-ld";
+import { Trail } from "../../trail";
 
 export const revalidate = 3600;
 
@@ -27,17 +29,20 @@ export async function generateMetadata({
   ]);
   const data = await getModelData(brand, model, locale);
   if (!data) return {};
-  const suffix = `/${brand}/${model}`;
-  return {
-    title: locale === "ru"
-      ? `${data.brand.name} ${data.model.name}: детали — Autometal`
-      : `${data.brand.name} ${data.model.name}: piese — Autometal`,
-    description: catalogCopy(locale).metadata.carDescription(`${data.brand.name} ${data.model.name}`),
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
-  };
+  const { car, stock } = describe(data);
+  return pageMetadata({
+    locale,
+    suffix: `/${brand}/${model}`,
+    ...(car
+      ? modelMeta(locale, { ...stock, car, years: data.model.years })
+      : { ...brandMeta(locale, stock), title: `${data.model.name} — Autometal` }),
+    image: modelImage(brand, model),
+  });
+}
+
+function describe({ brand, model, groups, productCount }: NonNullable<Awaited<ReturnType<typeof getModelData>>>) {
+  const car = carName(brand, model);
+  return { car, stock: { car, count: productCount, types: groups.map((group) => group.sourceName) } };
 }
 
 export default async function ModelPage({
@@ -58,12 +63,16 @@ export default async function ModelPage({
     getModelData(brandSlug, modelSlug, locale),
   ]);
   if (!data) notFound();
+  const { car, stock } = describe(data);
+  const name = car ?? data.model.name;
+  const lead = stockLead(locale, stock);
+  const suffix = `/${data.brand.slug}/${data.model.slug}`;
 
   // Un tip necunoscut în URL (link vechi) arată toate piesele, nu o pagină goală.
   const selected = data.groups.filter((group) => group.slug === tip);
   const activeGroups = selected.length > 0 ? selected : data.groups;
   const photo = modelImage(data.brand.slug, data.model.slug);
-  const base = catalogHref(locale, `/${data.brand.slug}/${data.model.slug}`);
+  const base = catalogHref(locale, suffix);
   const hrefFor = (nextTip: string | null) =>
     nextTip ? `${base}?tip=${encodeURIComponent(nextTip)}` : base;
   const activeTip = selected.length > 0 ? tip : undefined;
@@ -78,33 +87,41 @@ export default async function ModelPage({
 
   return (
     <>
+      <JsonLd
+        nodes={[
+          collectionNode({
+            locale,
+            suffix,
+            name,
+            description: lead,
+            items: data.groups.flatMap((group) =>
+              group.products.map((product) => ({ name: product.description, suffix: `/piesa/${product.id}` })),
+            ),
+          }),
+        ]}
+      />
       <section className="bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-[1.15fr_1fr] items-center gap-4 px-5 pb-5 pt-18 sm:px-8 md:gap-10 md:pb-12 md:pt-28">
-          <div className="only:col-span-full">
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-(--c-muted)">
-              <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
-                {copy.common.catalog}
-              </Link>
-              <span aria-hidden className="text-(--c-faint)">/</span>
-              <Link
-                href={catalogHref(locale, `/${data.brand.slug}`)}
-                className="transition-colors hover:text-(--c-ink)"
-              >
-                {data.brand.name}
-              </Link>
-            </nav>
-            <h1 className="v-display mt-2 text-[clamp(1.95rem,5.6vw,5rem)] leading-[0.98] md:mt-3">
-              {data.brand.name} {data.model.name}
-            </h1>
-            <p className="mt-2 text-lg text-(--c-muted) md:mt-3 md:text-xl">
-              {data.model.years ?? copy.common.allYears}
-            </p>
+          <div className={photo ? undefined : "col-span-full"}>
+            <Trail
+              locale={locale}
+              crumbs={[
+                { name: data.brand.name, suffix: `/${data.brand.slug}` },
+                { name: data.model.name, suffix },
+              ]}
+            />
+            <h1 className="v-display mt-2 text-[clamp(1.95rem,5.6vw,5rem)] leading-[0.98] md:mt-3">{name}</h1>
+            {car ? (
+              <p className="mt-2 text-lg text-(--c-muted) md:mt-3 md:text-xl">
+                {data.model.years ?? copy.common.allYears}
+              </p>
+            ) : null}
           </div>
           {photo ? (
             <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-(--c-surface-2)">
               <Image
                 src={photo}
-                alt={`${data.brand.name} ${data.model.name}`}
+                alt={name}
                 fill
                 priority
                 sizes="45vw"
@@ -112,6 +129,7 @@ export default async function ModelPage({
               />
             </div>
           ) : null}
+          <p className="col-span-full max-w-3xl text-pretty text-lg leading-snug md:text-2xl">{lead}</p>
         </div>
       </section>
 

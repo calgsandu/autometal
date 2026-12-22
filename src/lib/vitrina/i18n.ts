@@ -1,7 +1,7 @@
 export type CatalogLocale = "ro" | "ru";
 
 type CatalogDictionary = {
-  nav: { brands: string; categories: string; shop: string; search: string };
+  nav: { brands: string; categories: string; shop: string; search: string; skip: string };
   garage: {
     title: string;
     lead: string;
@@ -48,6 +48,33 @@ type CatalogDictionary = {
     question: string;
     answer: string;
     search: string;
+    /** Linkurile de jos, spre paginile de informații. */
+    pages: string;
+    credit: string;
+  };
+  info: {
+    contact: string;
+    contactLead: string;
+    contactDescription: string;
+    company: string;
+    legalName: string;
+    vat: string;
+    legalAddress: string;
+    phone: string;
+    email: string;
+    hours: string;
+    faq: string;
+    faqLead: string;
+    faqDescription: string;
+    privacy: string;
+    terms: string;
+    updated: (date: string) => string;
+  };
+  categories: {
+    title: string;
+    lead: string;
+    description: string;
+    cars: string;
   };
   common: {
     catalog: string;
@@ -110,6 +137,7 @@ type CatalogDictionary = {
     pairPrice: (price: string) => string;
     otherPartsFor: string;
     part: string;
+    askPrice: string;
   };
   notFound: {
     title: string;
@@ -128,13 +156,12 @@ type CatalogDictionary = {
     description: string;
     searchTitle: string;
     searchDescription: string;
-    carDescription: (car: string) => string;
   };
 };
 
 const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
   ro: {
-    nav: { brands: "Mărci", categories: "Categorii", shop: "Magazinul", search: "Caută o piesă" },
+    nav: { brands: "Mărci", categories: "Categorii", shop: "Magazinul", search: "Caută o piesă", skip: "Sari la conținut" },
     garage: {
       title: "Ți-a ruginit mașina?",
       lead: "Avem piese noi de caroserie pentru ea.",
@@ -183,6 +210,35 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       question: "Nu găsești piesa?",
       answer: "Sună-ne și îți spunem dacă o avem.",
       search: "Caută în catalog",
+      pages: "Informații",
+      credit: "Aplicație de",
+    },
+    info: {
+      contact: "Contacte",
+      contactLead: "Sună-ne sau vino la magazin.",
+      contactDescription:
+        "Magazinul Autometal din Chișinău: Calea Orheiului 112, buticele 110A și 514, piața Autovaz. Telefon, hartă și datele firmei.",
+      company: "Datele firmei",
+      legalName: "Denumirea juridică",
+      vat: "Cod TVA",
+      legalAddress: "Adresa juridică",
+      phone: "Telefon",
+      email: "E-mail",
+      hours: "Program",
+      faq: "Întrebări frecvente",
+      faqLead: "Ce ne întreabă clienții înainte să vină după piesă.",
+      faqDescription:
+        "Ce piese de caroserie vinde Autometal, pentru ce mașini, cum afli prețul și stocul, cum verifici dacă piesa se potrivește și unde e magazinul din Chișinău.",
+      privacy: "Confidențialitate",
+      terms: "Termeni",
+      updated: (date) => `Actualizat pe ${date}`,
+    },
+    categories: {
+      title: "Categorii de piese",
+      lead: "Alege piesa, apoi mașina.",
+      description:
+        "Toate categoriile de piese auto de la Autometal, Chișinău: praguri, panouri, arce, aripi, carenaje, stopuri, semnalizatoare și altele.",
+      cars: "Alege mașina",
     },
     common: {
       catalog: "Catalog",
@@ -247,6 +303,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       pairPrice: (price) => `Perechea, stânga + dreapta: ${price}`,
       otherPartsFor: "Alte piese pentru",
       part: "piesă",
+      askPrice: "Prețul și stocul ți le spunem la telefon.",
     },
     notFound: {
       title: "Piesa nu mai e aici",
@@ -261,17 +318,15 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Cod",
     },
     metadata: {
-      title: "Autometal — Catalog piese de caroserie",
+      title: "Piese de caroserie auto în Chișinău — Autometal",
       description:
-        "Catalog public Autometal: piese de caroserie pentru 30 de mărci auto — praguri, aripi, panouri, faruri și multe altele.",
+        "Praguri, panouri, arce și aripi noi pentru Mercedes-Benz, Volkswagen, Ford, Opel și alte mărci. Caută piesa după mașină sau cod. Magazin în Chișinău, telefon 068 677 885.",
       searchTitle: "Caută piese auto — Autometal",
       searchDescription: "Caută piese de caroserie după cod, denumire, marcă sau model.",
-      carDescription: (car) =>
-        `Praguri, aripi, arce și panouri pentru ${car}. Sună la magazinul din Chișinău.`,
     },
   },
   ru: {
-    nav: { brands: "Марки", categories: "Категории", shop: "Магазин", search: "Найти деталь" },
+    nav: { brands: "Марки", categories: "Категории", shop: "Магазин", search: "Найти деталь", skip: "Перейти к содержанию" },
     garage: {
       title: "Машина заржавела?",
       lead: "У нас есть для неё новые кузовные детали.",
@@ -318,6 +373,35 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       question: "Не нашли нужную деталь?",
       answer: "Позвоните, и мы подскажем.",
       search: "Поиск по каталогу",
+      pages: "Информация",
+      credit: "Разработано в",
+    },
+    info: {
+      contact: "Контакты",
+      contactLead: "Позвоните или приезжайте в магазин.",
+      contactDescription:
+        "Магазин Autometal в Кишинёве: Calea Orheiului 112, бутики 110A и 514, рынок Autovaz. Телефон, карта и данные компании.",
+      company: "Данные компании",
+      legalName: "Юридическое название",
+      vat: "Код НДС",
+      legalAddress: "Юридический адрес",
+      phone: "Телефон",
+      email: "E-mail",
+      hours: "Часы работы",
+      faq: "Частые вопросы",
+      faqLead: "Что спрашивают покупатели, прежде чем приехать за деталью.",
+      faqDescription:
+        "Какие кузовные детали продаёт Autometal и для каких машин, как узнать цену и наличие, как проверить, что деталь подойдёт, и где магазин в Кишинёве.",
+      privacy: "Конфиденциальность",
+      terms: "Условия",
+      updated: (date) => `Обновлено ${date}`,
+    },
+    categories: {
+      title: "Категории деталей",
+      lead: "Выберите деталь, затем автомобиль.",
+      description:
+        "Все категории автодеталей Autometal в Кишинёве: пороги, панели, арки, крылья, подкрылки, фонари, указатели поворота и другие.",
+      cars: "Выберите автомобиль",
     },
     common: {
       catalog: "Каталог",
@@ -382,6 +466,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       pairPrice: (price) => `Пара, левая + правая: ${price}`,
       otherPartsFor: "Другие детали для",
       part: "деталь",
+      askPrice: "Цену и наличие подскажем по телефону.",
     },
     notFound: {
       title: "Этой детали здесь больше нет",
@@ -396,13 +481,11 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Код",
     },
     metadata: {
-      title: "Autometal — Каталог кузовных деталей",
+      title: "Кузовные детали в Кишинёве — Autometal",
       description:
-        "Открытый каталог Autometal: кузовные детали для автомобилей — пороги, крылья, панели, фары и многое другое.",
+        "Новые пороги, панели, арки и крылья для Mercedes-Benz, Volkswagen, Ford, Opel и других марок. Поиск по автомобилю или коду. Магазин в Кишинёве, телефон 068 677 885.",
       searchTitle: "Поиск автозапчастей — Autometal",
       searchDescription: "Поиск кузовных деталей по коду, названию, марке или модели.",
-      carDescription: (car) =>
-        `Пороги, крылья, арки и панели для ${car}. Звоните в магазин в Кишинёве.`,
     },
   },
 };

@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { CATALOG_TAG } from "@/lib/vitrina/catalog-cache";
 import {
   parseFitment,
   parseModel,
@@ -45,6 +46,7 @@ function id(formData: FormData) {
 }
 
 function done(message: string, created?: { id: string; name: string }): AdminActionState {
+  updateTag(CATALOG_TAG);
   revalidatePath("/crm", "layout");
   return { ok: true, message, created };
 }

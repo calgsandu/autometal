@@ -5,6 +5,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { CATALOG_TAG } from "@/lib/vitrina/catalog-cache";
 import { PHOTOS_TAG, removePhoto, savePhoto } from "@/lib/vitrina/photos";
 import { logAudit, logAuditRequired } from "@/lib/audit";
 import { computeSalePrice } from "@/lib/catalog/pricing";
@@ -112,6 +113,7 @@ export async function createProductAction(
       });
     });
 
+    updateTag(CATALOG_TAG);
     revalidatePath("/crm", "layout");
     return {
       ok: true,
@@ -223,6 +225,7 @@ export async function updateProductAction(
       });
     });
 
+    updateTag(CATALOG_TAG);
     revalidatePath("/crm", "layout");
     return { ok: true, message: "Produsul a fost salvat." };
   } catch (error) {
@@ -272,6 +275,7 @@ export async function deleteProductAction(
     // Fără produs, poza lui n-ar mai fi văzută de nimeni; ștergerea ei nu blochează.
     await removePhoto(productId).catch(() => {});
     updateTag(PHOTOS_TAG);
+    updateTag(CATALOG_TAG);
 
     revalidatePath("/crm", "layout");
     return { ok: true, message: "Produsul a fost șters." };

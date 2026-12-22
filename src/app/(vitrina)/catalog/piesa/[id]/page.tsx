@@ -1,19 +1,22 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { getProductDetails } from "@/lib/vitrina/queries";
+import { getProductDetails, type ProductDetails } from "@/lib/vitrina/queries";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { StaggerGroup } from "../../motion";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { STORE } from "@/lib/company";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { STORE } from "@/lib/store";
+import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { carName, partMeta, partName } from "@/lib/vitrina/phrases";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { pageMetadata } from "@/lib/vitrina/seo";
+import { partNodes } from "@/lib/vitrina/structured-data";
+import { JsonLd } from "../../json-ld";
+import { Trail } from "../../trail";
 
 export const revalidate = 3600;
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export async function generateMetadata({
   params,
@@ -23,22 +26,21 @@ export async function generateMetadata({
   const [{ id }, locale] = await Promise.all([params, getRequestCatalogLocale()]);
   const product = await getProductDetails(id, locale);
   if (!product) return {};
-  const copy = catalogCopy(locale);
-  const suffix = `/piesa/${id}`;
+  return pageMetadata({
+    locale,
+    suffix: `/piesa/${id}`,
+    ...partMeta(locale, describe(product, locale)),
+    image: (await getPhotoOf())(product),
+  });
+}
+
+function describe(product: ProductDetails, locale: CatalogLocale) {
   return {
-    title: `${product.description}, ${product.brand.name} ${product.model.name} — Autometal`,
-    description: [
-      `${product.brand.name} ${product.model.name}`,
-      product.years,
-      product.code ? `${copy.product.code} ${product.code}` : product.type,
-      product.priceLei != null ? copy.common.price(product.priceLei) : null,
-    ]
-      .filter(Boolean)
-      .join(", "),
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
+    description: product.description,
+    car: carName(product.brand, product.model),
+    years: product.years,
+    code: product.code,
+    price: product.priceLei != null ? catalogCopy(locale).common.price(product.priceLei) : null,
   };
 }
 
@@ -55,11 +57,12 @@ export default async function ProductPage({
   const realImage = (await getPhotoOf())(product);
   const modelHref = catalogHref(locale, `/${product.brand.slug}/${product.model.slug}`);
 
-  const specs: [string, ReactNode][] = [
-    [copy.product.car, `${product.brand.name} ${product.model.name}`],
-    [copy.product.years, product.years ?? copy.common.allYears],
-    [copy.product.category, product.type],
-  ];
+  const car = carName(product.brand, product.model);
+  const specs: [string, ReactNode][] = [];
+  if (car) {
+    specs.push([copy.product.car, car], [copy.product.years, product.years ?? copy.common.allYears]);
+  }
+  specs.push([copy.product.category, product.type]);
   if (product.compatibility.length > 0) {
     specs.push([
       copy.product.compatibility,
@@ -72,44 +75,32 @@ export default async function ProductPage({
   }
   if (product.notes) specs.push([copy.product.notes, product.notes]);
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: `${product.description}, ${product.brand.name} ${product.model.name}`,
-    category: product.type,
-    ...(product.code ? { sku: product.code } : {}),
-    ...(realImage ? { image: new URL(realImage, siteUrl).toString() } : {}),
-    ...(product.priceLei != null
-      ? { offers: { "@type": "Offer", price: product.priceLei, priceCurrency: "MDL" } }
-      : {}),
-  };
+  const suffix = `/piesa/${product.id}`;
+  const words = describe(product, locale);
 
   return (
     <>
-      {product.priceLei != null ? (
-        <script
-          type="application/ld+json"
-          // `<` scăpat: denumirile vin din baza de date.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-        />
-      ) : null}
+      <JsonLd
+        nodes={partNodes({
+          locale,
+          suffix,
+          name: partName(words),
+          description: partMeta(locale, words).description,
+          category: product.type,
+          code: product.code,
+          image: realImage,
+          priceLei: product.priceLei,
+        })}
+      />
       <section className="mx-auto max-w-7xl px-5 pb-16 pt-24 sm:px-8 md:pb-24 md:pt-28">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-(--c-muted)">
-          <Link href={catalogHref(locale)} className="transition-colors hover:text-(--c-ink)">
-            {copy.common.catalog}
-          </Link>
-          <span aria-hidden className="text-(--c-faint)">/</span>
-          <Link
-            href={catalogHref(locale, `/${product.brand.slug}`)}
-            className="transition-colors hover:text-(--c-ink)"
-          >
-            {product.brand.name}
-          </Link>
-          <span aria-hidden className="text-(--c-faint)">/</span>
-          <Link href={modelHref} className="transition-colors hover:text-(--c-ink)">
-            {product.model.name}
-          </Link>
-        </nav>
+        <Trail
+          locale={locale}
+          crumbs={[
+            { name: product.brand.name, suffix: `/${product.brand.slug}` },
+            { name: product.model.name, suffix: `/${product.brand.slug}/${product.model.slug}` },
+            { name: product.description, suffix },
+          ]}
+        />
 
         <div className="mt-5 grid grid-cols-1 gap-5 md:mt-8 md:gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
           {/* Poza atârnă pe aceeași șină ca piesele de pe prima pagină. */}
@@ -166,7 +157,8 @@ export default async function ProductPage({
               ))}
             </dl>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-4">
+            {product.priceLei == null ? <p className="mt-6 text-lg">{copy.product.askPrice}</p> : null}
+            <div className="mt-4 flex flex-wrap items-center gap-x-7 gap-y-4">
               <a
                 href={STORE.phoneHref}
                 className="v-display whitespace-nowrap rounded-lg bg-(--c-accent) px-5 py-3.5 text-xl leading-none text-white md:px-7 md:py-4 md:text-2xl transition-colors hover:bg-(--c-accent-hover)"
@@ -190,7 +182,7 @@ export default async function ProductPage({
         <section className="mx-auto max-w-7xl px-5 pb-12 sm:px-8 md:pb-28">
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3">
             <h2 className="v-display text-[1.75rem] leading-none md:text-5xl">
-              {copy.product.otherPartsFor} {product.brand.name} {product.model.name}
+              {car ? `${copy.product.otherPartsFor} ${car}` : copy.product.related}
             </h2>
             <Link
               href={modelHref}

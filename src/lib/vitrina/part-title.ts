@@ -27,6 +27,8 @@ export function partTitle(raw: string, locale: CatalogLocale = "ro"): string {
         .replace(/(^|\s)L\+\+?R(?=\s|$)/, `$1${side.both}`)
         .replace(/(^|\s)([LR])(?=\s|$)/, (_, space: string, letter: "L" | "R") => space + side[letter])
         .replace(/==/g, "/")
+        // „Scară++++prag interior” → „Scară + prag interior”.
+        .replace(/\s*\+{2,}\s*/g, " + ")
         .replace(/(\d)(uși|ușă|buc)/g, "$1 $2"),
     )
     .join(", ");

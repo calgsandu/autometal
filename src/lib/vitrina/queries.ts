@@ -1,5 +1,5 @@
-import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { catalogQuery } from "@/lib/vitrina/catalog-cache";
 import { slugify } from "@/lib/vitrina/slug";
 import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
@@ -32,7 +32,7 @@ export type ShowroomData = {
   types: ShowroomType[];
 };
 
-export const getShowroomData = cache(async (locale: CatalogLocale = "ro"): Promise<ShowroomData> => {
+export const getShowroomData = catalogQuery("showroom", async (locale: CatalogLocale): Promise<ShowroomData> => {
   const [brandRows, typeRows, productCount, modelCount] = await Promise.all([
     prisma.$queryRaw<
       { id: string; name: string; models: bigint; products: bigint }[]
@@ -86,7 +86,7 @@ export const getShowroomData = cache(async (locale: CatalogLocale = "ro"): Promi
 });
 
 /** Piesele alese de mână pentru prima pagină, după codul lor din catalog. */
-export const getPartsByCode = cache(async (codes: string[], locale: CatalogLocale = "ro") => {
+const loadPartsByCode = catalogQuery("parts-by-code", async (codes: string[], locale: CatalogLocale) => {
   const rows = await prisma.product.findMany({
     where: { externalCode: { in: codes } },
     select: {
@@ -97,20 +97,21 @@ export const getPartsByCode = cache(async (codes: string[], locale: CatalogLocal
       fitment: { select: { carModel: { select: { name: true, brand: { select: { name: true } } } } } },
     },
   });
-  return new Map(
-    rows.map((row) => [
-      row.externalCode!,
-      {
-        id: row.id,
-        title: partTitle(localizedValue(locale, row.description, row.descriptionRu), locale),
-        car: `${displayName(row.fitment.carModel.brand.name)} ${displayName(row.fitment.carModel.name)}`,
-      },
-    ]),
-  );
+  return rows.map((row) => ({
+    code: row.externalCode!,
+    id: row.id,
+    title: partTitle(localizedValue(locale, row.description, row.descriptionRu), locale),
+    car: `${displayName(row.fitment.carModel.brand.name)} ${displayName(row.fitment.carModel.name)}`,
+  }));
 });
 
+export async function getPartsByCode(codes: string[], locale: CatalogLocale) {
+  const parts = await loadPartsByCode(codes, locale);
+  return new Map(parts.map(({ code, ...part }) => [code, part]));
+}
+
 /** Anii de fabricație ai fiecărui model cu piese, cele cu mai multe piese primele. */
-export const getModelYears = cache(async () => {
+export const getModelYears = catalogQuery("model-years", async () => {
   const rows = await prisma.$queryRaw<
     { brand: string; model: string; y0: number; y1: number | null; open: boolean }[]
   >`
@@ -143,7 +144,7 @@ export type VehicleIndexBrand = {
 };
 
 /** Mărcile și modelele care au piese, pentru selectorul „Marcă → Model” din hero. */
-export const getVehicleIndex = cache(async (): Promise<VehicleIndexBrand[]> => {
+export const getVehicleIndex = catalogQuery("vehicle-index", async (): Promise<VehicleIndexBrand[]> => {
   const rows = await prisma.$queryRaw<{ brand: string; model: string }[]>`
     SELECT DISTINCT b.name AS brand, cm.name AS model
     FROM "CarModel" cm
@@ -174,25 +175,38 @@ export type BrandModel = {
   years: string | null;
 };
 
-export const getBrandData = cache(async (brandSlug: string, locale: CatalogLocale = "ro") => {
+export const getBrandData = catalogQuery("brand", async (brandSlug: string, locale: CatalogLocale) => {
   const brands = await prisma.brand.findMany({ select: { id: true, name: true } });
   const brand = brands.find((entry) => slugify(entry.name) === brandSlug);
   if (!brand) return null;
 
-  const models = await prisma.carModel.findMany({
-    where: { brandId: brand.id },
-    include: {
-      fitments: {
-        select: {
-          yearStart: true,
-          yearEnd: true,
-          yearOpenEnded: true,
-          productFitments: { select: { productId: true } },
+  const [models, types] = await Promise.all([
+    prisma.carModel.findMany({
+      where: { brandId: brand.id },
+      include: {
+        fitments: {
+          select: {
+            yearStart: true,
+            yearEnd: true,
+            yearOpenEnded: true,
+            productFitments: { select: { productId: true } },
+          },
         },
       },
-    },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { name: "asc" },
+    }),
+    prisma.$queryRaw<{ name: string; products: number }[]>`
+      SELECT t.name, COUNT(DISTINCT p.id)::int AS products
+      FROM "ProductType" t
+      JOIN "Product" p ON p."typeId" = t.id
+      JOIN "ProductFitment" pf ON pf."productId" = p.id
+      JOIN "VehicleFitment" vf ON vf.id = pf."fitmentId"
+      JOIN "CarModel" cm ON cm.id = vf."carModelId"
+      WHERE cm."brandId" = ${brand.id}
+      GROUP BY t.name
+      ORDER BY products DESC, t.name ASC
+    `,
+  ]);
 
   const entries: BrandModel[] = models
     .map((model) => {
@@ -224,7 +238,17 @@ export const getBrandData = cache(async (brandSlug: string, locale: CatalogLocal
     .filter((entry) => entry.productCount > 0)
     .sort((a, b) => b.productCount - a.productCount || a.name.localeCompare(b.name));
 
-  return { name: displayName(brand.name), slug: brandSlug, models: entries };
+  // O marcă fără piese nu are pagină.
+  if (entries.length === 0) return null;
+  return {
+    name: displayName(brand.name),
+    slug: brandSlug,
+    models: entries,
+    /** O piesă are o singură categorie, deci suma nu numără nimic de două ori. */
+    productCount: types.reduce((sum, type) => sum + type.products, 0),
+    /** Categoriile din baza de date, cele cu mai multe piese primele. */
+    types: types.map((type) => type.name),
+  };
 });
 
 export type PublicProduct = {
@@ -248,7 +272,7 @@ type LocalizablePublicProductRow = {
 };
 
 /** Vitrina e doar catalog, fără prețuri. `true` le afișează din nou peste tot. */
-const SHOW_PRICES: boolean = false;
+export const SHOW_PRICES: boolean = false;
 
 function publicPrice(value: { toString(): string } | null) {
   if (!SHOW_PRICES) return null;
@@ -270,10 +294,11 @@ export function localizePublicProduct(
   };
 }
 
-export type ModelTypeGroup = { type: string; slug: string; products: PublicProduct[] };
+export type ModelTypeGroup = { type: string; sourceName: string; slug: string; products: PublicProduct[] };
 
-export const getModelData = cache(
-  async (brandSlug: string, modelSlug: string, locale: CatalogLocale = "ro") => {
+export const getModelData = catalogQuery(
+  "model",
+  async (brandSlug: string, modelSlug: string, locale: CatalogLocale) => {
     const brand = await getBrandData(brandSlug, locale);
     if (!brand) return null;
     const modelEntry = brand.models.find((model) => model.slug === modelSlug);
@@ -296,6 +321,7 @@ export const getModelData = cache(
       if (!groups.has(key)) {
         groups.set(key, {
           type: localizedValue(locale, key, product.type.nameRu),
+          sourceName: key,
           slug: slugify(key),
           products: [],
         });
@@ -311,6 +337,7 @@ export const getModelData = cache(
     return {
       brand: { name: brand.name, slug: brandSlug },
       model: { name: modelEntry.name, slug: modelSlug, years: modelEntry.years },
+      productCount: products.length,
       groups: [...groups.values()].sort(
         (a, b) => b.products.length - a.products.length,
       ),
@@ -337,8 +364,9 @@ export type ProductDetails = {
   related: (PublicProduct & { type: string })[];
 };
 
-export const getProductDetails = cache(
-  async (id: string, locale: CatalogLocale = "ro"): Promise<ProductDetails | null> => {
+export const getProductDetails = catalogQuery(
+  "product",
+  async (id: string, locale: CatalogLocale): Promise<ProductDetails | null> => {
     const product = await prisma.product.findUnique({
       where: { id },
       include: {
@@ -442,6 +470,48 @@ export const getProductDetails = cache(
   },
 );
 
+export type TypeBrand = { name: string; slug: string; models: { name: string; slug: string }[] };
+
+/** Până aici, pagina unei categorii arată și piesele, nu doar mașinile. */
+const TYPE_PARTS_LIMIT = 60;
+
+/** O categorie: mașinile pentru care avem piese de felul ei, cele cu mai multe piese primele. */
+export const getTypeData = catalogQuery("type", async (typeSlug: string, locale: CatalogLocale) => {
+  const type = (await getShowroomData(locale)).types.find((entry) => entry.slug === typeSlug);
+  if (!type) return null;
+
+  const [rows, products] = await Promise.all([
+    prisma.$queryRaw<{ brand: string; model: string }[]>`
+      SELECT b.name AS brand, cm.name AS model
+      FROM "ProductType" t
+      JOIN "Product" p ON p."typeId" = t.id
+      JOIN "ProductFitment" pf ON pf."productId" = p.id
+      JOIN "VehicleFitment" vf ON vf.id = pf."fitmentId"
+      JOIN "CarModel" cm ON cm.id = vf."carModelId"
+      JOIN "Brand" b ON b.id = cm."brandId"
+      WHERE t.name = ${type.sourceName}
+      GROUP BY b.name, cm.name
+      ORDER BY SUM(COUNT(DISTINCT p.id)) OVER (PARTITION BY b.name) DESC, b.name ASC,
+        COUNT(DISTINCT p.id) DESC, cm.name ASC
+    `,
+    type.count > TYPE_PARTS_LIMIT
+      ? []
+      : prisma.product.findMany({
+          where: { type: { name: type.sourceName } },
+          include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
+          orderBy: { description: "asc" },
+        }),
+  ]);
+
+  const brands = new Map<string, TypeBrand>();
+  for (const row of rows) {
+    const slug = slugify(row.brand);
+    if (!brands.has(slug)) brands.set(slug, { name: displayName(row.brand), slug, models: [] });
+    brands.get(slug)!.models.push({ name: displayName(row.model), slug: slugify(row.model) });
+  }
+  return { ...type, brands: [...brands.values()], parts: products.map((row) => searchHit(row, locale)) };
+});
+
 export type SearchHit = PublicProduct & {
   type: string;
   brand: string;
@@ -449,6 +519,26 @@ export type SearchHit = PublicProduct & {
   model: string;
   modelSlug: string;
 };
+
+type HitRow = Omit<LocalizablePublicProductRow, "fitment"> & {
+  type: { name: string; nameRu: string | null };
+  fitment: LocalizablePublicProductRow["fitment"] & {
+    carModel: { name: string; brand: { name: string } };
+  };
+};
+
+/** O piesă cu mașina ei principală, pentru listele amestecate: căutare, categorie. */
+function searchHit(product: HitRow, locale: CatalogLocale): SearchHit {
+  const { carModel } = product.fitment;
+  return {
+    ...localizePublicProduct(product, locale),
+    type: localizedValue(locale, product.type.name, product.type.nameRu),
+    brand: displayName(carModel.brand.name),
+    brandSlug: slugify(carModel.brand.name),
+    model: displayName(carModel.name),
+    modelSlug: slugify(carModel.name),
+  };
+}
 
 // ponytail: indexul stă în memoria procesului, deci o piesă nouă apare în căutare
 // în cel mult 5 minute; peste ~20.000 de piese, trece pe unaccent + pg_trgm.
@@ -530,12 +620,5 @@ export async function searchPublicProducts(
     include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
   });
   products.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  return products.map((product) => ({
-    ...localizePublicProduct(product, locale),
-    type: localizedValue(locale, product.type.name, product.type.nameRu),
-    brand: displayName(product.fitment.carModel.brand.name),
-    brandSlug: slugify(product.fitment.carModel.brand.name),
-    model: displayName(product.fitment.carModel.name),
-    modelSlug: slugify(product.fitment.carModel.name),
-  }));
+  return products.map((product) => searchHit(product, locale));
 }

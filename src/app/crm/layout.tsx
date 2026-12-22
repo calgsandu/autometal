@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { PageLoading } from "@/app/components/page-loading";
 import { getAuthAccessState } from "@/lib/auth/two-factor/access-state";
 import { getPendingApprovalCount } from "@/lib/audit/queries";
 import { prisma } from "@/lib/prisma";
@@ -16,13 +18,24 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
+ * Sesiunea și contoarele se citesc înainte de orice randare; `crm/loading.tsx` nu
+ * acoperă asta, pentru că e sub layout. Fără Suspense aici, click pe CRM lasă
+ * ecranul vechi înghețat până răspunde serverul.
+ */
+export default function CrmLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <CrmShell>{children}</CrmShell>
+    </Suspense>
+  );
+}
+
+/**
  * Shell-ul CRM-ului: nav + contorul de aprobări. Layout-ul supraviețuiește
  * navigării între secțiuni, deci ambele se încarcă o singură dată per sesiune
  * de navigare, nu la fiecare schimbare de tab.
  */
-export default async function CrmLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+async function CrmShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const authState = await getAuthAccessState();
   if (authState.kind === "UNAUTHENTICATED") redirect("/auth/sign-in");
   if (authState.kind !== "AUTHENTICATED") redirect("/auth/2fa/continue");

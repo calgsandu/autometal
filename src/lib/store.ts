@@ -1,0 +1,24 @@
+export type StoreHours = {
+  days: ("Mo" | "Tu" | "We" | "Th" | "Fr" | "Sa" | "Su")[];
+  label: { ro: string; ru: string };
+  opens: string;
+  closes: string;
+};
+
+/**
+ * Magazinul, așa cum îl vede clientul (site și reclame). Stă în alt fișier decât
+ * `COMPANY` dinadins: ce importă o componentă din browser ajunge întreg în
+ * JavaScript-ul public, iar acolo nu are ce căuta contul bancar al firmei.
+ */
+export const STORE = {
+  phone: "068 677 885",
+  phoneHref: "tel:+37368677885",
+  /** Adresa de e-mail pentru clienți; null = nu apare nicăieri pe site. */
+  email: null as string | null,
+  /**
+   * Programul, rând cu rând. Cât timp e gol, site-ul nu afișează niciun program.
+   * Ex.: { days: ["Mo", "Tu", "We", "Th", "Fr"], label: { ro: "Luni–vineri", ru: "Пн–пт" }, opens: "08:00", closes: "17:00" }
+   */
+  hours: [] as StoreHours[],
+  mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
+};

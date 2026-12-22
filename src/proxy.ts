@@ -13,6 +13,10 @@ const authMiddleware = (request: NextRequest) =>
 
 export default function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  // „/ru” scris de mână: catalogul în rusă, nu pagina de autentificare.
+  if (pathname === "/ru") {
+    return NextResponse.redirect(new URL(`/ru/catalog${request.nextUrl.search}`, request.url), 308);
+  }
   const isPublicCatalog =
     pathname === "/catalog" ||
     pathname.startsWith("/catalog/") ||
@@ -57,6 +61,6 @@ export const config = {
     // `opengraph-image` trebuie să rămână public: cardul de link e cerut de
     // WhatsApp/Facebook fără cookie, iar în spatele gardei primeau un 307 spre
     // sign-in și linkul apărea fără imagine.
-    "/((?!$|api/auth|auth|catalog|ru/catalog|robots.txt|sitemap.xml|opengraph-image|twitter-image|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!$|api/auth|auth|catalog|ru/catalog|robots.txt|sitemap.xml|llms.txt|opengraph-image|twitter-image|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

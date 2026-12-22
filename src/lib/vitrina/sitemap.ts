@@ -1,57 +1,44 @@
 import type { MetadataRoute } from "next";
-import { catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { catalogHref } from "@/lib/vitrina/i18n";
 import { slugify } from "@/lib/vitrina/slug";
 
 type DatedName = { name: string; updatedAt: Date };
 type ModelRow = DatedName & { brandName: string };
-type ProductRow = { id: string; updatedAt: Date };
+type ProductRow = { id: string; updatedAt: Date; image?: string | null };
 
-function absoluteUrl(siteUrl: string, path: string) {
-  return new URL(path, `${siteUrl.replace(/\/$/, "")}/`).toString();
-}
-
-function localizedEntries(
-  siteUrl: string,
-  suffix: string,
-  lastModified?: Date,
-): MetadataRoute.Sitemap {
-  const paths: Record<CatalogLocale, string> = {
-    ro: catalogHref("ro", suffix),
-    ru: catalogHref("ru", suffix),
-  };
-  const languages = {
-    ro: absoluteUrl(siteUrl, paths.ro),
-    ru: absoluteUrl(siteUrl, paths.ru),
-  };
-
-  return (["ro", "ru"] as const).map((locale) => ({
-    url: languages[locale],
-    lastModified,
-    changeFrequency: "weekly" as const,
-    alternates: { languages },
-  }));
-}
+/** Paginile care nu țin de o mașină sau de o piesă. `/cauta` lipsește: e doar un formular. */
+const PAGES = ["", "/categorii", "/contacte", "/intrebari", "/confidentialitate", "/termeni"];
 
 export function buildCatalogSitemap(
   siteUrl: string,
-  brands: DatedName[],
-  models: ModelRow[],
-  products: ProductRow[],
+  {
+    types,
+    brands,
+    models,
+    products,
+  }: { types: DatedName[]; brands: DatedName[]; models: ModelRow[]; products: ProductRow[] },
 ): MetadataRoute.Sitemap {
+  const absolute = (path: string) => new URL(path, `${siteUrl.replace(/\/$/, "")}/`).toString();
+
+  /** Aceeași pagină, câte un rând pentru fiecare limbă. */
+  const entries = (suffix: string, lastModified?: Date, image?: string | null): MetadataRoute.Sitemap => {
+    const ro = absolute(catalogHref("ro", suffix));
+    const ru = absolute(catalogHref("ru", suffix));
+    return [ro, ru].map((url) => ({
+      url,
+      ...(lastModified ? { lastModified } : {}),
+      alternates: { languages: { ro, ru, "x-default": ro } },
+      ...(image ? { images: [absolute(image)] } : {}),
+    }));
+  };
+
   return [
-    ...localizedEntries(siteUrl, ""),
-    ...brands.flatMap((brand) =>
-      localizedEntries(siteUrl, `/${slugify(brand.name)}`, brand.updatedAt),
-    ),
+    ...PAGES.flatMap((suffix) => entries(suffix)),
+    ...types.flatMap((type) => entries(`/categorii/${slugify(type.name)}`, type.updatedAt)),
+    ...brands.flatMap((brand) => entries(`/${slugify(brand.name)}`, brand.updatedAt)),
     ...models.flatMap((model) =>
-      localizedEntries(
-        siteUrl,
-        `/${slugify(model.brandName)}/${slugify(model.name)}`,
-        model.updatedAt,
-      ),
+      entries(`/${slugify(model.brandName)}/${slugify(model.name)}`, model.updatedAt),
     ),
-    ...products.flatMap((product) =>
-      localizedEntries(siteUrl, `/piesa/${product.id}`, product.updatedAt),
-    ),
+    ...products.flatMap((product) => entries(`/piesa/${product.id}`, product.updatedAt, product.image)),
   ];
 }
