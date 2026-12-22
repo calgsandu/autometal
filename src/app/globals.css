@@ -674,6 +674,47 @@ details > summary svg {
   }
 }
 
+/* Mâna care arată gestul: se apropie, apasă, se retrage. Pornește după ce
+   mașina s-a oprit și dispare la prima apăsare a clientului. */
+.v-hand {
+  animation: v-hand 1.9s ease-in-out infinite;
+}
+
+.v-ripple {
+  opacity: 0;
+  animation: v-ripple 1.9s ease-out infinite;
+}
+
+@keyframes v-hand {
+  0%,
+  100% {
+    transform: translate(28%, 34%);
+  }
+  38%,
+  60% {
+    transform: none;
+  }
+  46% {
+    transform: scale(0.86);
+  }
+}
+
+@keyframes v-ripple {
+  0%,
+  44% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  48% {
+    opacity: 0.9;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
 .v-tag {
   animation: v-tag 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }

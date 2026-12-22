@@ -1,5 +1,5 @@
 /**
- * Mașinile din scena „Unde a ruginit?”: fotografia din profil (partea stângă),
+ * Mașinile din scena „Ți-a ruginit mașina?”: fotografia din profil (partea stângă),
  * ruginită, și locul fiecărei piese reale pe ea. Unitatea: lățimea pozei = 1000.
  *
  * Straturile stau în public/vitrina/masini/:

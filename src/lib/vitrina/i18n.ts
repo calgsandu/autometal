@@ -6,9 +6,14 @@ type CatalogDictionary = {
     title: string;
     lead: string;
     chooseCar: string;
+    /** Pe mașină, lângă mâna care arată unde se apasă. */
+    tap: string;
     hint: string;
     promise: string;
+    start: string;
     fresh: string;
+    material: string;
+    progress: (done: number, total: number) => string;
     replace: (part: string) => string;
     seePart: string;
     done: string;
@@ -131,12 +136,16 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
   ro: {
     nav: { brands: "Mărci", categories: "Categorii", shop: "Magazinul", search: "Caută o piesă" },
     garage: {
-      title: "Unde a ruginit?",
-      lead: "Piese de caroserie pentru mașina ta.",
+      title: "Ți-a ruginit mașina?",
+      lead: "Avem piese noi de caroserie pentru ea.",
       chooseCar: "Alege mașina",
-      hint: "Apasă pe piesa de care ai nevoie",
-      promise: "Tabla ruginită se schimbă cu una nouă, zincată.",
-      fresh: "Nouă, zincată",
+      tap: "Apasă aici",
+      hint: "Repară mașina",
+      promise: "Apasă pe tabla veche și pune în loc piesa nouă.",
+      start: "Începe",
+      fresh: "Piesă nouă Autometal",
+      material: "tablă zincată",
+      progress: (done, total) => `${done} din ${total} piese schimbate`,
       replace: (part) => `Schimbă: ${part}`,
       seePart: "Vezi piesa",
       done: "Gata de drum.",
@@ -264,12 +273,16 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
   ru: {
     nav: { brands: "Марки", categories: "Категории", shop: "Магазин", search: "Найти деталь" },
     garage: {
-      title: "Где заржавело?",
-      lead: "Кузовные детали для вашего автомобиля.",
+      title: "Машина заржавела?",
+      lead: "У нас есть для неё новые кузовные детали.",
       chooseCar: "Выберите автомобиль",
-      hint: "Нажмите на нужную деталь",
-      promise: "Ржавый металл сменится новым, оцинкованным.",
-      fresh: "Новая, оцинкованная",
+      tap: "Нажмите здесь",
+      hint: "Почините машину",
+      promise: "Нажмите на старый металл и поставьте новую деталь.",
+      start: "Начать",
+      fresh: "Новая деталь Autometal",
+      material: "оцинкованная сталь",
+      progress: (done, total) => `Заменено ${done} из ${total}`,
       replace: (part) => `Заменить: ${part}`,
       seePart: "Смотреть деталь",
       done: "Можно ехать.",

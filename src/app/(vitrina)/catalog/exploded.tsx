@@ -89,7 +89,7 @@ export function Exploded({ items, label }: { items: CategoryItem[]; label: strin
   return (
     <div ref={stage} className="relative mx-auto aspect-[1000/920] w-full max-w-[90rem] md:aspect-[1000/540]">
       <Image
-        src="/vitrina/masini/t4.webp"
+        src="/vitrina/masini/t4-curat.webp"
         alt=""
         width={1400}
         height={640}

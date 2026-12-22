@@ -22,42 +22,47 @@ function title(part: GaragePart) {
   return { name: name.replace(/ (stânga|левая сторона)$/, ""), detail: detail.join(", ") };
 }
 
-const area = (part: GaragePart) => part.box[2] * part.box[3];
+const outline = (part: GaragePart) => part.outline.split(" ").map((point) => point.split(",").map(Number));
+
+/** Suprafața de tablă, nu a cadrului: la o arcă, mijlocul cadrului e roata. */
+const area = (part: GaragePart) =>
+  Math.abs(outline(part).reduce((sum, [x, y], index, points) => {
+    const [nextX, nextY] = points[(index + 1) % points.length];
+    return sum + x * nextY - nextX * y;
+  }, 0)) / 2;
 
 /** Mijlocul muchiei de sus: acolo se prinde eticheta piesei. */
 function anchor(part: GaragePart) {
-  const points = part.outline.split(" ").map((point) => point.split(",").map(Number));
+  const points = outline(part);
   const top = Math.min(...points.map(([, y]) => y));
   const edge = points.filter(([, y]) => y <= top + 4).map(([x]) => x);
   return { x: (Math.min(...edge) + Math.max(...edge)) / 2, y: top };
 }
 
-/** Când s-a terminat demonstrația și mouse-ul poate lua locul prezentării. */
-const DEMO_END = 5.4;
-
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Eticheta de pe mașină, cu o linie până la piesă. Nu iese niciodată din lățimea mașinii. */
-function Tag({ part, height, text }: { part: GaragePart; height: number; text: string }) {
+function Tag({ part, height, text, detail }: { part: GaragePart; height: number; text: string; detail?: string }) {
   const { x, y } = anchor(part);
   const at = { left: `${x / 10}%`, top: `${(y / height) * 100}%` };
   return (
     <div aria-hidden className="v-tag pointer-events-none absolute inset-0">
       <span className="absolute -mt-4 h-5 w-0.5 -translate-x-1/2 bg-(--c-accent)" style={at} />
       <span
-        className="absolute whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1 font-semibold text-white shadow-[0_3px_14px_rgb(5_12_32/0.4)] md:px-3.5 md:py-1.5 md:text-lg"
+        className="absolute whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1 font-semibold leading-snug text-white shadow-[0_3px_14px_rgb(5_12_32/0.4)] md:px-3.5 md:py-1.5 md:text-lg"
         style={{ ...at, transform: `translate(-${x / 10}%, calc(-100% - 1rem))` }}
       >
         {text}
+        {detail ? <span className="block text-sm font-normal text-white/85 md:text-base">{detail}</span> : null}
       </span>
     </div>
   );
 }
 
 /**
- * „Unde a ruginit?”: mașina intră în cadru, clientul apasă pe tabla ruginită,
- * bucata veche cade și panoul real din catalog se așază în locul ei. Când toate
- * sunt schimbate, tabla nouă se vopsește și mașina rămâne curată.
+ * „Ți-a ruginit mașina?”: mașina clientului intră în cadru, iar o mână arată unde se
+ * apasă. Nimic nu se schimbă singur: la apăsare, tabla veche cade și panoul real din
+ * catalog se așază în locul ei. Când toate sunt schimbate, tabla nouă se vopsește.
  */
 export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: GarageVehicle[] }) {
   const copy = catalogCopy(locale).garage;
@@ -71,18 +76,19 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
   const side = useRef<1 | -1>(1);
   const leaving = useRef(false);
   const intro = useRef<gsap.core.Timeline>(null);
-  const tour = useRef<gsap.core.Timeline>(null);
   const [fixed, setFixed] = useState<string[]>([]);
   // Piesele noi deja așezate pe caroserie, după animație.
   const [landed, setLanded] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
-  // Piesa pe care stă eticheta: arătată de prezentare, de mouse sau apăsată.
+  // Piesa pe care stă eticheta: cea de sub mouse sau cea apăsată.
   const [spot, setSpot] = useState<string | null>(null);
 
   const vehicle = vehicles[index];
   const part = vehicle.parts.find((entry) => entry.code === active) ?? null;
   const done = vehicle.parts.every((entry) => fixed.includes(entry.code));
-  const demo = vehicle.parts.reduce((big, entry) => (area(entry) > area(big) ? entry : big));
+  // Până la prima apăsare, mâna stă pe piesa cu cea mai multă tablă.
+  const first = vehicle.parts.reduce((big, entry) => (area(entry) > area(big) ? entry : big));
+  const invited = fixed.length === 0;
   const tagged = vehicle.parts.find((entry) => entry.code === spot) ?? null;
 
   const place = ([x, y, width, height]: Box) => ({
@@ -103,21 +109,8 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
         .timeline()
         .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
         .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
-        .fromTo("[data-outlines]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.7)
+        .fromTo("[data-guide]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.6)
         .call(() => vehicles.forEach((entry) => (new window.Image().src = layer(entry.id))), undefined, 1.9);
-
-      // Demonstrația: o atingere pe piesa cea mai mare o schimbă, apoi
-      // celelalte își spun numele pe rând. Prima apăsare a clientului o oprește.
-      tour.current = gsap
-        .timeline()
-        .call(() => setSpot(demo.code), undefined, 1.9)
-        .fromTo("[data-tap]", { autoAlpha: 0, scale: 1.7 }, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "power2.out" }, 2.2)
-        .to("[data-tap]", { scale: 0.7, duration: 0.14, ease: "power2.in" }, 2.85)
-        .call(() => fix(demo.code), undefined, 3)
-        .to("[data-tap]", { scale: 2, autoAlpha: 0, duration: 0.45, ease: "power2.out" }, 3);
-      const rest = vehicle.parts.filter((entry) => entry !== demo).sort((a, b) => anchor(a).x - anchor(b).x);
-      rest.forEach((entry, position) => tour.current!.call(() => setSpot(entry.code), undefined, DEMO_END + position * 0.85));
-      tour.current.call(() => setSpot(null), undefined, DEMO_END + rest.length * 0.85);
     },
     { scope: root, dependencies: [round], revertOnUpdate: true },
   );
@@ -140,7 +133,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
     { scope: root, dependencies: [done], revertOnUpdate: true },
   );
 
-  const swap = contextSafe((entry: GaragePart) => {
+  const swap = (entry: GaragePart) => contextSafe(() => {
     const settle = () => setLanded((codes) => [...codes, entry.code]);
     if (reducedMotion()) return settle();
     const find = (name: string) => car.current!.querySelector<HTMLElement>(`[data-${name}="${entry.code}"]`);
@@ -167,7 +160,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
       .set(find("hole"), { opacity: 0 })
       .fromTo(find("sheen"), { backgroundPositionX: "130%" }, { backgroundPositionX: "-30%", duration: 0.9, ease: "power1.inOut" }, 1.05)
       .call(settle, undefined, 1.15);
-  });
+  })();
 
   function fix(code: string) {
     setFixed((codes) => (codes.includes(code) ? codes : [...codes, code]));
@@ -175,25 +168,14 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
   }
 
   function replace(code: string) {
-    tour.current?.kill();
-    gsap.set("[data-tap]", { autoAlpha: 0 });
     setActive(code);
     setSpot(code);
     // Apăsată din nou, piesa se schimbă încă o dată, cât timp mașina nu e vopsită.
     if (!done) fix(code);
   }
 
-  /** Mouse-ul sau tastatura arată o piesă, fără să taie demonstrația. */
-  function point(code: string | null) {
-    if (tour.current?.isActive()) {
-      if (tour.current.time() < DEMO_END) return;
-      tour.current.kill();
-    }
-    setSpot(code);
-  }
-
   /** Săgețile: mașina iese din cadru, iar din partea săgeții intră vecina ei. */
-  const drive = contextSafe((direction: 1 | -1) => {
+  const drive = (direction: 1 | -1) => contextSafe(() => {
     goal.current = (goal.current + direction + vehicles.length) % vehicles.length;
     side.current = direction;
     setHeading(goal.current);
@@ -211,19 +193,18 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
     if (reducedMotion()) return change();
     leaving.current = true;
     intro.current?.kill();
-    tour.current?.kill();
     const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
     gsap
       .timeline({ onComplete: change })
       .to(car.current, { x: -distance * direction, duration: 0.8, ease: "power2.in" })
       .to("[data-rim]", { rotation: -720 * direction, duration: 0.8, ease: "power2.in" }, 0);
-  });
+  })();
 
   return (
     <div ref={root} className="overflow-hidden">
       <h1 className="mx-auto w-full max-w-7xl px-5 pt-20 text-white sm:px-8 md:pt-28">
         <span className="v-display block text-[clamp(2.5rem,8.6vw,7.25rem)] leading-[0.95]">{copy.title}</span>
-        <span className="mt-2 block text-lg font-normal text-white/80 md:mt-3 md:text-xl">{copy.lead}</span>
+        <span className="mt-3 block text-lg font-normal text-white/80 md:mt-7 md:text-xl">{copy.lead}</span>
       </h1>
 
       <div className="v-stage mt-5 flex items-end md:mt-0">
@@ -280,17 +261,17 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           ))}
 
           {vehicle.parts.map((entry) => {
-            const points = entry.outline.split(" ").map((point) => point.split(",").map(Number));
+            const points = outline(entry);
             return (
               <button
                 key={entry.code}
                 type="button"
                 aria-label={fixed.includes(entry.code) ? entry.title : copy.replace(entry.title)}
                 onClick={() => replace(entry.code)}
-                onPointerEnter={(event) => event.pointerType === "mouse" && point(entry.code)}
-                onPointerLeave={(event) => event.pointerType === "mouse" && point(active)}
-                onFocus={() => point(entry.code)}
-                onBlur={() => point(active)}
+                onPointerEnter={(event) => event.pointerType === "mouse" && setSpot(entry.code)}
+                onPointerLeave={(event) => event.pointerType === "mouse" && setSpot(active)}
+                onFocus={() => setSpot(entry.code)}
+                onBlur={() => setSpot(active)}
                 className="absolute inset-0 cursor-pointer"
                 style={{
                   clipPath: `polygon(${points.map(([x, y]) => `${x / 10}% ${((y / vehicle.height) * 100).toFixed(2)}%`).join(",")})`,
@@ -300,7 +281,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           })}
 
           <svg
-            data-outlines
+            data-guide
             aria-hidden
             viewBox={`0 0 1000 ${vehicle.height}`}
             className="pointer-events-none absolute inset-0 size-full overflow-visible"
@@ -312,17 +293,41 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
                 fill="none"
                 vectorEffect="non-scaling-stroke"
                 className="v-outline"
-                data-state={landed.includes(entry.code) ? "nou" : spot === entry.code ? "ales" : fixed.includes(entry.code) ? "nou" : "ruginit"}
+                data-state={landed.includes(entry.code) ? "nou" : spot === entry.code || (invited && !spot && entry === first) ? "ales" : fixed.includes(entry.code) ? "nou" : "ruginit"}
               />
             ))}
           </svg>
-          <span
-            data-tap
-            aria-hidden
-            className="pointer-events-none invisible absolute -ml-5 -mt-5 size-10 rounded-full border-2 border-white! bg-(--c-accent)/60 shadow-[0_2px_12px_rgb(5_12_32/0.5)]"
-            style={{ left: `${(demo.box[0] + demo.box[2] / 2) / 10}%`, top: `${((demo.box[1] + demo.box[3] / 2) / vehicle.height) * 100}%` }}
-          />
-          {tagged ? <Tag key={`${tagged.code}-${landed.includes(tagged.code)}`} part={tagged} height={vehicle.height} text={landed.includes(tagged.code) ? copy.fresh : title(tagged).name} /> : null}
+          {tagged ? (
+            <Tag
+              key={`${tagged.code}-${landed.includes(tagged.code)}`}
+              part={tagged}
+              height={vehicle.height}
+              text={landed.includes(tagged.code) ? copy.fresh : copy.replace(title(tagged).name)}
+              detail={landed.includes(tagged.code) ? copy.material : undefined}
+            />
+          ) : null}
+          {invited && !tagged ? (
+            <div data-guide aria-hidden className="pointer-events-none absolute inset-0">
+              <Tag part={first} height={vehicle.height} text={copy.tap} />
+              <span
+                className="absolute"
+                style={{ left: `${(first.box[0] + first.box[2] / 2) / 10}%`, top: `${((first.box[1] + first.box[3] / 2) / vehicle.height) * 100}%` }}
+              >
+                <span className="v-ripple absolute -ml-6 -mt-6 size-12 rounded-full border-[3px] border-(--c-accent)! bg-(--c-accent)/25" />
+                {/* Vârful degetului stă exact pe piesă. */}
+                <svg viewBox="0 0 24 24" className="v-hand absolute -ml-[1.4rem] -mt-[0.75rem] size-12 origin-[48%_25%] md:-ml-[1.9rem] md:-mt-[1rem] md:size-16">
+                  <path
+                    d="M18.84 15.87l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z"
+                    fill="#fff"
+                    stroke="var(--c-deep)"
+                    strokeWidth="1.1"
+                    strokeLinejoin="round"
+                    paintOrder="stroke"
+                  />
+                </svg>
+              </span>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -333,8 +338,11 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
             {vehicles.length > 1 ? (
               <ArrowButton side="left" label={copy.previous} onClick={() => drive(-1)} className="shrink-0" />
             ) : null}
-            <p aria-live="polite" className="v-display whitespace-nowrap text-[1.7rem] leading-none">
-              {vehicles[heading].name}
+            <p aria-live="polite" className="text-center">
+              <span className="v-display block whitespace-nowrap text-[1.7rem] leading-none">{vehicles[heading].name}</span>
+              {invited ? null : (
+                <span className="mt-1.5 block text-sm leading-none text-white/75">{copy.progress(fixed.length, vehicle.parts.length)}</span>
+              )}
             </p>
             {vehicles.length > 1 ? (
               <ArrowButton side="right" label={copy.next} onClick={() => drive(1)} className="shrink-0" />
@@ -349,7 +357,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
                 {done ? copy.done : part ? title(part).name : copy.hint}
               </span>
               <span className={`mt-1 block text-white/75 ${part ? "max-md:truncate" : ""}`}>
-                {part ? (done ? title(part).name : title(part).detail || copy.fresh) : copy.promise}
+                {part ? (done ? title(part).name : title(part).detail || copy.material) : copy.promise}
               </span>
             </p>
             {part ? (
@@ -359,7 +367,15 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
               >
                 {copy.seePart}
               </Link>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={() => replace(first.code)}
+                className="shrink-0 rounded-lg bg-white px-5 py-3 font-semibold text-(--c-deep) transition-colors hover:bg-[#dbe3f5]"
+              >
+                {copy.start}
+              </button>
+            )}
           </div>
 
           {/* Fără nume sub ele: numele apare alături, la piesa aleasă. */}
