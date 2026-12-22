@@ -72,7 +72,7 @@ export default async function SearchPage({
               locale={locale}
               part={hit}
               meta={`${hit.brand} ${hit.model}, ${hit.type.toLowerCase()}`}
-              priority={index < 4}
+              eager={index < 4}
             />
           ))}
         </div>

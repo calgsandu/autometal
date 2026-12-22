@@ -1,3 +1,28 @@
 [build]
   command = "pnpm run build"
   publish = ".next"
+
+# Implicit, Netlify trimite pozele cu max-age=0: browserul întreabă serverul de fiecare
+# poză la fiecare pagină (~0,4 s), chiar dacă o are deja. Antetul se pune pe fișierul
+# sursă, iar Image CDN (/_next/image) îl preia. După o zi, poza veche se arată pe loc
+# și se verifică în fundal, deci o poză înlocuită ajunge la toți.
+[[headers]]
+  for = "/modele/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/produse/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/branduri/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/vitrina/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/logo.png"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"

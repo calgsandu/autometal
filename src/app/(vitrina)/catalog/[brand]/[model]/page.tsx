@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getModelData } from "@/lib/vitrina/queries";
 import { modelImage, photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
-import { StaggerGroup } from "../../motion";
 import { PartCard } from "../../part-card";
 import { Strip } from "../../strip";
 import type { Metadata } from "next";
@@ -138,14 +137,14 @@ export default async function ModelPage({
 
       <section className="mx-auto max-w-7xl px-5 pb-12 pt-7 sm:px-8 md:pb-28 md:pt-14">
         <div className="space-y-9 md:space-y-16">
-          {activeGroups.map((group) => (
+          {activeGroups.map((group, groupIndex) => (
             <div key={group.slug} id={group.slug} className="scroll-mt-36">
               <h2 className="v-display text-[1.75rem] leading-none md:text-5xl">{group.type}</h2>
-              <StaggerGroup className="mt-4 grid grid-cols-2 gap-2.5 md:mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                {group.products.toSorted(photosFirst(photoOf)).map((product) => (
-                  <PartCard key={product.id} locale={locale} part={product} />
+              <div className="mt-4 grid grid-cols-2 gap-2.5 md:mt-5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                {group.products.toSorted(photosFirst(photoOf)).map((product, index) => (
+                  <PartCard key={product.id} locale={locale} part={product} eager={groupIndex === 0 && index < 4} />
                 ))}
-              </StaggerGroup>
+              </div>
             </div>
           ))}
         </div>

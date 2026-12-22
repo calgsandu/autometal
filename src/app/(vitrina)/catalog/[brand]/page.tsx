@@ -3,7 +3,6 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getBrandData, getShowroomData } from "@/lib/vitrina/queries";
 import { brandLogo, modelImage } from "@/lib/vitrina/images";
-import { StaggerGroup } from "../motion";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
 import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
@@ -64,15 +63,15 @@ export default async function BrandPage({
           <div className="mt-3 flex items-center justify-between gap-6">
             <h1 className="v-display min-w-0 text-[clamp(2.3rem,7vw,6rem)] leading-[0.95]">{brand.name}</h1>
             {logo ? (
-              <Image src={logo} alt="" width={224} height={160} className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
+              <Image src={logo} alt="" width={224} height={160} loading="eager" className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
             ) : null}
           </div>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 sm:px-8 md:pb-24 md:pt-12">
-        <StaggerGroup className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:gap-x-5 md:gap-y-9">
-          {brand.models.map((model) => {
+        <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:gap-x-5 md:gap-y-9">
+          {brand.models.map((model, index) => {
             const photo = modelImage(brand.slug, model.slug);
             return (
               <Link
@@ -87,6 +86,8 @@ export default async function BrandPage({
                       alt={`${brand.name} ${model.name}`}
                       fill
                       sizes="33vw"
+                      // Primele rânduri se văd din prima: nu așteaptă așezarea paginii.
+                      loading={index < 9 ? "eager" : "lazy"}
                       className="object-cover"
                     />
                   ) : (
@@ -114,7 +115,7 @@ export default async function BrandPage({
               </Link>
             );
           })}
-        </StaggerGroup>
+        </div>
       </section>
     </>
   );

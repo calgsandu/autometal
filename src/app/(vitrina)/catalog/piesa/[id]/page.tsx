@@ -5,7 +5,6 @@ import { getProductDetails } from "@/lib/vitrina/queries";
 import { modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { slugify } from "@/lib/vitrina/slug";
-import { StaggerGroup } from "../../motion";
 import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
@@ -158,7 +157,7 @@ export default async function ProductPage({
               <Link href={modelHref} className="group mt-5 flex items-center gap-4 md:mt-8 md:gap-5">
                 {carPhoto ? (
                   <span className="relative block aspect-[3/2] w-32 shrink-0 overflow-hidden rounded-lg bg-(--c-surface-2) md:w-44">
-                    <Image src={carPhoto} alt="" fill sizes="176px" className="object-cover" />
+                    <Image src={carPhoto} alt="" fill sizes="176px" loading="eager" className="object-cover" />
                   </span>
                 ) : null}
                 <span>
@@ -214,11 +213,11 @@ export default async function ProductPage({
               {copy.common.all}
             </Link>
           </div>
-          <StaggerGroup className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
             {product.related.map((entry) => (
               <PartCard key={entry.id} locale={locale} part={entry} meta={entry.type} />
             ))}
-          </StaggerGroup>
+          </div>
         </section>
       ) : null}
     </>
