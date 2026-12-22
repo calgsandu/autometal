@@ -5,6 +5,8 @@ import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
+import { UNIVERSAL_BRAND } from "@/lib/vitrina/phrases";
+import { translateCatalogText } from "@/lib/vitrina/russian-translation";
 import { buildMatcher, fold, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
 import {
   catalogCopy,
@@ -230,7 +232,11 @@ export const getBrandData = catalogQuery("brand", async (brandSlug: string, loca
       }
       return {
         id: model.id,
-        name: displayName(model.name),
+        // „Modelele” mărcii Universal sunt cuvinte („Ștergătoare”), nu nume de mașini.
+        name:
+          brandSlug === UNIVERSAL_BRAND && locale === "ru"
+            ? translateCatalogText(displayName(model.name))
+            : displayName(model.name),
         slug: slugify(model.name),
         productCount,
         years,

@@ -27,7 +27,7 @@ assert.deepEqual(
     "/categorii/prag-arca",
     "/mercedes-benz",
     "/mercedes-benz/e-class",
-    "/mercedes-benz/e-class?tip=prag",
+    "/mercedes-benz/e-class/prag",
     "/piesa/part-1",
     "/piesa/part-2",
   ].flatMap((suffix) => [`/catalog${suffix}`, `/ru/catalog${suffix}`]),

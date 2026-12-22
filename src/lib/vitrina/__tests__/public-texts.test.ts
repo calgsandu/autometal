@@ -34,7 +34,7 @@ for (const secret of [COMPANY.iban, COMPANY.director, COMPANY.chiefAccountant, C
   assert.ok(!published.includes(secret), `apare pe site: ${secret}`);
 }
 // Nici prin JavaScript: componentele din browser iau magazinul din `store.ts`.
-const catalogDir = path.resolve("src/app/(vitrina)/catalog");
+const catalogDir = path.resolve("src/app/(vitrina)/[locale]/catalog");
 for (const file of readdirSync(catalogDir, { recursive: true, encoding: "utf8" })) {
   if (!/\.tsx?$/.test(file)) continue;
   const source = readFileSync(path.join(catalogDir, file), "utf8");

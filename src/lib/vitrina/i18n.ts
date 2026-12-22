@@ -480,6 +480,11 @@ export function catalogHref(locale: CatalogLocale, suffix = "") {
   return `${base}${separator}${suffix}`;
 }
 
+/** Limba paginii, din segmentul `[locale]`: `/catalog` e rescris spre `/ro/catalog` în next.config. */
+export async function localeOf(params: Promise<{ locale: string }>): Promise<CatalogLocale> {
+  return (await params).locale === "ru" ? "ru" : "ro";
+}
+
 export function localeFromCatalogPath(pathname: string): CatalogLocale {
   return pathname === "/ru/catalog" || pathname.startsWith("/ru/catalog/")
     ? "ru"

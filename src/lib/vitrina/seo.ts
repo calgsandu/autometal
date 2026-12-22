@@ -17,9 +17,17 @@ export function hasTypePages(productCount: number, typeCount: number) {
   return productCount > LIST_LIMIT && typeCount > 1;
 }
 
-/** Adresa unui model sau a unei mărci, doar cu piesele unei categorii. */
-export function typeSuffix(suffix: string, typeSlug: string) {
-  return `${suffix}?tip=${encodeURIComponent(typeSlug)}`;
+/**
+ * Un model, doar cu piesele unei categorii. Stă în cale, nu în `?tip=`: paginile sunt
+ * gata făcute, iar pentru cache-ul Netlify adresele cu și fără `?tip=` sunt aceeași pagină.
+ */
+export function modelTypeSuffix(modelSuffix: string, typeSlug: string) {
+  return `${modelSuffix}/${typeSlug}`;
+}
+
+/** O categorie, doar pentru mașinile unei mărci. */
+export function typeBrandSuffix(typeSlug: string, brandSlug: string) {
+  return `/categorii/${typeSlug}/${brandSlug}`;
 }
 
 /** Aceeași pagină în ambele limbi; `x-default` e româna, limba celor mai mulți clienți. */

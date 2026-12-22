@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { catalogHref } from "@/lib/vitrina/i18n";
-import { typeSuffix } from "@/lib/vitrina/seo";
+import { modelTypeSuffix } from "@/lib/vitrina/seo";
 import { slugify } from "@/lib/vitrina/slug";
 
 type DatedName = { name: string; updatedAt: Date };
@@ -49,7 +49,7 @@ export function buildCatalogSitemap(
     ...types.flatMap((type) => entries(`/categorii/${slugify(type.name)}`, type.updatedAt)),
     ...brands.flatMap((brand) => entries(`/${slugify(brand.name)}`, brand.updatedAt)),
     ...models.flatMap((model) => entries(modelSuffix(model), model.updatedAt)),
-    ...modelTypes.flatMap((row) => entries(typeSuffix(modelSuffix(row), slugify(row.typeName)), row.updatedAt)),
+    ...modelTypes.flatMap((row) => entries(modelTypeSuffix(modelSuffix(row), slugify(row.typeName)), row.updatedAt)),
     ...products.flatMap((product) => entries(`/piesa/${product.id}`, product.updatedAt, product.image)),
   ];
 }

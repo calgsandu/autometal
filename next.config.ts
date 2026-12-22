@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
     // 1 MB l-ar fi blocat pe la ~1.150 de linii. Vercel acceptă până la 4,5 MB.
     serverActions: { bodySizeLimit: "4mb" },
   },
+  // Limba stă în cale (`[locale]`), ca paginile vitrinei să poată fi ținute gata făcute.
+  async rewrites() {
+    return [{ source: "/catalog/:path*", destination: "/ro/catalog/:path*" }];
+  },
+  async redirects() {
+    // „/ru” scris de mână: catalogul în rusă, nu pagina de autentificare.
+    return [{ source: "/ru", destination: "/ru/catalog", permanent: true }];
+  },
   async headers() {
     return [
       {
@@ -18,6 +26,10 @@ const nextConfig: NextConfig = {
           // Nimeni nu poate pune site-ul (mai ales CRM-ul) într-un cadru străin.
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
+      },
+      {
+        source: "/ru/catalog/:path*",
+        headers: [{ key: "Content-Language", value: "ru" }],
       },
       {
         source: "/crm/:path*",
