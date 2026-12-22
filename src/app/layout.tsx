@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Manrope, Outfit, Roboto_Mono } from "next/font/google";
 import { Toaster } from "@/app/components/action-toast";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
 import "./globals.css";
 
 const appFont = Manrope({
@@ -40,16 +39,15 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getRequestCatalogLocale();
-
+  // Fără `headers()` sau `cookies()` aici: ar face dinamică fiecare pagină a vitrinei.
   return (
     <html
-      lang={locale}
+      lang="ro"
       suppressHydrationWarning
       className={`${appFont.variable} ${crmFont.variable} ${monoFont.variable} h-full antialiased`}
     >

@@ -27,6 +27,12 @@ const listPhotos = unstable_cache(
   { tags: [PHOTOS_TAG], revalidate: 3600 },
 );
 
+/**
+ * Paginile vitrinei se țin gata făcute până la o oră. Una făcută cât lista pozelor
+ * era căzută nu are voie să stea atât: citirea asta îi scurtează viața la un minut.
+ */
+const retrySoon = unstable_cache(async () => true, ["poze-reincearca"], { revalidate: 60 });
+
 export type PhotoOf = (part: { id?: string; code: string | null }) => string | null;
 
 /** Poza unui produs: întâi cea încărcată din CRM, apoi fișierul din `public/produse`. */
@@ -36,7 +42,10 @@ export const getPhotoOf = cache(async (): Promise<PhotoOf> => {
     uploaded = await listPhotos();
   } catch (error) {
     // Fără stocare (pe calculator) sau cu ea căzută, catalogul rămâne pe fișiere.
-    if (!isLocal(error)) console.error("[poze] lista nu s-a putut citi:", error);
+    if (!isLocal(error)) {
+      console.error("[poze] lista nu s-a putut citi:", error);
+      await retrySoon();
+    }
   }
   return ({ id, code }) =>
     id && Object.hasOwn(uploaded, id) ? `/poze/${uploaded[id]}` : productImage(code, id);

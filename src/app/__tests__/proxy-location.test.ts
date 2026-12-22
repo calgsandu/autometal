@@ -10,6 +10,7 @@ assert.equal(
   true,
   "Next.js projects with src/app must keep the proxy convention in src/proxy.ts",
 );
-assert.match(readFileSync(proxyPath, "utf8"), /russianCatalogRewritePath/);
+// Vitrina e publică: garda de autentificare nu are voie s-o prindă.
+assert.match(readFileSync(proxyPath, "utf8"), /\(\?!\$\|api\/auth\|auth\|catalog\|ru\/catalog\|/);
 
 console.log("proxy location tests passed");

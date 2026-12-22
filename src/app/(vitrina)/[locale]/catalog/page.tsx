@@ -8,8 +8,7 @@ import {
 } from "@/lib/vitrina/queries";
 import { brandLogo, modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { Exploded, type CategoryItem } from "./exploded";
 import { Garage, type GarageVehicle } from "./garage";
 import { Place } from "./place";
@@ -21,6 +20,12 @@ import { Wall, type WallGroup } from "./wall";
 import { Years, type YearModel } from "./years";
 
 export const revalidate = 3600;
+
+// Paginile se fac la prima vizită și rămân gata făcute până la o schimbare din CRM
+// (`revalidateVitrina`). Nu la build: acolo pozele încărcate din CRM nu se pot citi.
+export function generateStaticParams() {
+  return [];
+}
 
 /** Categoriile principale: numele din baza de date și piesa decupată care le reprezintă. */
 const MAIN_TYPES: { type: string; slug: string }[] = [
@@ -36,8 +41,8 @@ const MAIN_TYPES: { type: string; slug: string }[] = [
 
 const FIRST_YEAR = 1980;
 
-export default async function CatalogPage() {
-  const locale = await getRequestCatalogLocale();
+export default async function CatalogPage({ params }: { params: Promise<{ locale: string }> }) {
+  const locale = await localeOf(params);
   const copy = catalogCopy(locale);
   const [photoOf, { brands, types }, vehicleIndex, picked, modelYears] = await Promise.all([
     getPhotoOf(),

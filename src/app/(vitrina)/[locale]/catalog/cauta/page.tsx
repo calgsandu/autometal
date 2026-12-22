@@ -6,13 +6,14 @@ import { brandLogo } from "@/lib/vitrina/images";
 import { SearchBox } from "./search-box";
 import { PartCard } from "../part-card";
 import type { Metadata } from "next";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getRequestCatalogLocale();
+type Params = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const locale = await localeOf(params);
   const copy = catalogCopy(locale).metadata;
   const suffix = "/cauta";
   return {
@@ -26,13 +27,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SearchPage({
+  params,
   searchParams,
-}: {
+}: Params & {
   searchParams: Promise<{ q?: string; toate?: string }>;
 }) {
   const [{ q, toate }, locale] = await Promise.all([
     searchParams,
-    getRequestCatalogLocale(),
+    localeOf(params),
   ]);
   const copy = catalogCopy(locale);
   const query = q?.trim() ?? "";

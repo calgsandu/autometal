@@ -9,19 +9,23 @@ import { PartCard, PartPlaceholder } from "../../part-card";
 import type { Metadata } from "next";
 import { Fragment, type ReactNode } from "react";
 import { STORE } from "@/lib/store";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { getRequestCatalogLocale } from "@/lib/vitrina/request-locale";
+import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const revalidate = 3600;
+
+// Se fac la prima vizită, ca în pagina catalogului.
+export function generateStaticParams() {
+  return [];
+}
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ locale: string; id: string }>;
 }): Promise<Metadata> {
-  const [{ id }, locale] = await Promise.all([params, getRequestCatalogLocale()]);
+  const [{ id }, locale] = await Promise.all([params, localeOf(params)]);
   const product = await getProductDetails(id, locale);
   if (!product) return {};
   const copy = catalogCopy(locale);
@@ -46,9 +50,9 @@ export async function generateMetadata({
 export default async function ProductPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ locale: string; id: string }>;
 }) {
-  const [{ id }, locale] = await Promise.all([params, getRequestCatalogLocale()]);
+  const [{ id }, locale] = await Promise.all([params, localeOf(params)]);
   const copy = catalogCopy(locale);
   const product = await getProductDetails(id, locale);
   if (!product) notFound();
