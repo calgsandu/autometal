@@ -252,10 +252,10 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Cod",
     },
     metadata: {
-      title: "MetalAuto — Catalog piese de caroserie",
+      title: "AutoMetal — Catalog piese de caroserie",
       description:
-        "Catalog public MetalAuto: piese de caroserie pentru 30 de mărci auto — praguri, aripi, panouri, faruri și multe altele.",
-      searchTitle: "Caută piese auto — MetalAuto",
+        "Catalog public AutoMetal: piese de caroserie pentru 30 de mărci auto — praguri, aripi, panouri, faruri și multe altele.",
+      searchTitle: "Caută piese auto — AutoMetal",
       searchDescription: "Caută piese de caroserie după cod, denumire, marcă sau model.",
       carDescription: (car) =>
         `Praguri, aripi, arce și panouri pentru ${car}. Sună la magazinul din Chișinău.`,
@@ -383,10 +383,10 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       code: "Код",
     },
     metadata: {
-      title: "MetalAuto — Каталог кузовных деталей",
+      title: "AutoMetal — Каталог кузовных деталей",
       description:
-        "Открытый каталог MetalAuto: кузовные детали для автомобилей — пороги, крылья, панели, фары и многое другое.",
-      searchTitle: "Поиск автозапчастей — MetalAuto",
+        "Открытый каталог AutoMetal: кузовные детали для автомобилей — пороги, крылья, панели, фары и многое другое.",
+      searchTitle: "Поиск автозапчастей — AutoMetal",
       searchDescription: "Поиск кузовных деталей по коду, названию, марке или модели.",
       carDescription: (car) =>
         `Пороги, крылья, арки и панели для ${car}. Звоните в магазин в Кишинёве.`,

@@ -27,13 +27,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   ),
-  title: "MetalAuto",
-  description: "Catalog intern MetalAuto",
+  title: "AutoMetal",
+  description: "Catalog intern AutoMetal",
   // Cardul pentru WhatsApp/Facebook/Telegram; imaginea vine din
   // `opengraph-image.tsx`, iar iconițele din icon.png / apple-icon.png.
   openGraph: {
     type: "website",
-    siteName: "MetalAuto",
+    siteName: "AutoMetal",
     locale: "ro_MD",
     alternateLocale: ["ru_MD"],
   },

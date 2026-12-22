@@ -382,5 +382,5 @@ export async function GET() {
   ]);
 
   const stamp = formatDateInputValue(new Date());
-  return xlsxResponse(wb, `backup-metalauto-${stamp}.xlsx`);
+  return xlsxResponse(wb, `backup-autometal-${stamp}.xlsx`);
 }

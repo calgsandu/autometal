@@ -44,12 +44,12 @@ export default async function VitrinaLayout({
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
             <Image
               src="/logo.png"
-              alt="MetalAuto"
+              alt="AutoMetal"
               width={48}
               height={32}
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
-            <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">MetalAuto</span>
+            <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">AutoMetal</span>
           </Link>
           <div className="hidden items-center gap-6 font-medium text-(--c-muted) md:flex">
             <Link

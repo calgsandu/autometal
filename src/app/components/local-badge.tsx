@@ -8,7 +8,7 @@ export function LocalBadge({
 }) {
   return (
     <span
-      title={locale === "ru" ? "Местное производство MetalAuto" : "Fabricat local — manufactura MetalAuto"}
+      title={locale === "ru" ? "Местное производство AutoMetal" : "Fabricat local — manufactura AutoMetal"}
       className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-(--c-accent)/10 px-1.5 py-0.5 text-xs font-semibold text-[#1570d6] ${className}`}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="size-2.5" aria-hidden>

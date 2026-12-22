@@ -324,7 +324,7 @@ function CustomerProfileDrawer({
   closeHref: string;
 }) {
   const phoneLink = telHref(customer.phone);
-  const debtReminder = `Bună ziua, ${customer.name}!\nVă reamintim soldul deschis de ${formatMoney(customer.debtLei)} lei la MetalAuto. Mulțumim!`;
+  const debtReminder = `Bună ziua, ${customer.name}!\nVă reamintim soldul deschis de ${formatMoney(customer.debtLei)} lei la AutoMetal. Mulțumim!`;
 
   return (
     <PartnerProfileDrawer

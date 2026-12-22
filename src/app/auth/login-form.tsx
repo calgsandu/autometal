@@ -61,7 +61,7 @@ export function LoginForm() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-7 w-9 object-contain" />
           </span>
-          <h1 className="mt-8 text-4xl font-semibold leading-tight tracking-tight">MetalAuto</h1>
+          <h1 className="mt-8 text-4xl font-semibold leading-tight tracking-tight">AutoMetal</h1>
           <p className="mt-3 max-w-xs text-[0.9375rem] leading-relaxed text-white/75">
             Catalog, stoc și vânzări într-un singur loc.
           </p>
@@ -69,7 +69,7 @@ export function LoginForm() {
       </aside>
 
       <section className="bg-(--c-surface) p-8 sm:p-10">
-        <p className="text-base font-bold text-(--c-ink) md:hidden">MetalAuto</p>
+        <p className="text-base font-bold text-(--c-ink) md:hidden">AutoMetal</p>
         <h2 className="mt-4 text-2xl font-semibold text-(--c-ink) md:mt-0">Bine ai revenit</h2>
         <p className="mt-1 text-sm text-(--c-muted)">
           Autentifică-te cu datele primite de la administrator.
