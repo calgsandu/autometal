@@ -57,9 +57,15 @@ test("builds domain-separated user-session and optional IP keys", () => {
 });
 
 test("trusts forwarded IP headers only in their approved environments", () => {
+  const netlifyHeaders = new Headers({
+    "x-nf-client-connection-ip": "192.0.2.44",
+    "x-forwarded-for": "198.51.100.99",
+  });
   const vercelHeaders = new Headers({ "x-vercel-forwarded-for": "203.0.113.8, 10.0.0.1" });
   const localHeaders = new Headers({ "x-forwarded-for": "198.51.100.7, 10.0.0.2" });
 
+  assert.equal(trustedClientIp(netlifyHeaders, { NETLIFY: "true", NODE_ENV: "production" }), "192.0.2.44");
+  assert.equal(trustedClientIp(localHeaders, { NETLIFY: "true", NODE_ENV: "production" }), null);
   assert.equal(trustedClientIp(vercelHeaders, { VERCEL: "1", NODE_ENV: "production" }), "203.0.113.8");
   assert.equal(trustedClientIp(localHeaders, { NODE_ENV: "development" }), "198.51.100.7");
   assert.equal(trustedClientIp(localHeaders, { NODE_ENV: "production" }), null);

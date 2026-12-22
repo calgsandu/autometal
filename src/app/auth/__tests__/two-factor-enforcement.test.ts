@@ -3,9 +3,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const protectedRoutes = [
+  "src/app/api/catalog/form-options/route.ts",
+  "src/app/api/catalog/stock-targets/route.ts",
   "src/app/api/crm/search/route.ts",
   "src/app/api/export/backup/route.ts",
   "src/app/api/export/document/[id]/pdf/route.ts",
+  "src/app/api/export/inventory/route.ts",
   "src/app/api/export/inventory/[id]/route.ts",
   "src/app/api/export/invoice/[id]/route.ts",
   "src/app/api/export/labels/route.ts",
@@ -14,6 +17,7 @@ const protectedRoutes = [
   "src/app/api/export/products/route.ts",
   "src/app/api/export/sales-register/route.ts",
   "src/app/api/inventory/history/route.ts",
+  "src/app/api/partners/[id]/ledger/route.ts",
   "src/app/api/products/search/route.ts",
   "src/app/api/sales/returnable/route.ts",
 ];
@@ -27,6 +31,7 @@ const protectedActions = [
   "src/app/external-orders/actions.ts",
   "src/app/istoric/actions.ts",
   "src/app/operations/actions.ts",
+  "src/app/operations/document-actions.ts",
   "src/app/partners/actions.ts",
   "src/app/payment-accounts/actions.ts",
   "src/app/staff/actions.ts",

@@ -105,8 +105,9 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
       // Cauciucul e de vreo 1,6 ori mai mare decât janta.
       const tyre = (vehicle.rims[0].r * 1.6 * car.current!.clientWidth) / 1000;
       const from = distance * side.current;
-      intro.current = gsap
-        .timeline()
+      gsap.set(car.current, { visibility: "visible" });
+      const timeline = gsap
+        .timeline({ paused: true })
         .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
         .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
         .fromTo("[data-guide]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.6)
@@ -118,6 +119,12 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           undefined,
           1.9,
         );
+      intro.current = timeline;
+      // Pleacă întreagă: fără caroseria încărcată, roțile ar veni singure.
+      const layers = car.current!.querySelectorAll<HTMLImageElement>(":scope > img, [data-rim] img");
+      Promise.all([...layers].map((image) => image.decode().catch(() => {}))).then(() => {
+        if (intro.current === timeline) timeline.play();
+      });
     },
     { scope: root, dependencies: [round], revertOnUpdate: true },
   );
@@ -200,6 +207,7 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
     if (reducedMotion()) return change();
     leaving.current = true;
     intro.current?.kill();
+    intro.current = null;
     const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
     gsap
       .timeline({ onComplete: change })
@@ -222,10 +230,10 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
           style={{ aspectRatio: `1000 / ${vehicle.height}`, ["--w" as string]: vehicle.scale }}
         >
           <div aria-hidden className="v-shadow" />
-          <Image src={layer(vehicle.id)} alt="" fill unoptimized priority={index === 0} />
+          <Image src={layer(vehicle.id)} alt="" fill unoptimized priority={index === 0} loading="eager" decoding="sync" />
           {vehicle.rims.map((rim, position) => (
             <span key={rim.x} data-rim aria-hidden className="absolute" style={place([rim.x - rim.r, rim.y - rim.r, rim.r * 2, rim.r * 2])}>
-              <Image src={layer(`${vehicle.id}-janta-${position + 1}`)} alt="" fill unoptimized loading="eager" />
+              <Image src={layer(`${vehicle.id}-janta-${position + 1}`)} alt="" fill unoptimized loading="eager" decoding="sync" />
             </span>
           ))}
 

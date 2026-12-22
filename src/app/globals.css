@@ -622,6 +622,14 @@ details > summary svg {
   width: calc(var(--wide) * var(--w));
 }
 
+/* Până pornește intrarea din `garage.tsx`, mașina nu se arată: altfel apare o clipă
+   în mijloc și sare în margine. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .v-car {
+    visibility: hidden;
+  }
+}
+
 @media (min-width: 768px) {
   .v-stage {
     --wide: clamp(38rem, min(100vw - 5rem, (100svh - 30.5rem) * 2.2), 72rem);

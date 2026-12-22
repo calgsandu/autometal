@@ -1,4 +1,4 @@
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
 import { pdfResponse } from "@/lib/export/pdf";
 import { createPaymentAccountPdf } from "@/lib/payment-accounts/pdf";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +9,8 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
   const { id } = await params;
   const account = await prisma.paymentAccount.findUnique({
     where: { id },

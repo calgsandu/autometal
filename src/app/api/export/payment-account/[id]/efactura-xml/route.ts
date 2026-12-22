@@ -1,4 +1,5 @@
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
+import { canWriteCatalog } from "@/lib/roles";
 import { buildPaymentAccountEFacturaXml } from "@/lib/e-factura/payment-account";
 import { prisma } from "@/lib/prisma";
 
@@ -8,7 +9,11 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
+  if (!canWriteCatalog(user.role)) {
+    return new Response("Acces interzis", { status: 403 });
+  }
   const { id } = await params;
   const account = await prisma.paymentAccount.findUnique({
     where: { id },

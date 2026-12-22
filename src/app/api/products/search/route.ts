@@ -24,14 +24,15 @@ export async function GET(request: NextRequest) {
   // Căutarea obișnuită nu mai stă după verificarea sesiunii: pornesc împreună.
   // Fără cont rezultatul se aruncă (iar proxy.ts respinge oricum cererea înainte).
   if (!code && !id) {
-    const [user, products] = await Promise.all([
-      getCurrentAppUser(),
-      searchProducts(normalizeProductSearchQuery(params.get("q") ?? "")),
-    ]);
+    const user = await getCurrentAppUser();
     if (!user) {
       return new Response("Neautentificat", { status: 401 });
     }
     const canWrite = canWriteCatalog(user.role);
+    const products = await searchProducts(
+      normalizeProductSearchQuery(params.get("q") ?? ""),
+      user.role === "ANGAJAT",
+    );
     return Response.json({
       canCreate: canWrite,
       products: products.map((product) => toProductSearchResult(product, canWrite)),
@@ -48,8 +49,11 @@ export async function GET(request: NextRequest) {
   // dintr-un prop plimbat prin cele șase dialoguri care folosesc comboboxul.
   const canCreate = canWriteCatalog(user.role);
 
-  // `?code=` = verificarea de cod dublat din fișa produsului (cod sau cod alternativ).
+  // `?code=` = verificarea de cod dublat din fișa produsului (doar ADMIN/DIRECTOR).
   if (code) {
+    if (!canWriteCatalog(user.role)) {
+      return new Response("Acces interzis", { status: 403 });
+    }
     const exclude = params.get("exclude") ?? undefined;
     const match = await prisma.product.findFirst({
       where: {
@@ -66,9 +70,15 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // `?id=` = un singur produs, pentru „Vinde" din fișa rapidă (pagina Azi).
+  // `?id=` = un singur produs, pentru „Vinde" din fișa rapidă.
   if (id) {
-    const product = await prisma.product.findUnique({ where: { id }, include: searchInclude });
+    const product = await prisma.product.findFirst({
+      where: {
+        id,
+        ...(user.role === "ANGAJAT" ? { stock: { gt: 0 } } : {}),
+      },
+      include: searchInclude,
+    });
     return Response.json({
       products: product ? [toProductSearchResult(product, includeCosts)] : [],
       canCreate,
@@ -79,14 +89,15 @@ export async function GET(request: NextRequest) {
 }
 
 /** Primele PRODUCT_SEARCH_LIMIT produse, în ordinea relevanței (fără căutare: alfabetic). */
-async function searchProducts(query: string) {
+async function searchProducts(query: string, onlyInStock = false) {
   // Potrivirea întoarce direct cât se afișează: înainte aducea 200 de produse
   // cu toate compatibilitățile, ca ruta să păstreze doar 20.
   const matchedIds = query ? await findMatchingProductIds(query, PRODUCT_SEARCH_LIMIT) : null;
   if (matchedIds && matchedIds.length === 0) return [];
 
+  const stockWhere = onlyInStock ? { stock: { gt: 0 } } : {};
   const products = await prisma.product.findMany({
-    where: matchedIds ? { id: { in: matchedIds } } : undefined,
+    where: matchedIds ? { id: { in: matchedIds }, ...stockWhere } : (onlyInStock ? stockWhere : undefined),
     include: searchInclude,
     orderBy: [
       { fitment: { carModel: { brand: { name: "asc" } } } },

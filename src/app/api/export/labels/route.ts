@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import PDFDocument from "pdfkit";
-import { requireCurrentAppUser } from "@/lib/auth/access";
+import { getCurrentAppUser } from "@/lib/auth/access";
+import { canWriteCatalog } from "@/lib/roles";
 import { FONT_REGULAR, FONT_BOLD, pdfResponse } from "@/lib/export/pdf";
 import { LABEL_PHONE, buildPartLabel, buildProductCodeLabel } from "@/lib/labels/format";
 import { buildLabelSlots, loadLabelProducts, parseLabelRequest, type LabelSlot } from "@/lib/labels/request";
@@ -11,7 +12,11 @@ const MM = 2.83465; // mm → pt
 const PX = 0.75; // CSS px → pt (96dpi → 72dpi), ca fonturile să fie ca pe pagina de print
 
 export async function GET(request: NextRequest) {
-  await requireCurrentAppUser();
+  const user = await getCurrentAppUser();
+  if (!user) return new Response("Neautentificat", { status: 401 });
+  if (!canWriteCatalog(user.role)) {
+    return new Response("Acces interzis", { status: 403 });
+  }
 
   const labelRequest = parseLabelRequest((key) => request.nextUrl.searchParams.get(key));
   const { layout, dim } = labelRequest;

@@ -212,6 +212,9 @@ export function trustedClientIp(
   headers: Pick<Headers, "get">,
   env: Record<string, string | undefined> = process.env,
 ) {
+  if (env.NETLIFY === "true") {
+    return normalizeFirstIp(headers.get("x-nf-client-connection-ip"));
+  }
   if (env.VERCEL === "1") {
     return normalizeFirstIp(headers.get("x-vercel-forwarded-for"));
   }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { computeSalePrice } from "@/lib/catalog/pricing";
+import { sanitizeSpreadsheetText } from "@/lib/export/xlsx";
 import { compareCalendarDays, firstOfMonthOffset } from "@/lib/operations/date-input";
 import { parsePendingOperationPayload } from "@/lib/pending-operations/payload";
 import { canViewSection } from "@/lib/roles";
@@ -83,4 +84,20 @@ test("Azi dashboard, global search, 360 partner drawer and PDF table invariants 
   assert.match(paymentActions, /resyncPaymentAccountBuyerAction/);
   assert.match(paymentActions, /unmarkPaymentAccountPaidAction/);
   assert.match(paymentActions, /duplicatePaymentAccountAction/);
+
+  // Formula injection neutralization in Excel exports
+  assert.equal(sanitizeSpreadsheetText("=CMD|' /C calc'!A0"), "'=CMD|' /C calc'!A0");
+  assert.equal(sanitizeSpreadsheetText("+HYPERLINK(\"https://evil.test\")"), "'+HYPERLINK(\"https://evil.test\")");
+  assert.equal(sanitizeSpreadsheetText("@SUM(A1:A5)"), "'@SUM(A1:A5)");
+  assert.equal(sanitizeSpreadsheetText("-CMD()"), "'-CMD()");
+  assert.equal(sanitizeSpreadsheetText("-"), "-");
+  assert.equal(sanitizeSpreadsheetText("—"), "—");
+  assert.equal(sanitizeSpreadsheetText("-150.50"), "-150.50");
+  assert.equal(sanitizeSpreadsheetText("Piesă normală"), "Piesă normală");
+
+  // No dev bypass backdoor in proxy or 2FA access state
+  const proxySource = readFileSync("src/proxy.ts", "utf8");
+  const accessStateSource = readFileSync("src/lib/auth/two-factor/access-state.ts", "utf8");
+  assert.doesNotMatch(proxySource, /NADIN_LAB_BYPASS/);
+  assert.doesNotMatch(accessStateSource, /NADIN_LAB_BYPASS/);
 });
