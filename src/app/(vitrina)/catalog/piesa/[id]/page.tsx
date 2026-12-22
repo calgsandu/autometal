@@ -122,6 +122,7 @@ export default async function ProductPage({
                   alt={product.description}
                   fill
                   priority
+                  decoding="sync"
                   sizes="(min-width: 1024px) 55vw, 100vw"
                   className="v-part object-contain"
                 />
@@ -157,7 +158,7 @@ export default async function ProductPage({
               <Link href={modelHref} className="group mt-5 flex items-center gap-4 md:mt-8 md:gap-5">
                 {carPhoto ? (
                   <span className="relative block aspect-[3/2] w-32 shrink-0 overflow-hidden rounded-lg bg-(--c-surface-2) md:w-44">
-                    <Image src={carPhoto} alt="" fill sizes="176px" loading="eager" className="object-cover" />
+                    <Image src={carPhoto} alt="" fill sizes="176px" loading="eager" decoding="sync" className="object-cover" />
                   </span>
                 ) : null}
                 <span>

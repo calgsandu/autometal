@@ -100,12 +100,13 @@ export default async function ModelPage({
             </p>
           </div>
           {photo ? (
-            <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-(--c-surface-2)">
+            <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-[#b3b1b1]">
               <Image
                 src={photo}
                 alt={`${data.brand.name} ${data.model.name}`}
                 fill
                 priority
+                decoding="sync"
                 sizes="45vw"
                 className="object-cover"
               />

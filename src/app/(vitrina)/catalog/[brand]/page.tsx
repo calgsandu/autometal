@@ -63,7 +63,7 @@ export default async function BrandPage({
           <div className="mt-3 flex items-center justify-between gap-6">
             <h1 className="v-display min-w-0 text-[clamp(2.3rem,7vw,6rem)] leading-[0.95]">{brand.name}</h1>
             {logo ? (
-              <Image src={logo} alt="" width={224} height={160} loading="eager" className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
+              <Image src={logo} alt="" width={224} height={160} loading="eager" decoding="sync" className="h-14 w-20 shrink-0 object-contain md:h-32 md:w-52" />
             ) : null}
           </div>
         </div>
@@ -79,15 +79,17 @@ export default async function BrandPage({
                 href={catalogHref(locale, `/${brand.slug}/${model.slug}`)}
                 className="group flex flex-col"
               >
-                <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-white">
+                <div className={`relative aspect-[4/3] overflow-hidden rounded-lg ${photo ? "bg-[#b3b1b1]" : "bg-white"}`}>
                   {photo ? (
                     <Image
                       src={photo}
                       alt={`${brand.name} ${model.name}`}
                       fill
                       sizes="33vw"
-                      // Primele rânduri se văd din prima: nu așteaptă așezarea paginii.
+                      // Primele rânduri se văd din prima: nu așteaptă așezarea paginii și,
+                      // dacă sunt deja în browser, se pictează odată cu ea, fără o clipă goală.
                       loading={index < 9 ? "eager" : "lazy"}
+                      decoding={index < 9 ? "sync" : "async"}
                       className="object-cover"
                     />
                   ) : (

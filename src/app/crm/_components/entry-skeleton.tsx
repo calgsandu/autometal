@@ -1,11 +1,11 @@
 /**
- * Feedback la navigare, cât timp layoutul cerut încă își face treaba pe
- * server. Layoutul CRM așteaptă sesiunea și contorul de aprobări ÎNAINTE de a
- * randa ceva, iar `crm/loading.tsx` nu acoperă asta: un `loading.tsx` acoperă
- * copiii segmentului, nu layoutul din același folder. Fără ăsta, click pe CRM
- * lăsa ecranul vechi înghețat până răspundea serverul.
+ * Feedback la intrarea în CRM, cât timp layoutul așteaptă sesiunea și contoarele
+ * ÎNAINTE de a randa ceva; `crm/loading.tsx` acoperă doar paginile din el.
+ *
+ * Nu-l pune înapoi în `app/loading.tsx`: acolo acoperea și vitrina, iar React ține
+ * un schelet deja afișat ~0,3 s, deci pozele apăreau târziu chiar și din cache.
  */
-export default function Loading() {
+export function EntrySkeleton() {
   return (
     <div aria-busy="true" aria-live="polite" className="min-h-[100dvh] bg-(--c-hover)">
       <span className="sr-only">Se încarcă</span>

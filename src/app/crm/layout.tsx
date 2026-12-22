@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { getAuthAccessState } from "@/lib/auth/two-factor/access-state";
 import { getPendingApprovalCount } from "@/lib/audit/queries";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +9,7 @@ import { getReorderList } from "@/lib/operations/reorder";
 import { canReviewOperations, canViewSection, canWriteCatalog } from "@/lib/roles";
 import { StickerTray } from "@/app/catalog/sticker-tray";
 import { CrmChrome, TopBar } from "./_components/chrome";
+import { EntrySkeleton } from "./_components/entry-skeleton";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -15,12 +17,20 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+export default function CrmLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <Suspense fallback={<EntrySkeleton />}>
+      <CrmShell>{children}</CrmShell>
+    </Suspense>
+  );
+}
+
 /**
  * Shell-ul CRM-ului: nav + contorul de aprobări. Layout-ul supraviețuiește
  * navigării între secțiuni, deci ambele se încarcă o singură dată per sesiune
  * de navigare, nu la fiecare schimbare de tab.
  */
-export default async function CrmLayout({
+async function CrmShell({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const authState = await getAuthAccessState();

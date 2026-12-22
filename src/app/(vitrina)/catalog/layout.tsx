@@ -48,6 +48,7 @@ export default async function VitrinaLayout({
               width={48}
               height={32}
               loading="eager"
+              decoding="sync"
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
             <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">Autometal</span>
