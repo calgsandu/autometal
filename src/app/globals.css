@@ -734,11 +734,17 @@ details > summary svg {
   mask-size: 100% 100%;
 }
 
-/* Șina de oțel de care atârnă piesele: profil laminat, luminat de sus. */
-.v-beam {
-  height: 12px;
-  background: linear-gradient(180deg, #8b949f, #5b646f 2px, #434b56 8px, #20262e 10px, #343b45);
-  box-shadow: 0 3px 6px rgb(18 26 43 / 0.25);
+/* Pe pagina piesei: tabla grea alunecă la locul ei și se oprește fără să sară. */
+@media (prefers-reduced-motion: no-preference) {
+  .v-part {
+    animation: v-part 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes v-part {
+  from {
+    transform: translateX(-9%);
+  }
 }
 
 /* Panou grafit, cu o nervură presată la margini. */
