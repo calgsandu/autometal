@@ -25,6 +25,9 @@ export function modelTypeSuffix(modelSuffix: string, typeSlug: string) {
   return `${modelSuffix}/${typeSlug}`;
 }
 
+/** În locul categoriei din cale: toate piesele modelului, într-o singură listă. */
+export const ALL_PARTS_SLUG = "toate";
+
 /** O categorie, doar pentru mașinile unei mărci. */
 export function typeBrandSuffix(typeSlug: string, brandSlug: string) {
   return `/categorii/${typeSlug}/${brandSlug}`;

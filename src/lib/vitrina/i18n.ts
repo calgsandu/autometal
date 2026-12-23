@@ -76,6 +76,7 @@ type CatalogDictionary = {
     catalog: string;
     all: string;
     allCategories: string;
+    allParts: string;
     fromYear: (year: number) => string;
     present: string;
     parts: (count: number) => string;
@@ -233,6 +234,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       catalog: "Catalog",
       all: "Toate",
       allCategories: "Toate categoriile",
+      allParts: "Toate piesele",
       fromYear: (year) => `din ${year}`,
       present: "prezent",
       parts: (count) => roCount(count, "piesă", "piese"),
@@ -389,6 +391,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       catalog: "Каталог",
       all: "Все",
       allCategories: "Все категории",
+      allParts: "Все детали",
       fromYear: (year) => `с ${year} г.`,
       present: "по настоящее время",
       parts: (count) => `${count} ${russianPlural(count, "деталь", "детали", "деталей")}`,

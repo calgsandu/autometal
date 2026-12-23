@@ -9,14 +9,14 @@ import { Strip } from "../../strip";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { brandMeta, carName, carTypeMeta, modelMeta, stockLead, typeTitle } from "@/lib/vitrina/phrases";
-import { hasTypePages, modelTypeSuffix, pageMetadata, TYPE_INDEX_FROM } from "@/lib/vitrina/seo";
+import { ALL_PARTS_SLUG, hasTypePages, modelTypeSuffix, pageMetadata, TYPE_INDEX_FROM } from "@/lib/vitrina/seo";
 import { collectionNode } from "@/lib/vitrina/structured-data";
 import { JsonLd } from "../../json-ld";
 import { typeCutout } from "../../main-types";
 import { PageHead } from "../../page-head";
 import { TypeGrid } from "../../type-grid";
 
-/** Cu `tip`, modelul arată doar piesele acelei categorii. */
+/** Cu `tip`, modelul arată doar piesele acelei categorii, sau pe toate la un loc („toate”). */
 type Params = Promise<{ locale: string; brand: string; model: string; tip?: string }>;
 
 async function load(brandSlug: string, modelSlug: string, tip: string | undefined, locale: CatalogLocale) {
@@ -30,6 +30,8 @@ async function load(brandSlug: string, modelSlug: string, tip: string | undefine
     suffix: modelTypeSuffix(base, group.slug),
   }));
   const car = carName(brand, model);
+  /** Multe piese: întâi alegi categoria, apoi vezi piesele ei. */
+  const byType = hasTypePages(productCount, groups.length);
   return {
     brand,
     model,
@@ -37,8 +39,10 @@ async function load(brandSlug: string, modelSlug: string, tip: string | undefine
     groups,
     car,
     selected: groups.find((group) => group.slug === tip) ?? null,
-    /** Multe piese: întâi alegi categoria, apoi vezi piesele ei. */
-    byType: hasTypePages(productCount, groups.length),
+    byType,
+    /** Toate piesele la un loc; un model cu puține le arată deja pe pagina lui. */
+    all: byType && tip === ALL_PARTS_SLUG,
+    allSuffix: byType ? modelTypeSuffix(base, ALL_PARTS_SLUG) : base,
     stock: { car, count: productCount, types: groups.map((group) => group.sourceName) },
   };
 }
@@ -47,7 +51,7 @@ export async function modelMetadata(params: Params): Promise<Metadata> {
   const [{ brand, model, tip }, locale] = await Promise.all([params, localeOf(params)]);
   const data = await load(brand, model, tip, locale);
   if (!data) return {};
-  const { car, stock, selected, byType, base } = data;
+  const { car, stock, selected, byType, base, all, allSuffix } = data;
   const image = modelImage(brand, model);
   const years = data.model.years;
   if (car && selected && byType) {
@@ -59,14 +63,15 @@ export async function modelMetadata(params: Params): Promise<Metadata> {
       index: selected.products.length >= TYPE_INDEX_FROM,
     });
   }
-  return pageMetadata({
-    locale,
-    suffix: base,
-    ...(car
-      ? modelMeta(locale, { ...stock, car, years })
-      : { ...brandMeta(locale, stock), title: `${data.model.name} — Autometal` }),
-    image,
-  });
+  const meta = car
+    ? modelMeta(locale, { ...stock, car, years })
+    : { ...brandMeta(locale, stock), title: `${data.model.name} — Autometal` };
+  if (all) {
+    // Aceleași piese ca în categorii: pentru client, nu pentru Google.
+    const title = `${catalogCopy(locale).product.allPartsFor(car ?? data.model.name)} — Autometal`;
+    return pageMetadata({ locale, suffix: allSuffix, ...meta, title, image, index: false });
+  }
+  return pageMetadata({ locale, suffix: base, ...meta, image });
 }
 
 export async function ModelView({ params }: { params: Params }) {
@@ -75,13 +80,15 @@ export async function ModelView({ params }: { params: Params }) {
   const [photoOf, data] = await Promise.all([getPhotoOf(), load(brandSlug, modelSlug, tip, locale)]);
   if (!data) notFound();
   // O categorie rămasă fără piese duce la model, nu la o pagină goală.
-  if (tip && !data.selected) redirect(catalogHref(locale, data.base));
+  if (tip && !data.selected && !data.all) redirect(catalogHref(locale, data.base));
 
-  const { brand, model, base, groups, car, selected, byType, stock } = data;
+  const { brand, model, base, groups, car, selected, byType, all, allSuffix, stock } = data;
   const name = car ?? model.name;
   const photo = modelImage(brand.slug, model.slug);
   const parts = (selected ? [selected] : groups).flatMap((group) => group.products).toSorted(photosFirst(photoOf));
-  const showTypes = byType && !selected;
+  const showTypes = byType && !selected && !all;
+  const heading = selected?.title ?? (all ? copy.common.allParts : null);
+  const suffix = all ? allSuffix : selected && byType ? selected.suffix : base;
   // Filtrele sunt taburi de text cu linie sub cel activ, nu pastile. Linia e umbră:
   // `border-transparent` nu trece de regula nelayerizată din UI-ul Neon Auth.
   const tab = (active: boolean) =>
@@ -97,8 +104,8 @@ export async function ModelView({ params }: { params: Params }) {
         nodes={[
           collectionNode({
             locale,
-            suffix: selected && byType ? selected.suffix : base,
-            name: selected ? `${selected.title} ${name}` : name,
+            suffix,
+            name: heading ? `${heading} ${name}` : name,
             description: stockLead(locale, stock),
             items: showTypes
               ? groups.map((group) => ({ name: `${group.title} ${name}`, suffix: group.suffix }))
@@ -111,12 +118,19 @@ export async function ModelView({ params }: { params: Params }) {
         crumbs={[
           { name: brand.name, suffix: `/${brand.slug}` },
           { name: model.name, suffix: base },
-          ...(selected ? [{ name: selected.title, suffix: selected.suffix }] : []),
+          ...(heading ? [{ name: heading, suffix }] : []),
         ]}
-        brand={car && !selected ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
-        title={selected?.title ?? model.name}
-        car={selected ? { name, href: catalogHref(locale, base) } : null}
+        brand={car && !heading ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
+        title={heading ?? model.name}
+        car={heading ? { name, href: catalogHref(locale, base) } : null}
         note={car ? model.years : null}
+        action={
+          showTypes ? (
+            <Link href={catalogHref(locale, allSuffix)} className="v-chip v-chip-dark">
+              {copy.common.allParts}
+            </Link>
+          ) : null
+        }
         picture={
           photo ? (
             <div className="relative aspect-[3/2] overflow-hidden rounded-lg bg-[#b3b1b1]">
@@ -126,12 +140,16 @@ export async function ModelView({ params }: { params: Params }) {
         }
       />
 
-      {selected && groups.length > 1 ? (
+      {heading && groups.length > 1 ? (
         <div className="sticky top-16 z-30 border-y border-(--c-line) bg-white">
           <nav aria-label={copy.model.categories} className="mx-auto max-w-7xl px-5 sm:px-8">
             <Strip locale={locale} listClassName="gap-6">
               <li className="shrink-0">
-                <Link href={catalogHref(locale, base)} className={tab(false)}>
+                <Link
+                  href={catalogHref(locale, allSuffix)}
+                  aria-current={all ? "page" : undefined}
+                  className={tab(all)}
+                >
                   {copy.common.all}
                 </Link>
               </li>

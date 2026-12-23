@@ -18,6 +18,7 @@ export function PageHead({
   title,
   car,
   note,
+  action,
   picture,
 }: {
   locale: CatalogLocale;
@@ -29,6 +30,8 @@ export function PageHead({
   car?: NamedLink | null;
   /** Rândul mic: anii de fabricație. */
   note?: string | null;
+  /** Butonul de sub nume. */
+  action?: ReactNode;
   picture?: ReactNode;
 }) {
   const link = "transition-colors hover:text-(--c-accent)";
@@ -55,6 +58,7 @@ export function PageHead({
             ) : null}
           </h1>
           {note ? <p className="mt-2.5 text-lg text-(--c-muted) md:mt-3 md:text-xl">{note}</p> : null}
+          {action ? <div className="mt-4 flex md:mt-7">{action}</div> : null}
         </div>
         {picture}
       </div>
