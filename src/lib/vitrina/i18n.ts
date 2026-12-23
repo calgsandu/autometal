@@ -277,7 +277,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     product: {
       code: "Cod",
       availability: "Disponibilitate",
-      compatibility: "Merge și la",
+      compatibility: "Se potrivește la",
       category: "Categorie",
       notes: "Detalii",
       related: "Piese similare",
@@ -433,7 +433,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     product: {
       code: "Код",
       availability: "Наличие",
-      compatibility: "Подходит и на",
+      compatibility: "Подходит на",
       category: "Категория",
       notes: "Подробности",
       related: "Похожие детали",

@@ -5,7 +5,7 @@ import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
-import { UNIVERSAL_BRAND } from "@/lib/vitrina/phrases";
+import { carName, UNIVERSAL_BRAND } from "@/lib/vitrina/phrases";
 import { translateCatalogText } from "@/lib/vitrina/russian-translation";
 import { buildMatcher, fold, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
 import {
@@ -377,8 +377,8 @@ export type ProductDetails = {
   isLocal: boolean;
   type: string;
   typeSource: string;
-  /** Toate mașinile pe care se potrivește, dacă sunt mai multe decât cea principală. */
-  compatibility: string[];
+  /** Toate mașinile pe care se potrivește, prima e cea principală; goală la piesele universale. */
+  cars: { name: string; years: string | null; brandSlug: string; modelSlug: string }[];
   priceLei: number | null;
   /** Prețul pentru stânga + dreapta, când există și partea cealaltă. */
   pairPriceLei: number | null;
@@ -389,7 +389,8 @@ export type ProductDetails = {
 };
 
 export const getProductDetails = catalogQuery(
-  "product",
+  // Cheie nouă la fiecare schimbare de formă: o citire veche din cache ar strica pagina.
+  "product-cars",
   async (id: string, locale: CatalogLocale): Promise<ProductDetails | null> => {
     const product = await prisma.product.findUnique({
       where: { id },
@@ -406,15 +407,14 @@ export const getProductDetails = catalogQuery(
     const fitment = product.fitment;
     const carModel = fitment.carModel;
     const years = yearsOf(fitment, locale);
-    const cars = new Set(
-      [fitment, ...product.productFitments.map((entry) => entry.fitment)].map((entry) =>
-        [
-          `${displayName(entry.carModel.brand.name)} ${displayName(entry.carModel.name)}`,
-          yearsOf(entry, locale),
-        ]
-          .filter(Boolean)
-          .join(", "),
-      ),
+    const cars = new Map(
+      [fitment, ...product.productFitments.map((entry) => entry.fitment)].flatMap((entry) => {
+        const { brand, name } = entry.carModel;
+        const brandSlug = slugify(brand.name);
+        const car = carName({ name: displayName(brand.name), slug: brandSlug }, { name: displayName(name) });
+        const years = yearsOf(entry, locale);
+        return car ? [[`${car}, ${years}`, { name: car, years, brandSlug, modelSlug: slugify(name) }] as const] : [];
+      }),
     );
 
     const otherSide = (
@@ -476,7 +476,7 @@ export const getProductDetails = catalogQuery(
       isLocal: product.isLocal,
       type: localizedValue(locale, product.type.name, product.type.nameRu),
       typeSource: product.type.name,
-      compatibility: cars.size > 1 ? [...cars] : [],
+      cars: [...cars.values()],
       years,
       brand: { name: displayName(carModel.brand.name), slug: slugify(carModel.brand.name) },
       model: { name: displayName(carModel.name), slug: slugify(carModel.name) },

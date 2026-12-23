@@ -2,13 +2,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getProductDetails, type ProductDetails } from "@/lib/vitrina/queries";
-import { modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { slugify } from "@/lib/vitrina/slug";
 import { PartCard } from "../../part-card";
 import { NoPhoto } from "../../tile";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { carName, partMeta, partName } from "@/lib/vitrina/phrases";
@@ -65,21 +63,6 @@ export default async function ProductPage({
   const modelHref = catalogHref(locale, modelSuffix);
 
   const car = carName(product.brand, product.model);
-  const carPhoto = modelImage(product.brand.slug, product.model.slug);
-  const specs: [string, ReactNode][] = [];
-  // Prima e mașina principală, care stă deja lângă poza ei.
-  const otherCars = product.compatibility.slice(1);
-  if (otherCars.length > 0) {
-    specs.push([
-      copy.product.compatibility,
-      otherCars.map((car) => (
-        <span key={car} className="block">
-          {car}
-        </span>
-      )),
-    ]);
-  }
-  if (product.notes) specs.push([copy.product.notes, product.notes]);
 
   const suffix = `/piesa/${product.id}`;
   const words = describe(product, locale);
@@ -150,31 +133,29 @@ export default async function ProductPage({
                 </div>
               ) : null}
 
-              <Link href={modelHref} className="group mt-5 flex items-center gap-4 md:mt-8 md:gap-5">
-                {carPhoto ? (
-                  <span className="relative block aspect-[3/2] w-32 shrink-0 overflow-hidden rounded-lg bg-(--c-surface-2) md:w-44">
-                    <Image src={carPhoto} alt="" fill sizes="176px" loading="eager" decoding="sync" className="object-cover" />
-                  </span>
-                ) : null}
-                <span>
-                  <span className="block text-lg font-semibold leading-snug transition-colors group-hover:text-(--c-accent) md:text-xl">
-                    {car ?? product.model.name}
-                  </span>
-                  {car && product.years ? (
-                    <span className="block text-(--c-muted) md:text-lg">{product.years}</span>
-                  ) : null}
-                </span>
-              </Link>
+              {product.cars.length > 0 ? (
+                <section className="mt-6 md:mt-9">
+                  <h2 className="text-(--c-muted) md:text-lg">{copy.product.compatibility}</h2>
+                  <ul className="mt-2 divide-y divide-(--c-line) border-y border-(--c-line)">
+                    {product.cars.map((entry) => (
+                      <li key={`${entry.name}, ${entry.years}`}>
+                        <Link
+                          href={catalogHref(locale, `/${entry.brandSlug}/${entry.modelSlug}`)}
+                          className="flex items-baseline justify-between gap-6 py-2.5 transition-colors hover:text-(--c-accent) md:py-3.5 md:text-lg"
+                        >
+                          <span className="font-semibold">{entry.name}</span>
+                          {entry.years ? <span className="shrink-0 tabular-nums text-(--c-muted)">{entry.years}</span> : null}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
 
-              {specs.length > 0 ? (
-                <dl className="mt-5 divide-y divide-(--c-line) border-y border-(--c-line) md:mt-8">
-                  {specs.map(([label, value]) => (
-                    <div key={label} className="flex justify-between gap-6 py-2.5 md:py-3.5">
-                      <dt className="shrink-0 text-(--c-muted)">{label}</dt>
-                      <dd className="text-right font-semibold">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
+              {product.notes ? (
+                <p className="mt-4">
+                  <span className="text-(--c-muted)">{copy.product.notes}:</span> {product.notes}
+                </p>
               ) : null}
 
               {product.priceLei == null ? <p className="mt-6 text-lg md:mt-8">{copy.product.askPrice}</p> : null}

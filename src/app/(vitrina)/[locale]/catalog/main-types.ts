@@ -22,7 +22,6 @@ export function typeCutout(sourceName: string) {
  * public/vitrina/piese/. Unde stă fiecare pe mașină: `SPREAD` din exploded.tsx.
  */
 export const EXPLODED = {
-  path: "/mercedes-benz/sprinter",
   car: "Mercedes-Benz Sprinter",
   image: "/vitrina/masini/sprinter-curat.webp",
   parts: [

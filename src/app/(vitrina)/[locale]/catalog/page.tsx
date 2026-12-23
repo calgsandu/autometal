@@ -63,7 +63,6 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
     const part = picked.get(code);
     return part?.car === EXPLODED.car ? [{ slug, name: name[locale], href: catalogHref(locale, `/piesa/${part.id}`) }] : [];
   });
-  const explodedYears = modelYears.find((model) => `/${model.brandSlug}/${model.slug}` === EXPLODED.path);
   const wall: WallGroup[] = SHELF_GROUPS.flatMap(({ id, at, outline, model, type: sourceName, codes }) => {
     const type = types.find((entry) => entry.sourceName === sourceName);
     const name = model?.name ?? type?.name;
@@ -103,15 +102,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
 
       <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
         {exploded.length > 0 ? (
-          <>
-            <h2 className="v-display mb-6 px-5 text-center text-3xl leading-none md:text-5xl">
-              <Link href={catalogHref(locale, EXPLODED.path)} className="hover:text-(--c-accent)">
-                {EXPLODED.car}
-                {explodedYears ? <span className="whitespace-nowrap font-normal"> {explodedYears.from}–{explodedYears.to}</span> : null}
-              </Link>
-            </h2>
-            <Exploded items={exploded} image={EXPLODED.image} label={EXPLODED.car} />
-          </>
+          <Exploded items={exploded} image={EXPLODED.image} label={EXPLODED.car} />
         ) : null}
         <Strip
           locale={locale}
