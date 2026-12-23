@@ -30,5 +30,10 @@ export const STORE = {
       closes: "16:00",
     },
   ] as StoreHours[],
+  /** Conturile publice ale magazinului: jos pe site și în datele pentru Google. */
+  social: [
+    { id: "tiktok", name: "TikTok", url: "https://www.tiktok.com/@autometal.md" },
+    { id: "facebook", name: "Facebook", url: "https://www.facebook.com/profile.php?id=61597994215878" },
+  ] as const,
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=Calea+Orheiului+112+Chisinau",
 };

@@ -44,6 +44,7 @@ export function storeNode(locale: CatalogLocale): Node {
       addressCountry: "MD",
     },
     hasMap: STORE.mapsUrl,
+    sameAs: STORE.social.map(({ url }) => url),
     areaServed: { "@type": "Country", name: "Moldova" },
     ...(STORE.hours.length > 0
       ? {

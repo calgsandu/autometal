@@ -25,6 +25,7 @@ export async function GET() {
       `- Telefon: ${STORE.phone} (+${STORE.phoneHref.replace(/\D/g, "")})`,
       ...(STORE.email ? [`- E-mail: ${STORE.email}`] : []),
       ...STORE.hours.map((row) => `- Program, ${row.label.ro}: ${row.opens}–${row.closes}`),
+      ...STORE.social.map(({ name, url }) => `- ${name}: ${url}`),
       `- Firma: ${COMPANY.legalName}, IDNO ${COMPANY.idno}`,
       `- Limbi: română (${absoluteUrl(catalogHref("ro"))}) și rusă (${absoluteUrl(catalogHref("ru"))})`,
     ].join("\n"),
