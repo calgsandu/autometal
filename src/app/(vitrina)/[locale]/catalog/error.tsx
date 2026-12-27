@@ -1,13 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  StatusLink,
-  StatusScreen,
-  statusPrimaryButton,
-} from "@/app/components/status-screen";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { Lost, lostPrimary, lostSecondary } from "./lost";
 
 /**
  * Eroarea vitrinei are pagina ei, altfel vizitatorul cădea pe boundary-ul
@@ -32,21 +29,20 @@ export default function CatalogError({
   }, [error]);
 
   return (
-    <div className="pt-24">
-      <StatusScreen
-        title={copy.error.title}
-        message={copy.error.message}
-        detail={error.digest}
-        detailLabel={copy.error.code}
-        actions={
-          <>
-            <button className={statusPrimaryButton} type="button" onClick={reset}>
-              {copy.error.retry}
-            </button>
-            <StatusLink href={catalogHref(locale)} label={copy.notFound.home} />
-          </>
-        }
-      />
-    </div>
+    <Lost
+      title={copy.error.title}
+      message={copy.error.message}
+      detail={error.digest ? `${copy.error.code}: ${error.digest}` : null}
+      actions={
+        <>
+          <button className={lostPrimary} type="button" onClick={reset}>
+            {copy.error.retry}
+          </button>
+          <Link href={catalogHref(locale)} className={lostSecondary}>
+            {copy.notFound.home}
+          </Link>
+        </>
+      }
+    />
   );
 }

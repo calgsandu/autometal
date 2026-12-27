@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   catalogCopy,
   catalogHref,
@@ -11,15 +11,48 @@ import {
 export function SearchBox({
   locale,
   autoFocus = true,
+  live = false,
 }: {
   locale: CatalogLocale;
   autoFocus?: boolean;
+  /** Pe pagina de căutare, rezultatele vin în timp ce scrii. */
+  live?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [value, setValue] = useState(searchParams.get("q") ?? "");
+  const query = searchParams.get("q") ?? "";
+  const [value, setValue] = useState(query);
+  // Ce căutare a pornit de aici: adresa ajunge din urmă și nu are voie să șteargă ce scrii.
+  const [sent, setSent] = useState(query);
+  const [seen, setSeen] = useState(query);
+  if (query !== seen) {
+    setSeen(query);
+    // O categorie apăsată sau butonul „înapoi” schimbă căutarea din afara câmpului.
+    if (query !== sent) {
+      setSent(query);
+      setValue(query);
+    }
+  }
+  const [pending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const copy = catalogCopy(locale).search;
+
+  const search = useCallback(
+    (text: string, replace: boolean) => {
+      const base = catalogHref(locale, "/cauta");
+      const href = text ? `${base}?q=${encodeURIComponent(text)}` : base;
+      setSent(text);
+      startTransition(() => (replace ? router.replace(href, { scroll: false }) : router.push(href)));
+    },
+    [locale, router],
+  );
+
+  useEffect(() => {
+    const text = value.trim();
+    if (!live || text === sent || text.length === 1) return;
+    const timer = setTimeout(() => search(text, true), 350);
+    return () => clearTimeout(timer);
+  }, [live, value, sent, search]);
 
   return (
     <form
@@ -27,9 +60,7 @@ export function SearchBox({
       className="flex items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const query = value.trim();
-        const base = catalogHref(locale, "/cauta");
-        router.push(query ? `${base}?q=${encodeURIComponent(query)}` : base);
+        search(value.trim(), live);
       }}
     >
       <label className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-lg border-2 border-(--c-line-strong)! bg-white pl-4 pr-1.5 transition-colors focus-within:border-(--c-accent)!">
@@ -39,11 +70,17 @@ export function SearchBox({
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          className="size-5 shrink-0 text-(--c-muted-2)"
+          className={`size-5 shrink-0 ${pending ? "animate-spin text-(--c-accent)" : "text-(--c-muted-2)"}`}
           aria-hidden
         >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
+          {pending ? (
+            <path d="M12 4a8 8 0 1 1-8 8" />
+          ) : (
+            <>
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </>
+          )}
         </svg>
         <span className="sr-only">{copy.button}</span>
         <input
@@ -74,7 +111,7 @@ export function SearchBox({
       </label>
       <button
         type="submit"
-        className="h-14 shrink-0 rounded-lg bg-(--c-accent) px-5 font-semibold sm:px-7 text-white transition-colors hover:bg-(--c-accent-hover)"
+        className="v-press h-14 shrink-0 rounded-lg bg-(--c-accent) px-5 font-semibold text-white hover:bg-(--c-accent-hover) sm:px-7"
       >
         {copy.button}
       </button>

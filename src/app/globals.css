@@ -744,7 +744,7 @@ details > summary svg {
 
 /* Pe pagina piesei: tabla grea alunecă la locul ei și se oprește fără să sară. */
 @media (prefers-reduced-motion: no-preference) {
-  .v-part {
+  :root:not([data-mers]) .v-part {
     animation: v-part 0.9s cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
@@ -753,6 +753,325 @@ details > summary svg {
   from {
     transform: translateX(-9%);
   }
+}
+
+/* ---------- Mașinile decupate ---------- */
+
+/* Tabla e grea: pornește repede și se oprește lung, fără să sară înapoi. */
+.vitrina {
+  --v-heavy: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Mașina vine din partea opusă botului (`--face`: -1 = privește spre stânga) și se
+   apropie de privitor. Doar la deschiderea directă a paginii: când vii din altă
+   pagină, `<html>` are `data-mers` și mașina o aduce tranziția de mai jos. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-mers]) .v-arrive {
+    animation: v-arrive 1.6s var(--v-heavy) both;
+  }
+}
+
+@keyframes v-arrive {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--face, -1) * -42%), -9%) scale(0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Parcarea unei mărci: mașinile stau pe podeaua studioului. */
+.v-car-cut {
+  transform-origin: 50% 90%;
+  transition: transform 600ms var(--v-heavy);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .v-car-cut {
+    transform: translate(calc(var(--face, -1) * 3%), 1.5%) scale(1.06);
+  }
+}
+
+/* Plăcuța unei mărci: emblema se dă la o parte și intră mașina. Doar cu mouse. */
+.v-brand-car {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-brand-car {
+    display: block;
+    opacity: 0;
+    transform: translateX(calc(var(--face, -1) * -70%)) scale(0.86);
+  }
+
+  .v-brand-car,
+  .v-brand-logo {
+    transition: transform 520ms var(--v-heavy), opacity 220ms ease;
+  }
+
+  .v-brand:hover .v-brand-car {
+    opacity: 1;
+    transform: none;
+  }
+
+  .v-brand:hover .v-brand-logo {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+
+  .v-brand:hover {
+    background: var(--c-accent);
+    color: #fff;
+  }
+}
+
+/* Lumina se aprinde pe rând deasupra fiecărui rând de mașini, odată cu derularea. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v-lights {
+      animation: v-lights linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 95%;
+    }
+  }
+}
+
+@keyframes v-lights {
+  from {
+    opacity: 0.12;
+    transform: translateX(calc(var(--face, -1) * -9%));
+  }
+}
+
+/* Lista se schimbă după an: mașina nouă trage în locul celei vechi. */
+@media (prefers-reduced-motion: no-preference) {
+  .v-swap {
+    transition: opacity 260ms ease, transform 520ms var(--v-heavy);
+
+    @starting-style {
+      opacity: 0;
+      transform: translateX(16%);
+    }
+  }
+}
+
+/* Podeaua de sub mașină: o pată de lumină, ca în studioul foto. Se stinge înainte de
+   marginea cutiei, altfel s-ar vedea un dreptunghi. */
+.v-floor {
+  background: radial-gradient(ellipse closest-side at 50% 80%, rgb(126 163 240 / 0.42), rgb(126 163 240 / 0.16) 55%, transparent);
+}
+
+/* Podeaua pe care merge o mașină din profil: o dungă mai închisă, ca în scena mare. */
+.v-ground {
+  padding-bottom: 1rem;
+  background: linear-gradient(180deg, transparent calc(100% - 2.2rem), rgb(5 12 32 / 0.55) calc(100% - 2.2rem + 1px), rgb(5 12 32 / 0.2) 100%);
+}
+
+/* Mașina din profil care merge: roțile fac atâtea ture cât drumul parcurs.
+   `--drum` e distanța în lățimi de mașină, `--tura` câte grade face roata pe o lățime. */
+.v-drive {
+  --drum: 1.3;
+  animation: v-drive 2.1s var(--v-heavy) both;
+}
+
+.v-rim {
+  animation: v-rim 2.1s var(--v-heavy) both;
+}
+
+@keyframes v-drive {
+  from {
+    transform: translateX(calc(var(--drum) * 100%));
+  }
+}
+
+@keyframes v-rim {
+  from {
+    transform: rotate(calc(var(--drum) * var(--tura)));
+  }
+}
+
+/* În subsol, mașina reparată trece pe lângă tine cât derulezi până la capăt. */
+.v-drive-scroll {
+  animation: none;
+}
+
+@supports (animation-timeline: view()) {
+  .v-road {
+    view-timeline: --drumul block;
+  }
+
+  .v-drive-scroll,
+  .v-drive-scroll .v-rim {
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-timeline: --drumul;
+    animation-range: entry 0% entry 100%;
+  }
+
+  .v-drive-scroll {
+    animation-name: v-drive;
+  }
+}
+
+/* ---------- De la o pagină la alta ---------- */
+
+/* Mașina sau piesa apăsată în listă merge la locul ei de pe pagina nouă. */
+::view-transition-group(.drum) {
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.15, 1);
+}
+
+::view-transition-old(.drum),
+::view-transition-new(.drum) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+::view-transition-new(.sosire) {
+  animation: v-arrive 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-new(.asezare) {
+  animation: v-part 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Antetul rămâne pe loc, peste tot ce se mișcă. */
+::view-transition-group(antet) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(antet) {
+  display: none;
+}
+
+::view-transition-new(antet) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  .v-drive,
+  .v-rim {
+    animation: none;
+  }
+}
+
+/* ---------- Foaia de piese ---------- */
+
+/* Piesele stau pe o singură foaie albă, despărțite de linii subțiri, ca în catalogul
+   tipărit. Linia e umbra celulei, deci rândul neterminat rămâne alb până la capăt. */
+.v-sheet {
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: #fff;
+}
+
+.v-sheet > ul > li {
+  box-shadow:
+    1px 0 0 var(--c-line-2),
+    0 1px 0 var(--c-line-2);
+}
+
+.v-lift {
+  transition: transform 450ms var(--v-heavy);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .v-lift {
+    transform: translateY(-4%) scale(1.06);
+  }
+}
+
+/* Filtrele stau pe bara albastră: text cu o linie sub cel ales, nu pastile. */
+.v-tab {
+  display: flex;
+  height: 3.5rem;
+  align-items: center;
+  gap: 0.625rem;
+  white-space: nowrap;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.75);
+  background: linear-gradient(#fff, #fff) no-repeat 0 100% / 0 4px;
+  transition: background-size 320ms var(--v-heavy), color 150ms;
+}
+
+.v-tab[aria-current] {
+  color: #fff;
+  background-size: 100% 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-tab:hover {
+    color: #fff;
+  }
+}
+
+@media (min-width: 48rem) {
+  .v-tab {
+    height: 4rem;
+  }
+}
+
+/* Anul mașinii, lângă taburi: lista e cea a telefonului sau a browserului. */
+.v-year {
+  appearance: none;
+  height: 2.5rem;
+  border-radius: 0.25rem;
+  background: rgb(255 255 255 / 0.12)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 0.6rem center / 0.85rem;
+  padding: 0 1.9rem 0 0.8rem;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.v-year option {
+  color: #0c1c45;
+}
+
+.v-year:hover {
+  background-color: rgb(255 255 255 / 0.2);
+}
+
+.v-year-on {
+  background-color: var(--c-accent);
+}
+
+.v-year-on:hover {
+  background-color: var(--c-accent-hover);
+}
+
+/* Linia de sub legături crește din stânga. */
+.v-link {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 2px;
+  padding-bottom: 0.2em;
+  transition: background-size 320ms var(--v-heavy), color 150ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-link:hover {
+    background-size: 100% 2px;
+  }
+}
+
+/* Butoanele se apasă, nu doar își schimbă culoarea. */
+.v-press {
+  transition: transform 140ms ease-out, background-color 150ms, color 150ms, box-shadow 150ms;
+}
+
+.v-press:active {
+  transform: scale(0.97);
 }
 
 /* Panou grafit, cu o nervură presată la margini. */
@@ -1066,3 +1385,4 @@ details > summary svg {
     height: 1.625rem;
   }
 }
+

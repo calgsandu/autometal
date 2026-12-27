@@ -1,17 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { CarCutout, type CarPicture } from "./car-cut";
+import { YearSlider } from "./year-slider";
 
-export type YearModel = {
+export type YearModel = CarPicture & {
   brand: string;
   name: string;
   path: string;
   from: number;
   to: number;
-  photo: string | null;
 };
 
 const SHOWN = 6;
@@ -40,9 +40,8 @@ export function Years({
       }),
     [models, first, last],
   );
-  const highest = Math.max(...counts);
   const matching = models.filter((model) => model.from <= year && model.to >= year);
-  const shown = matching.filter((model) => model.photo).slice(0, SHOWN);
+  const shown = matching.filter((model) => model.cut || model.photo).slice(0, SHOWN);
 
   return (
     <div>
@@ -53,51 +52,33 @@ export function Years({
         <p className="max-w-md text-lg text-white/90 md:pb-1 md:text-2xl">{copy.yearModels(matching.length)}</p>
       </div>
 
-      <div className="relative mt-6 h-24 md:mt-8 md:h-40">
-        <div aria-hidden className="absolute inset-x-[11px] bottom-6 top-0 flex items-end gap-px md:gap-[3px]">
-          {counts.map((count, offset) => {
-            const at = first + offset;
-            return (
-              <span
-                key={at}
-                className={`flex-1 transition-[background-color] duration-150 ${at === year ? "bg-white" : "bg-white/25"}`}
-                style={{ height: `${Math.max(3, (count / highest) * 100)}%` }}
-              />
-            );
-          })}
-        </div>
-        <input
-          id="an"
-          type="range"
-          min={first}
-          max={last}
-          value={year}
-          onChange={(event) => setYear(Number(event.target.value))}
-          aria-label={copy.yearLabel}
-          className="v-range absolute inset-x-0 bottom-0 h-full w-full"
+      <div className="mt-6 md:mt-8">
+        <YearSlider
+          counts={counts}
+          first={first}
+          year={year}
+          onChange={setYear}
+          label={copy.yearLabel}
+          hint={copy.drag}
+          className="h-24 md:h-40"
         />
       </div>
-      <div className="mt-2 flex justify-between px-1 text-white/75">
-        <span>{first}</span>
-        <span>{copy.drag}</span>
-        <span>{last}</span>
-      </div>
 
-      <ul className="mt-6 grid grid-cols-3 gap-x-3 gap-y-5 md:mt-8 md:gap-x-4 md:gap-y-6 lg:grid-cols-6">
+      {/* Mașinile stau chiar pe podeaua secțiunii, nu în rame. */}
+      <ul className="mt-8 grid grid-cols-3 gap-x-3 gap-y-6 md:mt-12 md:gap-x-6 lg:grid-cols-6">
         {shown.map((model) => (
-          <li key={model.path}>
+          <li key={model.path} className="v-swap">
             <Link href={catalogHref(locale, model.path)} className="group block">
-              <span className="relative block aspect-[4/3] overflow-hidden rounded-md bg-white/10">
-                <Image
-                  src={model.photo!}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 200px, 33vw"
-                  className="object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-              </span>
-              <span className="mt-2 block font-semibold leading-tight max-md:text-sm group-hover:underline">
-                {model.brand} {model.name}
+              <CarCutout
+                id={model.path.slice(1).replace("/", "-")}
+                picture={model}
+                sizes="(min-width: 1024px) 200px, 33vw"
+                className="aspect-[4/3]"
+              />
+              <span className="mt-2 block font-semibold leading-tight max-md:text-sm">
+                <span className="v-link group-hover:bg-[length:100%_2px]">
+                  {model.brand} {model.name}
+                </span>
               </span>
             </Link>
           </li>

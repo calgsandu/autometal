@@ -5,7 +5,7 @@ import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
-import { buildMatcher, fold, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
+import { buildMatcher, fold, searchEntry, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 import {
   catalogCopy,
   localizedValue,
@@ -172,6 +172,9 @@ export type BrandModel = {
   slug: string;
   productCount: number;
   years: string | null;
+  /** Primul și ultimul an de fabricație, pentru filtrul după an; null = nu se știu. */
+  from: number | null;
+  to: number | null;
 };
 
 export const getBrandData = cache(async (brandSlug: string, locale: CatalogLocale = "ro") => {
@@ -206,12 +209,13 @@ export const getBrandData = cache(async (brandSlug: string, locale: CatalogLocal
         .map((fitment) => fitment.yearEnd)
         .filter((year): year is number => year != null);
       const open = model.fitments.some((fitment) => fitment.yearOpenEnded);
+      const from = starts.length > 0 ? Math.min(...starts) : null;
+      const to = open ? new Date().getFullYear() : ends.length > 0 ? Math.max(...ends) : from;
       let years: string | null = null;
-      if (starts.length > 0) {
-        const from = Math.min(...starts);
+      if (from != null) {
         const copy = catalogCopy(locale).common;
-        const to = open ? copy.present : ends.length > 0 ? String(Math.max(...ends)) : null;
-        years = to ? `${from} – ${to}` : copy.fromYear(from);
+        const end = open ? copy.present : ends.length > 0 ? String(to) : null;
+        years = end ? `${from} – ${end}` : copy.fromYear(from);
       }
       return {
         id: model.id,
@@ -219,6 +223,8 @@ export const getBrandData = cache(async (brandSlug: string, locale: CatalogLocal
         slug: slugify(model.name),
         productCount,
         years,
+        from,
+        to,
       };
     })
     .filter((entry) => entry.productCount > 0)
@@ -270,7 +276,19 @@ export function localizePublicProduct(
   };
 }
 
-export type ModelTypeGroup = { type: string; slug: string; products: PublicProduct[] };
+/** O piesă de pe pagina unui model, cu anii în care se potrivește; null = nu se știu. */
+export type ModelPart = PublicProduct & { from: number | null; to: number | null; years: string | null };
+
+export type ModelTypeGroup = { type: string; slug: string; products: ModelPart[] };
+
+type FitmentYears = { yearStart: number | null; yearEnd: number | null; yearOpenEnded: boolean };
+
+function yearsLabel({ yearStart, yearEnd, yearOpenEnded }: FitmentYears, locale: CatalogLocale) {
+  if (yearStart == null) return null;
+  const copy = catalogCopy(locale).common;
+  const to = yearOpenEnded ? copy.present : yearEnd;
+  return to != null ? `${yearStart} – ${to}` : copy.fromYear(yearStart);
+}
 
 export const getModelData = cache(
   async (brandSlug: string, modelSlug: string, locale: CatalogLocale = "ro") => {
@@ -303,9 +321,13 @@ export const getModelData = cache(
       const selectedFitment =
         product.productFitments.find((entry) => entry.fitment.carModelId === modelEntry.id)
           ?.fitment ?? product.fitment;
-      groups.get(key)!.products.push(
-        localizePublicProduct({ ...product, fitment: selectedFitment }, locale),
-      );
+      const { yearStart, yearEnd, yearOpenEnded } = selectedFitment;
+      groups.get(key)!.products.push({
+        ...localizePublicProduct({ ...product, fitment: selectedFitment }, locale),
+        from: yearStart,
+        to: yearOpenEnded ? new Date().getFullYear() : (yearEnd ?? yearStart),
+        years: yearsLabel(selectedFitment, locale),
+      });
     }
 
     return {
@@ -334,6 +356,8 @@ export type ProductDetails = {
   priceLei: number | null;
   /** Prețul pentru stânga + dreapta, când există și partea cealaltă. */
   pairPriceLei: number | null;
+  /** Aceeași piesă pentru partea cealaltă a mașinii. */
+  otherSide: { id: string; side: "left" | "right" } | null;
   years: string | null;
   brand: { name: string; slug: string };
   model: { name: string; slug: string };
@@ -356,18 +380,12 @@ export const getProductDetails = cache(
 
     const fitment = product.fitment;
     const carModel = fitment.carModel;
-    const copy = catalogCopy(locale).common;
-    const yearsOf = (entry: typeof fitment) => {
-      if (entry.yearStart == null) return null;
-      const to = entry.yearOpenEnded ? copy.present : entry.yearEnd;
-      return to != null ? `${entry.yearStart} – ${to}` : copy.fromYear(entry.yearStart);
-    };
-    const years = yearsOf(fitment);
+    const years = yearsLabel(fitment, locale);
     const cars = new Set(
       [fitment, ...product.productFitments.map((entry) => entry.fitment)].map((entry) =>
         [
           `${displayName(entry.carModel.brand.name)} ${displayName(entry.carModel.name)}`,
-          yearsOf(entry),
+          yearsLabel(entry, locale),
         ]
           .filter(Boolean)
           .join(", "),
@@ -377,7 +395,7 @@ export const getProductDetails = cache(
     const otherSide = (
       await prisma.product.findMany({
         where: { id: { not: product.id }, fitmentId: product.fitmentId, typeId: product.typeId },
-        select: { externalCode: true, description: true, salePriceLei: true },
+        select: { id: true, externalCode: true, description: true, salePriceLei: true },
       })
     ).find((entry) => isOtherSide(product, entry));
     const priceLei = publicPrice(product.salePriceLei);
@@ -430,6 +448,9 @@ export const getProductDetails = cache(
       notes: notes && !words(description).includes(words(notes)) ? notes : null,
       priceLei,
       pairPriceLei: priceLei != null && otherPrice != null ? priceLei + otherPrice : null,
+      otherSide: otherSide
+        ? { id: otherSide.id, side: partTitle(otherSide.description).includes("stânga") ? "left" : "right" }
+        : null,
       isLocal: product.isLocal,
       type: localizedValue(locale, product.type.name, product.type.nameRu),
       typeSource: product.type.name,
@@ -453,10 +474,31 @@ export type SearchHit = PublicProduct & {
   modelSlug: string;
 };
 
+/** O alegere din filtrele căutării și câte piese găsite îi corespund. */
+export type SearchFacet = { slug: string; name: string; count: number };
+
+export type SearchResult = {
+  /** Toate piesele găsite cu filtrele alese; `hits` sunt doar primele. */
+  total: number;
+  hits: SearchHit[];
+  types: SearchFacet[];
+  brands: SearchFacet[];
+};
+
+/** Câte piese arată o căutare dintr-o dată. */
+export const SEARCH_PAGE = 80;
+
 // ponytail: indexul stă în memoria procesului, deci o piesă nouă apare în căutare
 // în cel mult 5 minute; peste ~20.000 de piese, trece pe unaccent + pg_trgm.
 const SEARCH_INDEX_TTL_MS = 5 * 60 * 1000;
-type SearchIndex = { id: string; entry: SearchEntry }[];
+type SearchRow = {
+  id: string;
+  entry: SearchEntry;
+  type: { slug: string; name: string; nameRu: string | null };
+  /** Mărcile pe care se potrivește, fiecare o dată. */
+  brands: { slug: string; name: string }[];
+};
+type SearchIndex = SearchRow[];
 let searchIndex: { expires: number; rows: Promise<SearchIndex> } | null = null;
 
 function getSearchIndex(): Promise<SearchIndex> {
@@ -513,32 +555,73 @@ async function loadSearchIndex(): Promise<SearchIndex> {
       product.type.nameRu ?? "",
       ...cars.flatMap((car) => [car.label, car.labelRu ?? "", car.carModel.name, car.carModel.brand.name]),
     ];
-    return { id: product.id, entry: searchEntry(text, [product.externalCode], cars) };
+    const brands = new Map(cars.map((car) => [slugify(car.carModel.brand.name), displayName(car.carModel.brand.name)]));
+    return {
+      id: product.id,
+      entry: searchEntry(text, [product.externalCode], cars),
+      type: { ...product.type, slug: slugify(product.type.name) },
+      brands: [...brands].map(([slug, name]) => ({ slug, name })),
+    };
   });
+}
+
+function facets(rows: SearchRow[], valuesOf: (row: SearchRow) => { slug: string; name: string }[]): SearchFacet[] {
+  const totals = new Map<string, SearchFacet>();
+  for (const row of rows) {
+    for (const { slug, name } of valuesOf(row)) {
+      const facet = totals.get(slug) ?? { slug, name, count: 0 };
+      facet.count += 1;
+      totals.set(slug, facet);
+    }
+  }
+  return [...totals.values()].toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 export async function searchPublicProducts(
   query: string,
   locale: CatalogLocale = "ro",
-): Promise<SearchHit[]> {
+  { type, brand, limit = SEARCH_PAGE }: { type?: string; brand?: string; limit?: number } = {},
+): Promise<SearchResult> {
   const matches = buildMatcher(query);
-  if (!matches) return [];
-  const ids = (await getSearchIndex())
-    .filter(({ entry }) => matches(entry))
-    .slice(0, 80)
-    .map(({ id }) => id);
-  if (ids.length === 0) return [];
+  if (!matches) return { total: 0, hits: [], types: [], brands: [] };
+  const found = (await getSearchIndex()).filter(({ entry }) => matches(entry));
+  const ofType = (row: SearchRow) => !type || row.type.slug === type;
+  const ofBrand = (row: SearchRow) => !brand || row.brands.some(({ slug }) => slug === brand);
+
+  const rank = new Map(found.map(({ type }) => [type.slug, typeRank(query, [type.name, type.nameRu ?? ""])]));
+  const rows = found
+    .filter((row) => ofType(row) && ofBrand(row))
+    .toSorted((a, b) => rank.get(b.type.slug)! - rank.get(a.type.slug)!);
+  const ids = rows.slice(0, limit).map(({ id }) => id);
+
+  const car = { include: { carModel: { include: { brand: true } } } } as const;
   const products = await prisma.product.findMany({
     where: { id: { in: ids } },
-    include: { type: true, fitment: { include: { carModel: { include: { brand: true } } } } },
+    include: { type: true, fitment: car, productFitments: { include: { fitment: car } } },
   });
   products.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  return products.map((product) => ({
-    ...localizePublicProduct(product, locale),
-    type: localizedValue(locale, product.type.name, product.type.nameRu),
-    brand: displayName(product.fitment.carModel.brand.name),
-    brandSlug: slugify(product.fitment.carModel.brand.name),
-    model: displayName(product.fitment.carModel.name),
-    modelSlug: slugify(product.fitment.carModel.name),
-  }));
+
+  return {
+    total: rows.length,
+    // Fiecare filtru numără în ce a lăsat celălalt: nicio alegere nu duce la zero piese.
+    types: facets(found.filter(ofBrand), ({ type }) => [
+      { slug: type.slug, name: localizedValue(locale, type.name, type.nameRu) },
+    ]),
+    brands: facets(found.filter(ofType), ({ brands }) => brands),
+    hits: products.map((product) => {
+      // O piesă comună mai multor mărci se arată cu mașina din marca aleasă.
+      const fitment =
+        [product.fitment, ...product.productFitments.map((entry) => entry.fitment)].find(
+          (entry) => slugify(entry.carModel.brand.name) === brand,
+        ) ?? product.fitment;
+      return {
+        ...localizePublicProduct({ ...product, fitment }, locale),
+        type: localizedValue(locale, product.type.name, product.type.nameRu),
+        brand: displayName(fitment.carModel.brand.name),
+        brandSlug: slugify(fitment.carModel.brand.name),
+        model: displayName(fitment.carModel.name),
+        modelSlug: slugify(fitment.carModel.name),
+      };
+    }),
+  };
 }

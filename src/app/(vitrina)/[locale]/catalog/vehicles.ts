@@ -24,6 +24,8 @@ export type VehiclePart = {
 export type Vehicle = {
   id: string;
   name: string;
+  /** Pagina modelului din catalog, unde apare aceeași mașină. */
+  path: string;
   /** Lungimea față de Sprinter, ca mașinile să rămână la scară. */
   scale: number;
   height: number;
@@ -35,6 +37,7 @@ export const VEHICLES: Vehicle[] = [
   {
     id: "sprinter",
     name: "Sprinter",
+    path: "/mercedes-benz/sprinter",
     scale: 1,
     height: 450.5,
     rims: [
@@ -96,6 +99,7 @@ export const VEHICLES: Vehicle[] = [
   {
     id: "t4",
     name: "Transporter T4",
+    path: "/volkswagen/t-4",
     scale: 0.9,
     height: 405.0,
     rims: [
@@ -143,6 +147,7 @@ export const VEHICLES: Vehicle[] = [
   {
     id: "golf",
     name: "Golf 3",
+    path: "/volkswagen/golf-iii",
     scale: 0.8,
     height: 370.0,
     rims: [

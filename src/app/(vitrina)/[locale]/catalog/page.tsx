@@ -1,16 +1,17 @@
 import Link from "next/link";
-import Image from "next/image";
 import {
   getModelYears,
   getPartsByCode,
   getShowroomData,
   getVehicleIndex,
 } from "@/lib/vitrina/queries";
-import { brandLogo, modelImage } from "@/lib/vitrina/images";
+import { modelCut, modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { Exploded, type CategoryItem } from "./exploded";
+import { BrandGrid } from "./brand-grid";
 import { Garage, type GarageVehicle } from "./garage";
+import { MAIN_TYPES } from "./main-types";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
 import { Strip } from "./strip";
@@ -27,24 +28,12 @@ export function generateStaticParams() {
   return [];
 }
 
-/** Categoriile principale: numele din baza de date și piesa decupată care le reprezintă. */
-const MAIN_TYPES: { type: string; slug: string }[] = [
-  { type: "Panou", slug: "p41711-1w" },
-  { type: "Arcă", slug: "p45113-1" },
-  { type: "Aripă", slug: "p41723-1d" },
-  { type: "Prag", slug: "p14902-1" },
-  { type: "Podea", slug: "p13735-1z" },
-  { type: "Prag + arcă", slug: "p23536-1" },
-  { type: "Scară", slug: "p23522-3" },
-  { type: "Jgheab", slug: "p14971-1" },
-];
-
 const FIRST_YEAR = 1980;
 
 export default async function CatalogPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await localeOf(params);
   const copy = catalogCopy(locale);
-  const [photoOf, { brands, types }, vehicleIndex, picked, modelYears] = await Promise.all([
+  const [photoOf, { types }, vehicleIndex, picked, modelYears] = await Promise.all([
     getPhotoOf(),
     getShowroomData(locale),
     getVehicleIndex(),
@@ -97,7 +86,9 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
     path: `/${model.brandSlug}/${model.slug}`,
     from: model.from,
     to: model.to,
+    cut: modelCut(model.brandSlug, model.slug),
     photo: modelImage(model.brandSlug, model.slug),
+    logo: null,
   }));
 
   return (
@@ -158,26 +149,9 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
 
       <section id="marci" className="mx-auto max-w-7xl scroll-mt-16 px-5 py-11 sm:px-8 md:py-24">
         <h2 className="v-display text-3xl leading-none md:text-6xl">{copy.home.brandsTitle}</h2>
-        <ul className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] gap-2 md:mt-12 md:grid-cols-5 md:gap-3 lg:grid-cols-6">
-          {brands.map((brand) => {
-            const logo = brandLogo(brand.slug);
-            return (
-              <li key={brand.slug}>
-                <Link
-                  href={catalogHref(locale, `/${brand.slug}`)}
-                  className="flex h-full flex-col items-center justify-end gap-1.5 rounded-lg bg-white px-1 pb-2.5 pt-3 text-center text-sm font-semibold leading-tight md:gap-3 md:px-3 md:pb-4 md:pt-6 md:text-[1.0625rem] transition-[background-color,color] hover:bg-(--c-accent) hover:text-white"
-                >
-                  {logo ? (
-                    <span className="grid h-10 w-full place-items-center rounded-md bg-white md:h-14">
-                      <Image src={logo} alt="" width={112} height={56} className="h-9 w-full object-contain md:h-12" />
-                    </span>
-                  ) : null}
-                  {brand.name}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-5 md:mt-12">
+          <BrandGrid locale={locale} />
+        </div>
       </section>
 
       <section id="magazin" className="scroll-mt-16">

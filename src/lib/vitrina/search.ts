@@ -52,12 +52,31 @@ export function searchEntry(
   };
 }
 
-/** Întoarce funcția care verifică o piesă sau null dacă nu e nimic de căutat. */
-export function buildMatcher(query: string): ((entry: SearchEntry) => boolean) | null {
-  const terms = fold(query)
+function searchTerms(query: string) {
+  return fold(query)
     .split(/[\s,;/]+/)
     .map((term) => CYRILLIC_CARS[term] ?? term)
     .filter((term) => term.length >= 2 && !isNoise(term));
+}
+
+/**
+ * Cât de mult numește căutarea chiar categoria piesei: la „aripa golf” vin întâi
+ * aripile, apoi arcele de aripă. `names` e numele categoriei în cele două limbi.
+ */
+export function typeRank(query: string, names: string[]): number {
+  const roots = searchTerms(query).map(stem);
+  return Math.max(
+    ...names.map((name) => {
+      const words = fold(name).split(/\P{L}+/u).filter(Boolean);
+      const named = words.filter((word) => roots.includes(stem(word))).length;
+      return named === 0 ? 0 : named / words.length + named / 10;
+    }),
+  );
+}
+
+/** Întoarce funcția care verifică o piesă sau null dacă nu e nimic de căutat. */
+export function buildMatcher(query: string): ((entry: SearchEntry) => boolean) | null {
+  const terms = searchTerms(query);
   if (terms.length === 0) return null;
   // „P41704 2” și „P417042” sunt același cod.
   const compactQuery = compact(query);

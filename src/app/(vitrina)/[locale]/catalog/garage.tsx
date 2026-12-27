@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
@@ -64,7 +64,16 @@ function Tag({ part, height, text, detail }: { part: GaragePart; height: number;
  * apasă. Nimic nu se schimbă singur: la apăsare, tabla veche cade și panoul real din
  * catalog se așază în locul ei. Când toate sunt schimbate, tabla nouă se vopsește.
  */
-export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: GarageVehicle[] }) {
+export function Garage({
+  locale,
+  vehicles,
+  heading: ownHeading,
+}: {
+  locale: CatalogLocale;
+  vehicles: GarageVehicle[];
+  /** Pe pagina unui model, titlul e numele mașinii, nu întrebarea de pe prima pagină. */
+  heading?: ReactNode;
+}) {
   const copy = catalogCopy(locale).garage;
   const root = useRef<HTMLDivElement>(null);
   const car = useRef<HTMLDivElement>(null);
@@ -217,10 +226,12 @@ export function Garage({ locale, vehicles }: { locale: CatalogLocale; vehicles: 
 
   return (
     <div ref={root} className="overflow-hidden">
-      <h1 className="mx-auto w-full max-w-7xl px-5 pt-20 text-white sm:px-8 md:pt-28">
-        <span className="v-display block text-[clamp(2.5rem,8.6vw,7.25rem)] leading-[0.95]">{copy.title}</span>
-        <span className="mt-3 block text-lg font-normal text-white/80 md:mt-7 md:text-xl">{copy.lead}</span>
-      </h1>
+      {ownHeading ?? (
+        <h1 className="mx-auto w-full max-w-7xl px-5 pt-20 text-white sm:px-8 md:pt-28">
+          <span className="v-display block text-[clamp(2.5rem,8.6vw,7.25rem)] leading-[0.95]">{copy.title}</span>
+          <span className="mt-3 block text-lg font-normal text-white/80 md:mt-7 md:text-xl">{copy.lead}</span>
+        </h1>
+      )}
 
       <div className="v-stage mt-5 flex items-end md:mt-0">
         <div

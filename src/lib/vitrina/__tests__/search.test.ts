@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildMatcher, searchEntry, type SearchEntry } from "@/lib/vitrina/search";
+import { buildMatcher, searchEntry, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 
 const entry = searchEntry(
   ["Prag / lung / întreg / L", "Порог / длинный / L", "Prag", "Порог", "MERCEDES-BENZ", "VITO W638"],
@@ -23,5 +23,13 @@ const smooth = searchEntry(["Panou lateral fără găuri", "SPRINTER"], [null], 
 assert.equal(matches("faruri", smooth), false);
 assert.equal(matches("panou fara gauri", smooth), true);
 assert.equal(buildMatcher(" a "), null);
+
+// „aripa” numește categoria Aripă; „Arcă aripă spate” doar o pomenește în denumire.
+const rank = (query: string, ...names: string[]) => typeRank(query, names);
+assert.ok(rank("aripa golf 4", "Aripă", "Крыло") > rank("aripa golf 4", "Arcă", "Арка"));
+assert.ok(rank("крылья гольф", "Aripă", "Крыло") > 0);
+assert.ok(rank("praguri", "Prag") > rank("praguri", "Prag + arcă"));
+assert.ok(rank("prag arca", "Prag + arcă") > rank("prag arca", "Prag"));
+assert.equal(rank("golf", "Aripă", "Крыло"), 0);
 
 console.log("storefront search tests passed");

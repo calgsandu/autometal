@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { StatusLink, StatusScreen } from "@/app/components/status-screen";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
+import { Lost, lostPrimary, lostSecondary } from "./lost";
 
 /**
  * 404-ul vitrinei: aici ajung linkurile către o piesă/marcă scoasă din catalog,
@@ -14,17 +15,19 @@ export default function CatalogNotFound() {
   const copy = catalogCopy(locale).notFound;
 
   return (
-    <div className="pt-24">
-      <StatusScreen
-        title={copy.title}
-        message={copy.message}
-        actions={
-          <>
-            <StatusLink href={catalogHref(locale)} label={copy.home} />
-            <StatusLink href={catalogHref(locale, "/cauta")} label={copy.search} />
-          </>
-        }
-      />
-    </div>
+    <Lost
+      title={copy.title}
+      message={copy.message}
+      actions={
+        <>
+          <Link href={catalogHref(locale, "/cauta")} className={lostPrimary}>
+            {copy.search}
+          </Link>
+          <Link href={catalogHref(locale)} className={lostSecondary}>
+            {copy.home}
+          </Link>
+        </>
+      }
+    />
   );
 }

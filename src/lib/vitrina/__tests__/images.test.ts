@@ -24,6 +24,9 @@ test("dintre pozele încărcate rămâne cea mai nouă a fiecărui produs", () =
 test("piesele cu poză vin primele, restul își păstrează ordinea", () => {
   const photoOf = (id: string) => (id === "c" ? "/poze/c/1.jpg" : null);
   assert.deepEqual(["a", "b", "c", "d"].toSorted(photosFirst(photoOf)), ["c", "a", "b", "d"]);
+  // Poza de 200 px a unui cod numeric (Polcar) nu stă înaintea uneia bune.
+  const photos: Record<string, string> = { a: "/produse/506304.webp", b: "/produse/p41711-1w.webp" };
+  assert.deepEqual(["a", "b"].toSorted(photosFirst((id) => photos[id])), ["b", "a"]);
 });
 
 test("adresa unei poze nu poate ieși din dosarul pozelor", () => {

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { FACES_LEFT } from "@/lib/vitrina/faces";
 import { slugify } from "@/lib/vitrina/slug";
 
 /**
@@ -37,9 +38,18 @@ export function productImage(code: string | null, id?: string): string | null {
   return null;
 }
 
-/** Ordinea din liste: întâi piesele cu poză, restul rămân în ordinea lor. */
+/**
+ * Cât de bună e poza unei piese: 0 = se poate arăta mare, 1 = mică, 2 = lipsește.
+ * Fișierele cu cod numeric vin de la Polcar și au 200 px, cu numele lor peste piesă.
+ */
+export function photoRank(photo: string | null) {
+  if (!photo) return 2;
+  return /^\/produse\/\d/.test(photo) ? 1 : 0;
+}
+
+/** Ordinea din liste: pozele mari, apoi cele mici, apoi piesele fără poză. */
 export function photosFirst<T>(photoOf: (part: T) => string | null) {
-  return (a: T, b: T) => Number(!photoOf(a)) - Number(!photoOf(b));
+  return (a: T, b: T) => photoRank(photoOf(a)) - photoRank(photoOf(b));
 }
 
 /** O poză încărcată: `<id produs>/<moment>.jpg`, nimic altceva. */
@@ -71,6 +81,7 @@ export function brandLogo(brandSlug: string): string | null {
 // ponytail: cache model-image filenames per process
 let modelCache: Set<string> | null = null;
 const MODEL_DIR = path.join(process.cwd(), "public", "modele");
+let cutCache: Set<string> | null = null;
 
 /** Poză reală a modelului (public/modele/<brand>__<model>.jpg), null dacă lipsește. */
 export function modelImage(brandSlug: string, modelSlug: string): string | null {
@@ -83,4 +94,38 @@ export function modelImage(brandSlug: string, modelSlug: string): string | null 
   }
   const name = `${brandSlug}__${modelSlug}.jpg`;
   return modelCache.has(name) ? `/modele/${name}` : null;
+}
+
+export type CarCut = {
+  src: string;
+  /** Încotro privește botul: -1 spre stânga, 1 spre dreapta. Într-acolo se și mișcă. */
+  face: -1 | 1;
+};
+
+const cuts = () => {
+  if (!cutCache) {
+    try {
+      cutCache = new Set(fs.readdirSync(path.join(MODEL_DIR, "decupate")));
+    } catch {
+      cutCache = new Set();
+    }
+  }
+  return cutCache;
+};
+
+/**
+ * Aceeași mașină decupată, cu umbra ei de pe podea (public/modele/decupate), ca să
+ * poată sta în studioul albastru sau direct pe pagină. Un model nou, fără decupaj,
+ * își arată poza întreagă.
+ */
+export function modelCut(brandSlug: string, modelSlug: string): CarCut | null {
+  const name = `${brandSlug}__${modelSlug}`;
+  if (!cuts().has(`${name}.webp`)) return null;
+  return { src: `/modele/decupate/${name}.webp`, face: FACES_LEFT.has(name) ? -1 : 1 };
+}
+
+/** O mașină a mărcii, oricare: pentru mărcile fără emblemă și fără ani în catalog. */
+export function brandCut(brandSlug: string): CarCut | null {
+  const file = [...cuts()].toSorted().find((name) => name.startsWith(`${brandSlug}__`));
+  return file ? modelCut(brandSlug, file.slice(brandSlug.length + 2, -".webp".length)) : null;
 }

@@ -67,6 +67,14 @@ type CatalogDictionary = {
     back: string;
     forward: string;
   };
+  /** Pagina unei mărci: parcarea cu modelele ei. */
+  lot: {
+    anyYear: string;
+    count: (models: number) => string;
+    match: (models: number) => string;
+    none: string;
+    reset: string;
+  };
   model: {
     categories: string;
   };
@@ -89,7 +97,8 @@ type CatalogDictionary = {
     results: (count: number) => string;
     emptyQuery: string;
     emptyResults: string;
-    resultsFor: (count: number, query: string, capped: boolean) => string;
+    resultsFor: (count: number, query: string) => string;
+    more: (count: number) => string;
     noResultsFor: (query: string) => string;
     tryCategory: string;
     tryBrand: string;
@@ -110,6 +119,13 @@ type CatalogDictionary = {
     pairPrice: (price: string) => string;
     otherPartsFor: string;
     part: string;
+    side: string;
+    left: string;
+    right: string;
+    zoomIn: string;
+    zoomOut: string;
+    copyCode: string;
+    copied: string;
   };
   notFound: {
     title: string;
@@ -202,6 +218,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       back: "Derulează la stânga",
       forward: "Derulează la dreapta",
     },
+    lot: {
+      anyYear: "Orice an",
+      count: (models) => `${roCount(models, "model", "modele")} cu piese la noi`,
+      match: (models) => (models === 1 ? "Un model din anul ăsta" : `${roCount(models, "model", "modele")} din anul ăsta`),
+      none: "Niciun model din anul ăsta",
+      reset: "Arată toți anii",
+    },
     model: {
       categories: "Categorii de piese",
     },
@@ -224,8 +247,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       results: (count) => `${count} rezultate`,
       emptyQuery: "Introdu cel puțin două caractere pentru a începe căutarea.",
       emptyResults: "Nu am găsit piese pentru această căutare.",
-      resultsFor: (count, query, capped) =>
-        `${count}${capped ? "+" : ""} ${count === 1 ? "rezultat" : "rezultate"} pentru „${query}”`,
+      resultsFor: (count, query) => `${roCount(count, "piesă", "piese")} pentru „${query}”`,
+      more: (count) => `Arată încă ${count}`,
       noResultsFor: (query) =>
         `Nimic găsit pentru „${query}”. Încearcă un cod, o categorie sau numele modelului.`,
       tryCategory: "Caută după categorie",
@@ -247,6 +270,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       pairPrice: (price) => `Perechea, stânga + dreapta: ${price}`,
       otherPartsFor: "Alte piese pentru",
       part: "piesă",
+      side: "Partea mașinii",
+      left: "Stânga",
+      right: "Dreapta",
+      zoomIn: "Mărește poza",
+      zoomOut: "Micșorează poza",
+      copyCode: "Copiază codul",
+      copied: "Copiat",
     },
     notFound: {
       title: "Piesa nu mai e aici",
@@ -337,6 +367,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       back: "Прокрутить влево",
       forward: "Прокрутить вправо",
     },
+    lot: {
+      anyYear: "Любой год",
+      count: (models) => `${models} ${russianPlural(models, "модель", "модели", "моделей")} с деталями у нас`,
+      match: (models) => `${models} ${russianPlural(models, "модель", "модели", "моделей")} этого года`,
+      none: "Моделей этого года нет",
+      reset: "Показать все годы",
+    },
     model: {
       categories: "Категории деталей",
     },
@@ -359,8 +396,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       results: (count) => `${count} ${russianPlural(count, "результат", "результата", "результатов")}`,
       emptyQuery: "Введите не менее двух символов, чтобы начать поиск.",
       emptyResults: "По вашему запросу детали не найдены.",
-      resultsFor: (count, query, capped) =>
-        `${count}${capped ? "+" : ""} ${russianPlural(count, "результат", "результата", "результатов")} по запросу «${query}»`,
+      resultsFor: (count, query) =>
+        `${count} ${russianPlural(count, "деталь", "детали", "деталей")} по запросу «${query}»`,
+      more: (count) => `Показать ещё ${count}`,
       noResultsFor: (query) =>
         `По запросу «${query}» ничего не найдено. Попробуйте код, категорию или модель.`,
       tryCategory: "Искать по категории",
@@ -382,6 +420,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       pairPrice: (price) => `Пара, левая + правая: ${price}`,
       otherPartsFor: "Другие детали для",
       part: "деталь",
+      side: "Сторона автомобиля",
+      left: "Левая",
+      right: "Правая",
+      zoomIn: "Увеличить фото",
+      zoomOut: "Уменьшить фото",
+      copyCode: "Скопировать код",
+      copied: "Скопировано",
     },
     notFound: {
       title: "Этой детали здесь больше нет",

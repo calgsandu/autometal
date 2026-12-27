@@ -6,7 +6,11 @@ import { IBM_Plex_Sans } from "next/font/google";
 import { COMPANY } from "@/lib/company";
 import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
+import { DriveCar } from "./drive-car";
 import { LanguageSwitcher } from "./language-switcher";
+import { PhoneIcon } from "./phone-icon";
+import { SoftNav } from "./soft-nav";
+import { VEHICLES } from "./vehicles";
 
 // O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
 // Are și chirilice, deci rusa arată la fel ca româna.
@@ -46,7 +50,8 @@ export default async function VitrinaLayout({
       {locale === "ru" ? (
         <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.lang="ru"' }} />
       ) : null}
-      <header className="fixed inset-x-0 top-0 z-50 bg-white">
+      <SoftNav />
+      <header className="fixed inset-x-0 top-0 z-50 bg-white" style={{ viewTransitionName: "antet" }}>
         <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
           <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
             <Image
@@ -63,36 +68,38 @@ export default async function VitrinaLayout({
           <div className="hidden items-center gap-6 font-medium text-(--c-muted) md:flex">
             <Link
               href={catalogHref(locale, "#marci")}
-              className="transition-colors hover:text-(--c-ink)"
+              className="v-link hover:text-(--c-ink)"
             >
               {copy.nav.brands}
             </Link>
             <Link
               href={catalogHref(locale, "#categorii")}
-              className="transition-colors hover:text-(--c-ink)"
+              className="v-link hover:text-(--c-ink)"
             >
               {copy.nav.categories}
             </Link>
             <Link
               href={catalogHref(locale, "#magazin")}
-              className="transition-colors hover:text-(--c-ink)"
+              className="v-link hover:text-(--c-ink)"
             >
               {copy.nav.shop}
             </Link>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <a
               href={STORE.phoneHref}
-              className="hidden whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) lg:block"
+              aria-label={`${copy.common.call} ${STORE.phone}`}
+              className="flex items-center gap-2 whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) max-lg:grid max-lg:size-11 max-lg:place-items-center max-lg:rounded-lg max-lg:bg-(--c-surface-2)"
             >
-              {STORE.phone}
+              <PhoneIcon className="size-5 text-(--c-accent)" />
+              <span className="max-lg:hidden">{STORE.phone}</span>
             </a>
             <Suspense fallback={null}>
               <LanguageSwitcher locale={locale} />
             </Suspense>
             <Link
               href={catalogHref(locale, "/cauta")}
-              className="whitespace-nowrap rounded-lg bg-(--c-accent) px-4 py-2.5 text-base font-semibold text-white transition-colors hover:bg-(--c-accent-hover)"
+              className="v-press whitespace-nowrap rounded-lg bg-(--c-accent) px-4 py-2.5 text-base font-semibold text-white hover:bg-(--c-accent-hover)"
             >
               {copy.nav.search}
             </Link>
@@ -102,25 +109,38 @@ export default async function VitrinaLayout({
 
       <main className="w-full max-w-full overflow-x-clip">{children}</main>
 
-      <footer className="v-blue bg-(--c-deep) text-white">
-        <div className="mx-auto max-w-7xl px-5 pb-8 pt-12 sm:px-8 md:pt-24">
-          <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
-          <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
-            <a
-              href={STORE.phoneHref}
-              className="v-display whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) transition-colors hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
-            >
-              {STORE.phone}
-            </a>
-            <Link
-              href={catalogHref(locale, "/cauta")}
-              className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
-            >
-              {copy.footer.search}
-            </Link>
+      {/* Povestea se închide aici: mașina ruginită de pe prima pagină pleacă reparată. */}
+      <footer className="v-blue overflow-hidden bg-(--c-deep) text-white">
+        <div className="v-road relative">
+          <div className="relative z-10 mx-auto max-w-7xl px-5 pt-12 sm:px-8 md:pt-24">
+            <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
+            <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
+              <a
+                href={STORE.phoneHref}
+                className="v-display v-press flex items-center gap-3 whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
+              >
+                <PhoneIcon className="size-[0.8em] text-(--c-accent)" />
+                {STORE.phone}
+              </a>
+              <Link
+                href={catalogHref(locale, "/cauta")}
+                className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
+              >
+                {copy.footer.search}
+              </Link>
+            </div>
           </div>
-          <div className="mt-10 flex flex-col gap-2 border-t border-white/25 pt-6 text-base text-white/80 md:mt-24 md:flex-row md:items-center md:justify-between">
+          <div className="v-ground mt-7 md:-mt-16 lg:-mt-32">
+            <DriveCar
+              vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
+              body="t4-curat"
+              className="v-drive-scroll ml-auto mr-[4vw] w-[72vw] [--drum:0.55] md:w-[46vw] md:max-w-[52rem]"
+            />
+          </div>
+        </div>
+        <div className="mx-auto max-w-7xl px-5 pb-8 sm:px-8">
+          <div className="flex flex-col gap-2 pt-6 text-base text-white/80 md:flex-row md:items-center md:justify-between">
             <p>
               © {new Date().getFullYear()} {COMPANY.legalName}
             </p>
