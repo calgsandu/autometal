@@ -1,14 +1,14 @@
 "use client";
 
-import { Ban, Inbox, PackageCheck, ShoppingCart, Tag, Truck, type LucideIcon } from "lucide-react";
-import { useActionState, useState } from "react";
+import { rowAction } from "@/app/components/action-toast";
+import { Ban, PackageCheck, ShoppingCart, Tag, Truck, type LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   deleteExternalOrderAction,
   setExternalOrderStatusAction,
   type ExternalOrderActionState,
 } from "@/app/external-orders/actions";
-import { ActionFeedback } from "@/app/components/action-feedback";
 import {
   DrawerField,
   DrawerFooter,
@@ -17,24 +17,22 @@ import {
   drawerInputClassName,
   useDrawerAction,
 } from "@/app/components/operation-drawer";
-import { NEXT_STATUS, STATUS_LABELS } from "@/lib/external-orders/status";
+import { NEXT_STATUS } from "@/lib/external-orders/status";
 import type { ExternalOrderStatus } from "@/generated/prisma/enums";
 import { DeleteIconSubmit } from "@/app/components/delete-icon-submit";
+import { smallButtonCls, smallPrimaryCls } from "@/app/crm/_components/ui";
 
-/** Iconița pasului următor din flux, lângă numele lui. */
-const STATUS_ICONS: Record<ExternalOrderStatus, LucideIcon> = {
-  CERERE: Inbox,
-  OFERTAT: Tag,
-  CONFIRMAT: ShoppingCart,
-  RECEPTIONAT: PackageCheck,
-  LIVRAT: Truck,
-  ANULAT: Ban,
+/** Ce apeși ca să treci comanda în etapa următoare: fapta, nu numele statusului. */
+const STEP: Partial<Record<ExternalOrderStatus, { label: string; icon: LucideIcon }>> = {
+  OFERTAT: { label: "Am făcut oferta", icon: Tag },
+  CONFIRMAT: { label: "Am comandat-o", icon: ShoppingCart },
+  RECEPTIONAT: { label: "A sosit", icon: PackageCheck },
 };
 
 const initialState: ExternalOrderActionState = { ok: false, message: "" };
 
-/** Butoane de avans în flux: statusul următor + Anulează. */
-export function OrderStatusControl({
+/** Butonul de avans în flux. Anularea stă în meniul comenzii, să nu fie apăsată din greșeală. */
+export function OrderNextStep({
   orderId,
   status,
   canDeliver = true,
@@ -43,35 +41,41 @@ export function OrderStatusControl({
   status: ExternalOrderStatus;
   canDeliver?: boolean;
 }) {
-  const [state, formAction] = useActionState(setExternalOrderStatusAction, initialState);
-  const nextStatuses = NEXT_STATUS[status];
-  if (nextStatuses.length === 0) return null;
-
-  const quickStatuses = nextStatuses.filter((next) => next !== "LIVRAT");
+  const next = NEXT_STATUS[status].find((one) => one !== "ANULAT");
+  if (!next) return null;
+  if (next === "LIVRAT") {
+    return canDeliver ? (
+      <DeliverControl orderId={orderId} />
+    ) : (
+      <span className="text-xs font-semibold text-(--c-muted)">o predă directorul</span>
+    );
+  }
 
   return (
-    <div className="grid justify-items-end gap-1">
-      {nextStatuses.includes("LIVRAT") ? (
-        canDeliver ? (
-          <DeliverControl orderId={orderId} />
-        ) : (
-          <span className="rounded-full bg-(--c-accent-soft) px-2.5 py-1 text-[11px] font-semibold text-(--c-accent-strong)">
-            Așteaptă livrare (Director)
-          </span>
-        )
-      ) : null}
-      {quickStatuses.length > 0 ? (
-        <form action={formAction} className="grid justify-items-end gap-1">
-          <input name="orderId" type="hidden" value={orderId} />
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {quickStatuses.map((next) => (
-              <StatusButton key={next} status={next} />
-            ))}
-          </div>
-          <ActionFeedback state={state} />
-        </form>
-      ) : null}
-    </div>
+    <form action={rowAction(setExternalOrderStatusAction)}>
+      <input name="orderId" type="hidden" value={orderId} />
+      <input name="status" type="hidden" value={next} />
+      <StepButton status={next} />
+    </form>
+  );
+}
+
+/** Rând din meniul comenzii: anulează, cu întrebare. */
+export function OrderCancelButton({ orderId, orderNumber }: { orderId: string; orderNumber: number }) {
+  return (
+    <form
+      action={rowAction(setExternalOrderStatusAction)}
+      onSubmit={(event) => {
+        if (!window.confirm(`Anulezi comanda #${orderNumber}? Rămâne la încheiate, ca anulată.`)) event.preventDefault();
+      }}
+    >
+      <input name="orderId" type="hidden" value={orderId} />
+      <input name="status" type="hidden" value="ANULAT" />
+      <button type="submit" className="text-(--c-red)">
+        <Ban className="size-4" aria-hidden="true" />
+        Anulează comanda
+      </button>
+    </form>
   );
 }
 
@@ -97,11 +101,11 @@ function DeliverControl({ orderId }: { orderId: string }) {
   return (
     <>
       <button
-        className="button-primary inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3 py-1.5 text-xs font-semibold text-white hover:bg-(--c-accent-hover)"
+        className={smallPrimaryCls}
         type="button"
         onClick={() => setOpen(true)}
       >
-        <Truck className="size-3.5" aria-hidden="true" />
+        <Truck aria-hidden="true" />
         Livrează
       </button>
       {mounted ? (
@@ -138,24 +142,15 @@ function DeliverControl({ orderId }: { orderId: string }) {
   );
 }
 
-function StatusButton({ status }: { status: ExternalOrderStatus }) {
+function StepButton({ status }: { status: ExternalOrderStatus }) {
   const pending = useFormStatus().pending;
-  const cancel = status === "ANULAT";
-  const StatusIcon = STATUS_ICONS[status];
+  const step = STEP[status];
+  if (!step) return null;
+  const Icon = step.icon;
   return (
-    <button
-      className={`button-secondary inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
-        cancel
-          ? "border-(--c-red-line) text-(--c-red) hover:bg-(--c-red-soft)"
-          : "border-(--c-line) text-(--c-ink) hover:bg-(--c-hover)"
-      }`}
-      disabled={pending}
-      name="status"
-      value={status}
-      type="submit"
-    >
-      {pending ? null : <StatusIcon className="size-3.5" aria-hidden="true" />}
-      {pending ? "..." : STATUS_LABELS[status]}
+    <button className={`${smallButtonCls} disabled:cursor-not-allowed disabled:opacity-60`} disabled={pending} type="submit">
+      <Icon aria-hidden="true" />
+      {pending ? "Se mută..." : step.label}
     </button>
   );
 }
@@ -167,11 +162,9 @@ export function OrderDeleteButton({
   orderId: string;
   orderNumber: number;
 }) {
-  const [state, formAction] = useActionState(deleteExternalOrderAction, initialState);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(deleteExternalOrderAction)}
       className="grid justify-items-end gap-1"
       onSubmit={(event) => {
         if (!window.confirm(`Ștergi comanda externă #${orderNumber}?`)) {
@@ -181,7 +174,6 @@ export function OrderDeleteButton({
     >
       <input name="orderId" type="hidden" value={orderId} />
       <DeleteIconSubmit />
-      <ActionFeedback state={state} />
     </form>
   );
 }
