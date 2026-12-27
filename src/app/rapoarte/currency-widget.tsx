@@ -1,39 +1,46 @@
 "use client";
 
 import { useState } from "react";
+import { TabRow } from "@/app/crm/_components/tab-row";
 import { convertFromLei, type ExchangeRates } from "@/lib/currency/rates";
 
-type Currency = "MDL" | "EUR" | "USD";
+const currencies = [
+  { id: "MDL", label: "Lei", unit: "lei" },
+  { id: "EUR", label: "Euro", unit: "€" },
+  { id: "USD", label: "Dolari", unit: "$" },
+] as const;
 
-function format(value: number, currency: Currency) {
-  return new Intl.NumberFormat("ro-MD", { maximumFractionDigits: 2 }).format(value) + " " + currency;
-}
+const numberFormat = new Intl.NumberFormat("ro-MD", { maximumFractionDigits: 0 });
 
+/** Cât face marfa din depozite la prețul de raft, în lei, euro sau dolari. */
 export function CurrencyWidget({ valueLei, rates }: { valueLei: number; rates: ExchangeRates }) {
-  const [currency, setCurrency] = useState<Currency>("MDL");
-  const converted = convertFromLei(valueLei, currency, rates);
+  const [currency, setCurrency] = useState<(typeof currencies)[number]>(currencies[0]);
 
   return (
-    <div className="motion-card crm-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-(--c-muted)">Valoare stoc (preț vânzare)</p>
-        <select
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value as Currency)}
-          className="h-8 rounded-md border border-(--c-line) bg-(--c-surface) px-2 text-sm outline-none"
-        >
-          <option value="MDL">MDL (lei)</option>
-          <option value="EUR">EUR</option>
-          <option value="USD">USD</option>
-        </select>
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-x-4">
+        <p className="text-sm text-(--c-muted)">Marfa din depozite, la preț de raft</p>
+        <TabRow>
+          {currencies.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="crm-tab"
+              aria-current={item.id === currency.id ? "true" : undefined}
+              onClick={() => setCurrency(item)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </TabRow>
       </div>
-      <p className="mt-2 tabular-nums text-2xl font-semibold text-(--c-ink)">{format(converted, currency)}</p>
-      <div className="mt-3 border-t border-(--c-line-2) pt-3 text-xs text-(--c-muted)">
-        <p className="font-semibold text-(--c-ink-2)" title={rates.reason}>
-          Curs valutar {rates.source === "live" ? "(live)" : "(aproximativ)"}
-        </p>
-        <p className="mt-1">1 EUR = {rates.EUR.toFixed(2)} lei, 1 USD = {rates.USD.toFixed(2)} lei</p>
-      </div>
+      <p className="v-display mt-1 text-[2.5rem] leading-none lg:text-[3.25rem]" aria-live="polite">
+        {numberFormat.format(convertFromLei(valueLei, currency.id, rates))} {currency.unit}
+      </p>
+      <p className="mt-2 text-xs text-(--c-muted)" title={rates.reason}>
+        1 € = {rates.EUR.toFixed(2)} lei, 1 $ = {rates.USD.toFixed(2)} lei
+        {rates.source === "live" ? ", cursul de azi" : ", curs aproximativ"}
+      </p>
     </div>
   );
 }

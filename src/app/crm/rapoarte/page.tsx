@@ -1,155 +1,166 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Boxes, Coins, Package, PiggyBank, TrendingUp } from "lucide-react";
 import { CurrencyWidget } from "@/app/rapoarte/currency-widget";
 import { getReportsData, type ReportsData } from "@/lib/reports/queries";
 import { canManageStaff } from "@/lib/roles";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { DailyMetric, ExportLink, TableCell, WorkspaceSkeleton, adminRowCls } from "../_components/ui";
-import { formatMoney, formatNumber, formatText } from "../_components/format";
+import { BandParts, BandStats, EmptyState, ExportLink, PartThumb, WorkspaceSkeleton, smallButtonCls } from "../_components/ui";
+import { countOf, formatNumber } from "../_components/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export default async function ReportsPage() {
   const appUser = await requireCrmSection("rapoarte");
-  const canBackup = canManageStaff(appUser.role);
   const dataPromise = getReportsData();
 
   return (
     <>
-      <CrmHeader section="rapoarte" role={appUser.role}>
-        {canBackup ? <ExportLink href="/api/export/backup" label="Backup complet (Excel)" /> : null}
+      <CrmHeader
+        section="rapoarte"
+        role={appUser.role}
+        shelves
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-36 rounded-[0.375rem] bg-(--c-surface)" />}>
+            <StockBand dataPromise={dataPromise} />
+          </Suspense>
+        }
+      >
+        {canManageStaff(appUser.role) ? <ExportLink href="/api/export/backup" label="Backup complet (Excel)" /> : null}
       </CrmHeader>
-      <Suspense fallback={<WorkspaceSkeleton cards={4} rows={6} />}>
-        <Loader dataPromise={dataPromise} />
+      <Suspense fallback={<WorkspaceSkeleton rows={6} />}>
+        <ReportsWork dataPromise={dataPromise} />
       </Suspense>
     </>
   );
 }
 
-async function Loader({ dataPromise }: { dataPromise: Promise<ReportsData> }) {
+/** Banii care stau în marfă: cât a costat și cât rămâne dacă se vinde la prețul de raft. */
+async function StockBand({ dataPromise }: { dataPromise: Promise<ReportsData> }) {
   const data = await dataPromise;
-  return <ReportsWorkspace data={data} />;
-}
-
-function ReportsWorkspace({ data }: { data: ReportsData }) {
-  const estimatedMarginLei = Math.max(data.stockValueLei - data.costLei, 0);
+  const margin = Math.max(data.stockValueLei - data.costLei, 0);
 
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      <div className="stat-strip grid grid-cols-2 lg:grid-cols-5">
-        <DailyMetric
-          icon={Package}
-          label="Produse în catalog"
-          value={formatNumber(data.totalProducts)}
-          hint={`${formatNumber(data.totalStock)} buc. în stoc`}
-        />
-        <DailyMetric
-          icon={Boxes}
-          label="Cost achiziție stoc"
-          value={`${formatMoney(data.costLei)} lei`}
-          hint={data.valueEur > 0 ? `${formatMoney(data.valueEur)} EUR listă` : "valoare de intrare"}
-        />
-        <DailyMetric
-          icon={Coins}
-          label="Valoare vânzare stoc"
-          value={`${formatMoney(data.stockValueLei)} lei`}
-          hint="la preț de raft"
-        />
-        <DailyMetric
-          icon={PiggyBank}
-          label="Marjă potențială stoc"
-          value={`${formatMoney(estimatedMarginLei)} lei`}
-          hint={
-            data.stockValueLei > 0
-              ? `${Math.round((estimatedMarginLei / data.stockValueLei) * 100)}% din preț vânzare`
-              : undefined
-          }
-        />
-        <DailyMetric
-          icon={TrendingUp}
-          label="Vânzări 30 zile"
-          value={formatNumber(data.sales30Count)}
-          hint={`${formatMoney(data.sales30Lei)} lei vânduți net`}
+    <div className="mt-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <CurrencyWidget valueLei={data.stockValueLei} rates={data.rates} />
+        <BandStats
+          stats={[
+            { label: "Bucăți în depozite", value: formatNumber(data.totalStock), hint: `din ${countOf(data.totalProducts, "un produs", "produse")}` },
+            {
+              label: "Vândut în 30 de zile",
+              value: `${formatNumber(data.sales30Lei)} lei`,
+              hint: `${countOf(data.sales30Count, "o vânzare", "vânzări")}, după retururi`,
+            },
+            ...(data.valueEur > 0 ? [{ label: "La preț de listă", value: `${formatNumber(data.valueEur)} €` }] : []),
+          ]}
         />
       </div>
+      <BandParts
+        label="Costul mărfii și adaosul"
+        parts={[
+          { label: "a costat", value: `${formatNumber(data.costLei)} lei`, amount: Math.min(data.costLei, data.stockValueLei || data.costLei), tone: "gray" },
+          {
+            label: "adaos dacă se vinde toată",
+            value: `${formatNumber(margin)} lei`,
+            amount: margin,
+            tone: "blue",
+            note: data.stockValueLei > 0 ? `${Math.round((margin / data.stockValueLei) * 100)}% din preț` : undefined,
+          },
+        ]}
+      />
+    </div>
+  );
+}
 
-      <CurrencyWidget valueLei={data.stockValueLei} rates={data.rates} />
+async function ReportsWork({ dataPromise }: { dataPromise: Promise<ReportsData> }) {
+  const data = await dataPromise;
+  return (
+    <div className="motion-page grid items-start gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:px-6">
+      <WarehouseShares warehouses={data.warehouseStock} />
+      <LowStock parts={data.lowStock} />
+    </div>
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="overflow-hidden crm-card">
-          <div className="border-b border-(--c-line-2) px-4 py-3 font-semibold text-(--c-ink)">Stoc pe depozit</div>
-          <table className="w-full border-collapse text-left text-sm">
-            <tbody>
-              {data.warehouseStock.map((w) => {
-                const max = Math.max(...data.warehouseStock.map((x) => x.total_quantity), 1);
-                return (
-                  <tr key={w.id} className={adminRowCls}>
-                    <TableCell className="font-medium">
-                      {w.name}
-                      <div className="mt-1.5 h-1.5 w-full max-w-56 rounded-full bg-(--c-line-2)">
-                        <div
-                          className="h-1.5 rounded-full bg-(--c-accent)"
-                          style={{ width: `${Math.max((w.total_quantity / max) * 100, w.total_quantity > 0 ? 4 : 0)}%` }}
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell align="right" className="tabular-nums font-semibold">{formatNumber(w.total_quantity)}</TableCell>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="overflow-hidden crm-card">
-          <div className="flex items-center justify-between gap-2 border-b border-(--c-line-2) px-4 py-3">
-            <span className="font-semibold text-(--c-ink)">
-              Produse sub stocul minim
-              <span className="ml-2 text-xs font-normal text-(--c-muted-2)">prag per produs, implicit 3</span>
-            </span>
-            <Link
-              href="/crm/de-comandat"
-              className="text-xs font-semibold text-(--c-accent-strong) hover:underline"
-            >
-              Vezi De comandat →
-            </Link>
-          </div>
-          <div className="max-h-96 overflow-y-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <tbody>
-                {data.lowStock.map((p) => (
-                  <tr key={p.id} className={adminRowCls}>
-                    <TableCell className="font-mono text-xs">
-                      <Link
-                        href={`/crm/produse?q=${encodeURIComponent(p.code || p.description)}`}
-                        className="font-semibold text-(--c-accent-strong) hover:underline"
-                      >
-                        {formatText(p.code)}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/crm/produse?q=${encodeURIComponent(p.code || p.description)}`}
-                        className="hover:text-(--c-accent-strong) hover:underline"
-                      >
-                        {p.description}
-                      </Link>
-                    </TableCell>
-                    <TableCell align="right" className="whitespace-nowrap tabular-nums font-semibold">
-                      <span className={(p.stock ?? 0) <= 0 ? "text-(--c-red)" : ""}>{p.stock ?? 0}</span>
-                      <span className="font-normal text-(--c-muted-2)"> / prag {p.min_stock}</span>
-                    </TableCell>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+function WarehouseShares({ warehouses }: { warehouses: ReportsData["warehouseStock"] }) {
+  const total = warehouses.reduce((sum, warehouse) => sum + warehouse.total_quantity, 0);
+  return (
+    <section className="crm-card p-4">
+      <h2 className="font-semibold">Unde stă marfa</h2>
+      <ul className="mt-3 grid gap-3.5 text-sm">
+        {[...warehouses]
+          .sort((a, b) => b.total_quantity - a.total_quantity)
+          .map((warehouse) => (
+            <li key={warehouse.id}>
+              <p className="flex items-baseline justify-between gap-4">
+                <span className="font-medium">{warehouse.name}</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  <span className="font-semibold">{formatNumber(warehouse.total_quantity)}</span> buc.
+                  <span className="ml-2 inline-block w-9 text-right text-(--c-muted)">
+                    {total > 0 ? `${Math.round((warehouse.total_quantity / total) * 100)}%` : ""}
+                  </span>
+                </span>
+              </p>
+              <span className="crm-bar mt-1.5">
+                <span style={{ width: `${total > 0 ? (warehouse.total_quantity / total) * 100 : 0}%` }} />
+              </span>
+            </li>
+          ))}
+      </ul>
     </section>
   );
 }
 
+/** Ce se termină: cât mai e față de pragul fiecărei piese. */
+async function LowStock({ parts }: { parts: ReportsData["lowStock"] }) {
+  const photoOf = await getPhotoOf();
+  const gone = parts.filter((part) => (part.stock ?? 0) <= 0).length;
+  if (parts.length === 0) {
+    return (
+      <div className="crm-card">
+        <EmptyState title="Nicio piesă sub prag">Când o piesă scade sub stocul ei minim, apare aici și la „De comandat”.</EmptyState>
+      </div>
+    );
+  }
+  return (
+    <section className="overflow-hidden crm-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+        <h2 className="font-semibold">
+          Se termină{" "}
+          <span className="text-sm font-normal text-(--c-muted)">
+            {parts.length === 200
+              ? "primele 200, cele mai goale"
+              : `${formatNumber(parts.length)} sub prag${gone > 0 ? `, ${formatNumber(gone)} fără nicio bucată` : ""}`}
+          </span>
+        </h2>
+        <Link href="/crm/de-comandat" className={smallButtonCls}>Fă comanda</Link>
+      </div>
+      <ul className="max-h-[34rem] overflow-y-auto border-t border-(--c-line-2) text-sm">
+        {parts.map((part) => {
+          const stock = part.stock ?? 0;
+          return (
+            <li key={part.id} className="border-t border-(--c-line-2) first:border-t-0">
+              <Link
+                href={`/crm/produse?q=${encodeURIComponent(part.code || part.description)}`}
+                className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-1.5 hover:bg-(--c-surface-2)"
+              >
+                <PartThumb src={photoOf({ id: part.id, code: part.code })} />
+                <span className="min-w-0 text-pretty">
+                  {part.code ? <span className="font-semibold">{part.code} </span> : null}
+                  {part.description}
+                </span>
+                <span className="whitespace-nowrap text-right tabular-nums">
+                  <span className={`font-semibold ${stock <= 0 ? "text-(--c-red)" : ""}`}>{stock}</span>
+                  <span className="text-(--c-muted)"> din minim {part.min_stock}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
