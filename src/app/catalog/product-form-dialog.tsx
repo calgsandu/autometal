@@ -312,8 +312,8 @@ export function ProductFormDialog({
             triggerKind === "row"
               ? rowIconButtonCls
               : triggerKind === "secondary"
-                ? "button-secondary inline-flex h-10 items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
-                : "button-primary button-add inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 py-2 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
+                ? "button-secondary inline-flex h-9 items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
+                : "button-primary button-add inline-flex h-9 items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
           }
           title={triggerKind === "row" ? triggerLabel : undefined}
           type="button"
@@ -348,6 +348,9 @@ export function ProductFormDialog({
             onClick={() => setOpen(false)}
           />
           <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={product ? "Editează produsul" : "Adaugă produs"}
             className={modalPanelClassName("lg")}
             onKeyDown={(event) => {
               // Ca în celelalte panouri: Ctrl+Enter salvează, Esc închide.

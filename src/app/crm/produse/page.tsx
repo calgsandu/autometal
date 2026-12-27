@@ -1,5 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { Car, ChevronDown } from "lucide-react";
 import { BrandLogo, brandLabel, brandLogoSrc } from "@/app/components/brand-logo";
 import { CopyCode } from "@/app/components/copy-code";
@@ -14,18 +15,29 @@ import { normalizeText, searchTerms } from "@/lib/catalog/search-text";
 import { getCatalogData, type CatalogSearchParams } from "@/lib/catalog/queries";
 import { crmCatalogPageHref, crmSectionHref } from "@/lib/crm/urls";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
+import { stockState, type StockState } from "@/lib/catalog/stock-state";
+import { displayName } from "@/lib/vitrina/display-name";
+import { brandCut, modelCut } from "@/lib/vitrina/images";
 import { getPhotoOf, type PhotoOf } from "@/lib/vitrina/photos";
+import { slugify } from "@/lib/vitrina/slug";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import {
+  BandFigure,
+  BandParts,
   ButtonSkeleton,
-  Pagination,
+  EmptyState,
   ExportLink,
+  Pagination,
+  PartThumb,
   TableCell,
   TableHead,
   WorkspaceSkeleton,
+  smallButtonCls,
+  type BandPart,
+  type PartTone,
 } from "../_components/ui";
-import { formatFormValue, formatMoney, formatNumber } from "../_components/format";
+import { countOf, formatFormValue, formatMoney, formatNumber } from "../_components/format";
 import { ProductPreview, type ProductPreviewValue } from "./product-preview";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +67,12 @@ export default async function ProductsPage({
       <CrmHeader
         section="produse"
         role={appUser.role}
+        shelves={!params.brand}
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-[6.75rem] rounded-[0.375rem] bg-(--c-surface)" />}>
+            <ShelfBand catalogPromise={catalogPromise} />
+          </Suspense>
+        }
       >
         {canModify ? <ExportLink href="/api/export/products" label="Export Excel" /> : null}
         {canModify ? (
@@ -81,6 +99,60 @@ export default async function ProductsPage({
 }
 
 /**
+ * Ce e pe raft pentru filtrele alese: câte piese, câte bucăți și cum stau cu stocul.
+ * Când alegi o mașină, vine ea în bandă, ca în magazin.
+ */
+async function ShelfBand({ catalogPromise }: { catalogPromise: Promise<CatalogData> }) {
+  const { params, brands, models, shelf } = await catalogPromise;
+  const brand = brands.find((entry) => entry.id === params.brand);
+  const model = models.find((entry) => entry.id === params.model);
+  const cut = brand ? (model ? modelCut(slugify(brand.name), slugify(model.name)) : brandCut(slugify(brand.name))) : null;
+  const part = (key: StockState, label: string, tone: PartTone): BandPart => {
+    const active = params.stoc === key;
+    return {
+      label,
+      tone,
+      active,
+      amount: shelf.parts[key],
+      value: formatNumber(shelf.parts[key]),
+      href: crmCatalogPageHref({ ...params, stoc: active ? undefined : key, page: undefined }),
+    };
+  };
+
+  return (
+    <div className="mt-4 flex items-end justify-between gap-6">
+      <div className="min-w-0 grow">
+        <BandFigure
+          label={
+            brand ? [brandLabel(brand.name), model ? displayName(model.name) : null].filter(Boolean).join(" ")
+            : params.q ? `Găsite pentru „${params.q}”`
+            : "Tot catalogul"
+          }
+          value={countOf(shelf.total, "o piesă", "piese")}
+          note={shelf.pieces > 0 ? `${countOf(shelf.pieces, "o bucată", "bucăți")} pe raft` : "nimic pe raft"}
+        />
+        <BandParts
+          label="Starea raftului"
+          parts={[part("ok", "În stoc", "green"), part("mic", "Aproape terminate", "blue"), part("0", "Fără stoc", "red")]}
+        />
+      </div>
+      {cut ? (
+        <Image
+          key={cut.src}
+          src={cut.src}
+          alt=""
+          width={320}
+          height={180}
+          loading="eager"
+          className="crm-car -mb-3 h-20 w-auto shrink-0 sm:h-28"
+          style={{ "--din": cut.face === 1 ? "-1.5rem" : "1.5rem" } as CSSProperties}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Mașinile în stânga: click pe marcă deschide sub ea modelele ei; click pe
  * marca sau modelul ales îl scoate. Tipul piesei se alege sus.
  */
@@ -89,7 +161,7 @@ async function BrandTreeLoader({ catalogPromise }: { catalogPromise: Promise<Cat
   const href = (brand?: string, model?: string) =>
     crmCatalogPageHref({ ...params, brand, model, fitment: undefined, page: undefined });
   const row = (active: boolean) =>
-    `flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm ${
+    `flex items-center gap-2.5 rounded-[0.25rem] px-2 py-1.5 text-sm ${
       active ? "bg-(--c-accent-soft) font-semibold text-(--c-accent-strong)" : "text-(--c-ink-2) hover:bg-(--c-hover) hover:text-(--c-ink)"
     }`;
 
@@ -99,7 +171,7 @@ async function BrandTreeLoader({ catalogPromise }: { catalogPromise: Promise<Cat
       className="products-brand-tree crm-card sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2 max-xl:hidden"
     >
       <Link href={href()} className={row(!params.brand)} aria-current={!params.brand ? "page" : undefined}>
-        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-(--c-hover) text-(--c-muted-2)">
+        <span className="grid size-6 shrink-0 place-items-center text-(--c-muted-2)">
           <Car className="size-3.5" aria-hidden="true" />
         </span>
         <span>Toate mașinile</span>
@@ -123,9 +195,10 @@ async function BrandTreeLoader({ catalogPromise }: { catalogPromise: Promise<Cat
                 />
               </Link>
               {open && models.length > 0 ? (
-                <ul className="crm-tree-submenu my-1 ml-5 grid gap-0.5 border-l border-(--c-line) pl-2">
+                <ul className="crm-tree-submenu my-1 ml-3 grid gap-0.5">
                   {models.map((model) => {
                     const active = model.id === params.model;
+                    const cut = modelCut(slugify(brand.name), slugify(model.name));
                     return (
                       <li key={model.id}>
                         <Link
@@ -133,7 +206,10 @@ async function BrandTreeLoader({ catalogPromise }: { catalogPromise: Promise<Cat
                           className={row(active)}
                           aria-current={active ? "page" : undefined}
                         >
-                          <span className="truncate">{model.name}</span>
+                          <span className="relative h-6 w-10 shrink-0">
+                            {cut ? <Image src={cut.src} alt="" fill sizes="48px" className="object-contain" /> : null}
+                          </span>
+                          <span className="min-w-0 leading-tight">{displayName(model.name)}</span>
                         </Link>
                       </li>
                     );
@@ -153,9 +229,9 @@ function carBrand(title: string, brands: { name: string }[]) {
   return brands.find((brand) => title.startsWith(`${brand.name} `))?.name;
 }
 
-/** „AUDI A4" → „Audi A4": marca scrisă ca în lista din stânga, modelul neatins. */
+/** „DACIA LOGAN" → „Dacia Logan", scris ca în lista din stânga. */
 function withBrandLabel(title: string, brand: string | undefined) {
-  return brand && title.startsWith(brand) ? brandLabel(brand) + title.slice(brand.length) : title;
+  return brand && title.startsWith(brand) ? `${brandLabel(brand)} ${displayName(title.slice(brand.length))}` : title;
 }
 
 async function ProductWorkspaceLoader({
@@ -218,7 +294,7 @@ function ProductWorkspace({
             hideOutOfStockFilter={!canModify}
           />
           <div className="overflow-x-auto">
-            <table className="crm-table crm-table-compact w-full table-fixed border-collapse text-left text-sm lg:table-auto lg:min-w-[720px]">
+            <table className="crm-table crm-table-compact crm-quiet w-full table-fixed border-collapse text-left text-sm lg:table-auto lg:min-w-[720px]">
               <thead className="border-y border-(--c-line) bg-(--c-surface-2) max-lg:hidden">
                 <tr>
                   {canModify ? (
@@ -260,19 +336,24 @@ function ProductWorkspace({
             </table>
           </div>
           {catalog.products.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-(--c-muted)">
-              Nu am găsit nimic.{" "}
-              <Link className="font-medium text-(--c-accent) hover:underline" href={crmSectionHref("produse")}>
-                Resetează filtrele
-              </Link>
-            </div>
+            <EmptyState
+              title="Nicio piesă aici"
+              part="p13735-1z"
+              action={
+                <Link className={smallButtonCls} href={crmSectionHref("produse")}>
+                  Arată tot catalogul
+                </Link>
+              }
+            >
+              Caută după cod, mașină sau denumire („prag sprinter”), ori scoate din filtre.
+            </EmptyState>
           ) : null}
           <div className="border-t border-(--c-line) px-4 py-3">
             <Pagination
               page={page}
               pageCount={pageCount}
               hrefFor={(target) => crmCatalogPageHref({ ...catalog.params, page: target })}
-              summary={`${start}–${end} din ${formatNumber(catalog.productCount)} piese`}
+              summary={`${start}–${end} din ${countOf(catalog.productCount, "o piesă", "piese")}`}
             />
           </div>
         </div>
@@ -297,17 +378,15 @@ function StockCount({
   unit?: boolean;
 }) {
   const value = stock ?? 0;
-  // Același prag ca filtrul „aproape terminate": minStock, implicit 3.
-  const [tone, label] =
-    value <= 0
-      ? ["bg-(--c-red-soft) text-(--c-red)", "Fără stoc"]
-      : value <= (minStock ?? 3)
-        ? ["bg-(--c-accent-soft) text-(--c-accent-strong)", "Aproape terminat"]
-        : ["bg-(--c-green-soft) text-(--c-green)", "În stoc"];
+  const [tone, label] = {
+    ok: ["bg-(--c-green-soft) text-(--c-green)", "În stoc"],
+    mic: ["bg-(--c-accent-soft) text-(--c-accent-strong)", "Aproape terminat"],
+    "0": ["bg-(--c-red-soft) text-(--c-red)", "Fără stoc"],
+  }[stockState(stock, minStock)];
   return (
     <span
       title={label}
-      className={`inline-flex min-w-9 items-baseline justify-center rounded-lg px-2 py-1 text-sm font-semibold leading-none tabular-nums ${tone}`}
+      className={`inline-flex min-w-9 items-baseline justify-center rounded-[0.25rem] px-2 py-1 text-sm font-semibold leading-none tabular-nums ${tone}`}
     >
       {formatNumber(value)}
       {unit ? <span className="ml-0.5 text-xs font-medium opacity-70">buc.</span> : null}
@@ -371,12 +450,12 @@ function ProductRow({
       <TableCell className="whitespace-nowrap max-lg:hidden">
         {/* Codul e cheia piesei: îl afișăm primul și mai vizibil decât denumirea. */}
         {product.externalCode ? (
-          <CopyCode code={product.externalCode} className="font-mono text-[0.9375rem] font-bold text-(--c-ink-2)" />
+          <CopyCode code={product.externalCode} className="text-[0.9375rem] font-semibold text-(--c-ink)" />
         ) : (
           <span className="text-(--c-line-strong)">—</span>
         )}
         {product.alternativeCode ? (
-          <p className="mt-0.5 font-mono text-xs text-(--c-faint)">{product.alternativeCode}</p>
+          <p className="mt-0.5 text-xs text-(--c-muted-2)">{product.alternativeCode}</p>
         ) : null}
       </TableCell>
       <TableCell className="whitespace-nowrap max-lg:hidden">
@@ -391,7 +470,7 @@ function ProductRow({
             denumirea și mașinile. Un rând în minus = mai multe piese pe ecran. */}
         <div className="mb-0.5 flex items-center justify-between gap-3 lg:hidden">
           {product.externalCode ? (
-            <CopyCode code={product.externalCode} className="min-w-0 truncate font-mono text-lg font-bold text-(--c-ink-2)" />
+            <CopyCode code={product.externalCode} className="min-w-0 truncate text-lg font-semibold text-(--c-ink)" />
           ) : (
             <span className="text-sm text-(--c-faint)">fără cod</span>
           )}
@@ -419,14 +498,19 @@ function ProductRow({
             />
           }
         >
-          <span className="block text-sm text-(--c-ink-2) hover:text-(--c-accent)">
-            {product.description}
-            {product.isLocal ? <LocalBadge className="ml-2 align-middle" /> : null}
+          <span className="group flex items-center gap-3 text-sm">
+            <PartThumb src={photo} className="size-14 self-start lg:size-9" />
+            <span className="min-w-0">
+              <span className="block text-(--c-ink) underline-offset-4 group-hover:text-(--c-accent-strong) group-hover:underline max-lg:mb-1">
+                {product.description}
+                {product.isLocal ? <LocalBadge className="ml-2 align-middle" /> : null}
+              </span>
+              <span className="block lg:hidden">
+                <CarLines lines={cars} compact />
+              </span>
+            </span>
           </span>
         </ProductPreview>
-        <div className="mt-0.5 lg:hidden">
-          <CarLines lines={cars} compact />
-        </div>
       </TableCell>
       <TableCell align="center" className="max-lg:hidden">
         <StockCount stock={product.stock} minStock={product.minStock} />
@@ -441,7 +525,7 @@ function ProductRow({
       </TableCell>
       {canModify ? (
         <TableCell align="right" className="max-lg:hidden lg:min-w-44">
-          <div className="flex justify-end gap-1.5">
+          <div className="crm-acts flex justify-end gap-1">
             <ProductPhotoButton productId={product.id} photo={photo} />
             <ProductFormDialog
               brands={catalog.brands}
@@ -452,9 +536,7 @@ function ProductRow({
               types={catalog.types}
               warehouses={catalog.warehouses}
             />
-            <div className="flex justify-end gap-1.5">
-              <ProductDeleteButton productId={product.id} label={product.description} />
-            </div>
+            <ProductDeleteButton productId={product.id} label={product.description} />
           </div>
         </TableCell>
       ) : null}
@@ -564,7 +646,12 @@ function toPreview(
     type: product.type.name,
     compatibilities: compatibilities.map((line) => {
       const brand = carBrand(line.title, catalog.brands);
-      return { ...line, logo: brand ? brandLogoSrc(brand) : null };
+      return {
+        years: line.years,
+        title: withBrandLabel(line.title, brand),
+        logo: brand ? brandLogoSrc(brand) : null,
+        car: brand ? (modelCut(slugify(brand), slugify(line.title.slice(brand.length)))?.src ?? null) : null,
+      };
     }),
     stocks,
     total: stocks.reduce((sum, stock) => sum + stock.quantity, 0),

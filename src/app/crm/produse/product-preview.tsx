@@ -1,14 +1,16 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Car, ShoppingCart, Warehouse } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { AddToStickersButton } from "@/app/catalog/add-to-stickers";
 import { ProductPhoto } from "@/app/catalog/product-photo";
 import { CopyCode } from "@/app/components/copy-code";
 import { DrawerPortal } from "@/app/components/drawer-portal";
-import { drawerPanelClassName } from "@/app/components/operation-drawer";
+import { sheetHeaderClassName, sheetPanelClassName } from "@/app/components/operation-drawer";
 import { CloseIconButton } from "@/app/components/icon-buttons";
+import { countOf } from "@/app/crm/_components/format";
 
 export type ProductPreviewValue = {
   id: string;
@@ -16,7 +18,8 @@ export type ProductPreviewValue = {
   alternativeCode: string | null;
   description: string;
   type: string;
-  compatibilities: { title: string; years: string; logo?: string | null }[];
+  /** Mașina decupată a modelului; fără ea, sigla mărcii. */
+  compatibilities: { title: string; years: string; logo: string | null; car: string | null }[];
   stocks: { id: string; name: string; quantity: number }[];
   total: number;
   price: string | null;
@@ -73,42 +76,37 @@ export function ProductPreview({
               type="button"
               onClick={() => setOpen(false)}
             />
-            <aside aria-label={product.description} className={drawerPanelClassName.replace("md:max-w-[90vw]", "md:max-w-2xl")}>
-              <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-(--c-line) bg-(--c-surface-2) px-5 py-3">
-                <div className="min-w-0">
-                  {product.code ? (
-                    <p className="font-mono text-xl font-bold text-(--c-ink)">
-                      <CopyCode code={product.code} />
-                      {product.alternativeCode ? (
-                        <span className="ml-2 text-sm font-medium text-(--c-muted-2)">{product.alternativeCode}</span>
-                      ) : null}
+            <aside role="dialog" aria-modal="true" aria-label={product.description} className={sheetPanelClassName}>
+              <header className={sheetHeaderClassName}>
+                <div className="flex items-start gap-4">
+                  <div className="mr-auto min-w-0">
+                    <h2 className="v-display text-balance text-2xl leading-tight">{product.description}</h2>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-(--c-muted)">
+                      {product.code ? <CopyCode code={product.code} className="font-semibold text-(--c-ink)" /> : null}
+                      {product.alternativeCode ? <span>{product.alternativeCode}</span> : null}
+                      <span>{product.type}</span>
                     </p>
-                  ) : null}
-                  <h2 className="text-lg font-semibold tracking-tight text-(--c-ink)">{product.description}</h2>
-                  <p className="text-sm text-(--c-muted)">{product.type}</p>
+                  </div>
+                  <CloseIconButton onClick={() => setOpen(false)} />
                 </div>
-                <CloseIconButton onClick={() => setOpen(false)} />
-              </div>
-
-              <div className="grid gap-4 px-5 py-4">
-                <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-(--c-accent) p-4 text-white">
+                <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                   <div>
-                    <p className="text-sm text-white/70">Preț de vânzare</p>
-                    <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                      {product.price ?? "fără preț"}
+                    <p className="v-display text-[2.25rem] leading-none sm:text-[2.75rem]">{product.price ?? "Fără preț"}</p>
+                    <p className="mt-1 text-sm text-(--c-muted)">
+                      {product.total > 0 ? `${countOf(product.total, "o bucată", "bucăți")} pe stoc` : "Nu e pe stoc"}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canModify ? editButton : null}
                     {canModify ? (
                       <AddToStickersButton
-                        className="button-secondary inline-flex h-10 items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
+                        className="button-secondary inline-flex h-9 items-center gap-2 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
                         items={[{ id: product.id, count: 1 }]}
                       />
                     ) : null}
                     {canSell ? (
                       <Link
-                        className="inline-flex h-10 items-center gap-2 rounded-md bg-white px-4 text-sm font-semibold text-(--c-accent-strong) shadow-xs transition-colors hover:bg-white/90"
+                        className="button-primary inline-flex h-9 items-center gap-2 bg-(--c-accent) px-4 text-sm font-semibold text-white"
                         href={`/crm/vanzari?nou=1&produs=${product.id}`}
                       >
                         <ShoppingCart className="size-4" aria-hidden="true" /> Vinde
@@ -116,7 +114,9 @@ export function ProductPreview({
                     ) : null}
                   </div>
                 </div>
+              </header>
 
+              <div className="grid gap-4 px-5 py-4">
                 <ProductPhoto
                   productId={product.id}
                   photo={product.photo}
@@ -124,59 +124,43 @@ export function ProductPreview({
                   canModify={canModify}
                 />
 
-                <section className="crm-card">
-                  <h3 className="flex items-center gap-2.5 border-b border-(--c-line-2) px-4 py-2.5 text-sm font-semibold text-(--c-ink)">
-                    <span className="grid size-7 place-items-center rounded-lg bg-(--c-accent-soft) text-(--c-accent)">
-                      <Car className="size-4" aria-hidden="true" />
-                    </span>
-                    Se potrivește pe
-                  </h3>
-                  <ul className="divide-y divide-(--c-hover)">
-                    {product.compatibilities.map((compatibility) => (
+                <section className="crm-card overflow-hidden">
+                  <h3 className="px-4 pb-1 pt-3 font-semibold">Se potrivește pe</h3>
+                  <ul>
+                    {product.compatibilities.map((line) => (
                       <li
-                        key={`${compatibility.title}:${compatibility.years}`}
-                        className="flex items-center justify-between gap-3 px-4 py-2 text-sm"
+                        key={`${line.title}:${line.years}`}
+                        className="flex items-center gap-3 border-t border-(--c-line-2) px-4 py-1.5 text-sm first:border-t-0"
                       >
-                        <span className="flex items-center gap-2.5 font-medium text-(--c-ink)">
-                          {compatibility.logo ? (
+                        <span className="relative grid h-10 w-16 shrink-0 place-items-center">
+                          {line.car ? (
+                            <Image src={line.car} alt="" fill sizes="64px" className="object-contain" />
+                          ) : line.logo ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={compatibility.logo} alt="" className="size-5 shrink-0 object-contain dark:rounded-sm dark:bg-white dark:p-px" />
+                            <img src={line.logo} alt="" className="size-6 object-contain dark:rounded-sm dark:bg-white dark:p-px" />
                           ) : null}
-                          {compatibility.title}
                         </span>
-                        <span className="text-(--c-muted)">{compatibility.years}</span>
+                        <span className="mr-auto font-medium">{line.title}</span>
+                        <span className="tabular-nums text-(--c-muted)">{line.years}</span>
                       </li>
                     ))}
                   </ul>
                 </section>
 
-                <section className="crm-card">
-                  <h3 className="flex items-center justify-between border-b border-(--c-line-2) px-4 py-2.5 text-sm font-semibold text-(--c-ink)">
-                    <span className="flex items-center gap-2.5">
-                      <span className="grid size-7 place-items-center rounded-lg bg-(--c-accent-soft) text-(--c-accent)">
-                        <Warehouse className="size-4" aria-hidden="true" />
-                      </span>
-                      Stoc pe depozite
-                    </span>
-                    <span className="font-normal text-(--c-muted)">
-                      total <span className="font-semibold text-(--c-ink)">{product.total}</span> buc.
-                    </span>
-                  </h3>
-                  <ul className="grid sm:grid-cols-2">
+                <section className="crm-card px-4 py-3">
+                  <h3 className="font-semibold">Stoc pe depozite</h3>
+                  <ul className="mt-1.5 grid gap-1.5 text-sm">
                     {/* Întâi depozitele unde chiar e marfă. */}
                     {[...product.stocks].sort((a, b) => b.quantity - a.quantity).map((stock) => (
                       <li
                         key={stock.id}
-                        className="flex items-center justify-between gap-3 border-b border-(--c-hover) px-4 py-2 text-sm"
+                        className={`grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_2.5rem] items-center gap-3 ${stock.quantity > 0 ? "" : "text-(--c-muted)"}`}
                       >
-                        <span className="text-(--c-ink-2)">{stock.name}</span>
-                        <span
-                          className={`min-w-8 rounded-md px-1.5 text-center font-semibold tabular-nums ${
-                            stock.quantity > 0 ? "bg-(--c-green-soft) text-(--c-green)" : "text-(--c-faint)"
-                          }`}
-                        >
-                          {stock.quantity}
+                        <span className="truncate">{stock.name}</span>
+                        <span className="crm-bar">
+                          <span style={{ width: `${product.total > 0 ? (Math.max(stock.quantity, 0) / product.total) * 100 : 0}%` }} />
                         </span>
+                        <span className="text-right font-semibold tabular-nums">{stock.quantity}</span>
                       </li>
                     ))}
                   </ul>

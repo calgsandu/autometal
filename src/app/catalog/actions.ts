@@ -29,6 +29,7 @@ import {
   recordProductStockChanges,
   stockChanges,
 } from "@/lib/catalog/product-stock-documents";
+import { countOf } from "@/app/crm/_components/format";
 
 export type CatalogActionState = {
   ok: boolean;
@@ -249,7 +250,7 @@ export async function deleteProductAction(
       prisma.warehouseStock.count({ where: { productId, quantity: { not: 0 } } }),
     ]);
     if (lines > 0) {
-      throw new Error(`Produsul are ${lines} linii în documente de stoc și nu poate fi șters.`);
+      throw new Error(`Produsul apare în ${countOf(lines, "un rând", "rânduri")} din documentele de stoc și nu poate fi șters.`);
     }
     if (accountLines > 0) {
       throw new Error(`Produsul apare în ${accountLines} conturi de plată și nu poate fi șters.`);

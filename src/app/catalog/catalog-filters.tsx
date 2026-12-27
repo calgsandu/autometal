@@ -6,6 +6,7 @@ import { Boxes, CalendarDays, Car, Layers, LoaderCircle, Search, Tag, X } from "
 import type { Brand, CarModel, ProductType, VehicleFitment } from "@/generated/prisma/client";
 import { formatCompatibilityYears } from "@/lib/catalog/compatibility-display";
 import { crmCatalogFilterHref } from "@/lib/crm/urls";
+import { displayName } from "@/lib/vitrina/display-name";
 import { MobileFilters } from "@/app/crm/_components/mobile-filters";
 import { CATALOG_SEARCH_EVENT } from "@/app/crm/_components/search-palette";
 
@@ -93,7 +94,7 @@ export function CatalogFilters({
   const activeFilters = ["brand", "model", "fitment", "type", "year", "stoc"].filter((key) => searchParams.get(key)).length;
 
   const pill = (active: boolean) =>
-    `field-control inline-flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm ${
+    `field-control inline-flex h-9 items-center gap-2 rounded-[0.375rem] border px-2.5 text-sm ${
       active ? "border-(--c-accent-line) bg-(--c-accent-soft) text-(--c-accent-strong)" : "border-(--c-line) bg-(--c-surface) text-(--c-ink-2)"
     }`;
   const select = "min-w-0 max-w-40 cursor-pointer bg-transparent font-medium outline-none";
@@ -111,7 +112,7 @@ export function CatalogFilters({
         <input
           aria-label="Caută cod, mașină, piesă"
           autoComplete="off"
-          className="field-control h-9 w-full rounded-lg border border-(--c-line) bg-(--c-surface) pl-8 pr-12 text-sm outline-none placeholder:text-(--c-muted-2)"
+          className="field-control h-9 w-full rounded-[0.375rem] border border-(--c-line) bg-(--c-surface) pl-8 pr-12 text-sm outline-none placeholder:text-(--c-muted-2)"
           data-catalog-search
           enterKeyHint="search"
           placeholder="Cod, mașină, piesă"
@@ -141,7 +142,7 @@ export function CatalogFilters({
           <option value="">Toate brandurile</option>
           {brands.map((brand) => (
             <option key={brand.id} value={brand.id}>
-              {brand.name}
+              {displayName(brand.name)}
             </option>
           ))}
         </select>
@@ -157,7 +158,7 @@ export function CatalogFilters({
           <option value="">Toate modelele</option>
           {models.map((model) => (
             <option key={model.id} value={model.id}>
-              {model.name}
+              {displayName(model.name)}
             </option>
           ))}
         </select>
@@ -224,7 +225,7 @@ export function CatalogFilters({
       </MobileFilters>
       {searchParams.toString() ? (
         <button
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[0.375rem] px-2.5 text-sm font-medium text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
           type="button"
           onClick={() => {
             window.clearTimeout(timer.current);
@@ -268,7 +269,7 @@ function TextFilterInput({
       {icon ? <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">{icon}</span> : null}
       <input
         aria-label={placeholder}
-        className={`field-control h-9 w-full rounded-lg border border-(--c-line) bg-(--c-surface) text-sm outline-none placeholder:text-(--c-muted-2) ${icon ? "pl-8 pr-3" : "px-3"}`}
+        className={`field-control h-9 w-full rounded-[0.375rem] border border-(--c-line) bg-(--c-surface) text-sm outline-none placeholder:text-(--c-muted-2) ${icon ? "pl-8 pr-3" : "px-3"}`}
         defaultValue={value}
         inputMode={inputMode}
         onBlur={(event) => apply(event.currentTarget.value)}
