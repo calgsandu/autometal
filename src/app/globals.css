@@ -141,6 +141,47 @@
   font-family: var(--font-crm), var(--font-app), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Intrarea în cont: fotografia cu raftul se așază la loc, apoi stă. Cele șase cifre
+   au fiecare căsuța ei, dar câmpul e unul singur, ca telefonul să completeze codul. */
+.auth-wall::after {
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  background: linear-gradient(to top, rgb(12 28 69 / 0.97) 0%, rgb(12 28 69 / 0.86) 28%, rgb(12 28 69 / 0.28) 62%, rgb(12 28 69 / 0.12) 100%);
+  content: "";
+}
+
+.auth-wall-photo {
+  animation: auth-wall 1.8s var(--ease-out-soft) both;
+}
+
+@keyframes auth-wall {
+  from {
+    transform: scale(1.07);
+  }
+}
+
+.code-input {
+  --cell: 3rem;
+  width: calc(var(--cell) * 6);
+  height: 3.5rem;
+  padding: 0 0 0 calc((var(--cell) - 1ch) / 2);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background:
+    repeating-linear-gradient(90deg, var(--c-line-strong) 0 calc(var(--cell) - 0.5rem), transparent 0 var(--cell)) 0 100% / calc(var(--cell) * 6 - 0.5rem) 2px no-repeat;
+  color: var(--c-ink);
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  letter-spacing: calc(var(--cell) - 1ch);
+  text-indent: -0.25rem;
+}
+
+.code-input:focus {
+  background-image: repeating-linear-gradient(90deg, var(--c-accent) 0 calc(var(--cell) - 0.5rem), transparent 0 var(--cell));
+}
+
 /* Rădăcina în rem strânge tot CRM-ul proporțional (text, câmpuri, spații).
    Telefonul/tableta: 14px, țintele de atingere rămân ≥28px. Pe desktop scade
    lin cu lățimea ȘI înălțimea ferestrei: 13.5px pe monitor mare, ~12px pe
