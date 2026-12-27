@@ -20,7 +20,7 @@ function shiftDay(key: string, delta: number) {
 }
 
 const navButton =
-  "button-secondary inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)";
+  "button-secondary inline-flex size-9 shrink-0 items-center justify-center border border-(--c-line) bg-(--c-surface) text-(--c-ink) hover:bg-(--c-hover)";
 
 /**
  * Navigare pe zile: chevron înapoi/înainte + selector de dată. Folosită de
@@ -44,7 +44,7 @@ export function SalesDayNav({
   const isToday = dayKey >= todayKey;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <Link className={navButton} href={dayHref(shiftDay(dayKey, -1))} aria-label="Ziua precedentă">
         <ChevronLeft className="size-4" aria-hidden="true" />
       </Link>
@@ -55,7 +55,7 @@ export function SalesDayNav({
         onChange={(event) => {
           if (event.target.value) router.push(dayHref(event.target.value));
         }}
-        className="h-9 rounded-full border border-(--c-line) bg-(--c-surface) px-2.5 text-sm font-medium text-(--c-ink)"
+        className="h-9 rounded-[0.375rem] border border-(--c-line) bg-(--c-surface) px-2.5 text-sm font-medium text-(--c-ink)"
         aria-label="Alege ziua"
       />
       {isToday ? (
@@ -69,7 +69,7 @@ export function SalesDayNav({
       )}
       {!isToday ? (
         <Link
-          className="button-secondary h-9 content-center rounded-full border border-(--c-line) bg-(--c-surface) px-3 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+          className="button-secondary h-9 content-center border border-(--c-line) bg-(--c-surface) px-3 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
           href={dayHref(todayKey)}
         >
           Azi

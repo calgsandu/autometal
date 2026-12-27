@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { documentTime } from "@/lib/reports/day-close";
 
 const source = readFileSync("src/lib/reports/day-close.ts", "utf8");
 
@@ -27,5 +28,9 @@ assert.doesNotMatch(
 // Metodele de plată se citesc grupat din bază, nu se numără în JS.
 assert.match(source, /GROUP BY "paymentMethod"/);
 assert.match(source, /GROUP BY "cashRegistered"/);
+
+// Ora e a înregistrării, nu amiaza pusă de formular; altă zi = oră necunoscută.
+assert.equal(documentTime(new Date("2026-12-27T12:00:00Z"), new Date("2026-12-27T07:17:00Z")), "09:17");
+assert.equal(documentTime(new Date("2026-12-20T12:00:00Z"), new Date("2026-12-27T07:17:00Z")), "");
 
 console.log("day close tests passed");
