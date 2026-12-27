@@ -1,5 +1,5 @@
 import { WorkspaceSkeleton } from "../_components/ui";
 
 export default function Loading() {
-  return <WorkspaceSkeleton rows={6} />;
+  return <WorkspaceSkeleton band rows={6} />;
 }
