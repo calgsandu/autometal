@@ -6,6 +6,7 @@ import {
   bestRestockSource,
   restockTasksCoveredBy,
   splitRestockTasksByStatus,
+  restockRoute,
 } from "@/lib/operations/restock";
 
 assert.deepEqual(
@@ -79,4 +80,31 @@ console.log("restock tests passed");
   assert.equal(bestRestockSource(items, stocks, ["principal", "central"]), "central");
   assert.equal(bestRestockSource(items, [], ["principal", "central"]), "principal");
   assert.equal(bestRestockSource(items, stocks, []), "");
+}
+
+// Drumul listei: se ia din depozitul care acoperă rândul întreg, întâi din cel principal
+// al listei; ce nu mai e nicăieri vine la urmă.
+{
+  const lines = [
+    { productId: "p1", quantity: 2 },
+    { productId: "p2", quantity: 3 },
+    { productId: "p3", quantity: 1 },
+    { productId: "p4", quantity: 1 },
+  ];
+  const stocks = [
+    { productId: "p1", warehouseId: "central", quantity: 5 },
+    { productId: "p1", warehouseId: "mic", quantity: 9 },
+    { productId: "p2", warehouseId: "central", quantity: 2 },
+    { productId: "p2", warehouseId: "mic", quantity: 3 },
+    { productId: "p4", warehouseId: "central", quantity: 1 },
+  ];
+  const route = restockRoute(lines, stocks, ["central", "mic"]);
+  assert.deepEqual(
+    route.map((stop) => [stop.warehouseId, stop.lines.map(({ line, onShelf }) => `${line.productId}:${onShelf}`)]),
+    [
+      ["central", ["p1:5", "p4:1"]],
+      ["mic", ["p2:3"]],
+      [null, ["p3:0"]],
+    ],
+  );
 }

@@ -1,12 +1,14 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { Boxes, PackageX } from "lucide-react";
 import { getOperationsData, type OperationsData } from "@/lib/operations/queries";
 import { RestockCheckbox } from "@/app/operations/restock-checkbox";
+import { getPhotoOf } from "@/lib/vitrina/photos";
 import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { DailyMetric, TableCell, TableHead, VehicleSubline, WorkspaceSkeleton } from "../_components/ui";
-import { formatDate, formatNumber, formatText } from "../_components/format";
+import { PartsSheet } from "../_components/parts-sheet";
+import { BandFigure, BandStats, EmptyState, WorkspaceSkeleton, smallButtonCls } from "../_components/ui";
+import { countOf, formatDate, formatNumber } from "../_components/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,11 +19,35 @@ export default async function UnavailableRestockPage() {
 
   return (
     <>
-      <CrmHeader section="fara-stoc" role={appUser.role} />
-      <Suspense fallback={<WorkspaceSkeleton cards={2} rows={5} />}>
+      <CrmHeader
+        section="fara-stoc"
+        role={appUser.role}
+        shelves
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-20 rounded-[0.375rem] bg-(--c-surface)" />}>
+            <UnavailableBand operationsPromise={operationsPromise} />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<WorkspaceSkeleton rows={5} />}>
         <Loader canModify={canWriteCatalog(appUser.role)} operationsPromise={operationsPromise} />
       </Suspense>
     </>
+  );
+}
+
+async function UnavailableBand({ operationsPromise }: { operationsPromise: Promise<OperationsData> }) {
+  const { restockUnavailable: lines } = await operationsPromise;
+  return (
+    <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+      <BandFigure
+        label="Cerute la tejghea și negăsite în depozite"
+        value={lines.length > 0 ? countOf(lines.length, "1 piesă", "piese") : "Nicio piesă"}
+      />
+      {lines.length > 0 ? (
+        <BandStats stats={[{ label: "Bucăți lipsă", value: formatNumber(lines.reduce((sum, line) => sum + line.quantity, 0)) }]} />
+      ) : null}
+    </div>
   );
 }
 
@@ -32,81 +58,36 @@ async function Loader({
   canModify: boolean;
   operationsPromise: Promise<OperationsData>;
 }) {
-  const operations = await operationsPromise;
-  return <UnavailableRestockWorkspace canModify={canModify} operations={operations} />;
-}
+  const [{ restockUnavailable: lines }, photoOf] = await Promise.all([operationsPromise, getPhotoOf()]);
+  const toOrder = <Link href="/crm/de-comandat" className={smallButtonCls}>Vezi ce e de comandat</Link>;
 
-function UnavailableRestockWorkspace({
-  canModify,
-  operations,
-}: {
-  canModify: boolean;
-  operations: OperationsData;
-}) {
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      <div className="stat-strip grid sm:grid-cols-2">
-        <DailyMetric icon={PackageX} label="Poziții fără stoc" value={formatNumber(operations.restockUnavailable.length)} />
-        <DailyMetric icon={Boxes}
-          label="Cantitate totală"
-          value={formatNumber(
-            operations.restockUnavailable.reduce((sum, line) => sum + line.quantity, 0),
-          )}
+    <section className="motion-page grid grid-cols-1 gap-3 p-4 lg:px-6">
+      {lines.length === 0 ? (
+        <div className="crm-card">
+          <EmptyState title="Nimic marcat ca lipsă" part="p13735-1z" action={toOrder}>
+            Când o piesă din „De adus în 110A” nu se mai găsește în niciun depozit, o treci aici cu „Nu mai este”. Așa știi ce au cerut clienții când raftul era gol.
+          </EmptyState>
+        </div>
+      ) : (
+        <PartsSheet
+          title="Negăsite în depozite"
+          subtitle="Dacă apare piesa, o trimiți înapoi în lista de adus."
+          actions={toOrder}
+          column="36rem"
+          photoOf={photoOf}
+          parts={lines.map((line) => ({
+            key: line.productId,
+            product: { ...line.product, id: line.productId },
+            quantity: line.quantity,
+            note: `cerută ultima dată pe ${formatDate(line.latestRequestedAt)}`,
+            // „Nu mai este" era o ușă cu un singur sens.
+            side: canModify ? (
+              <RestockCheckbox kind="pending" label="Readu în lista de adus" productId={line.productId} warehouseId={line.warehouseId} />
+            ) : null,
+          }))}
         />
-      </div>
-      <div className="overflow-hidden crm-card">
-        <div className="border-b border-(--c-line) px-4 py-2.5">
-          <h2 className="text-sm font-semibold text-(--c-ink)">Marcate fără stoc</h2>
-        </div>
-        {operations.restockUnavailable.length === 0 ? (
-          <p className="px-3 py-10 text-center text-sm text-(--c-muted)">Nu sunt produse marcate fără stoc.</p>
-        ) : (
-        <div className="overflow-x-auto">
-          {/* Sub lg codul trece lângă denumire: fără scroll lateral pe telefon. */}
-          <table className="crm-table w-full border-collapse text-left text-sm lg:min-w-[980px]">
-            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
-              <tr>
-                <TableHead className="max-lg:hidden">Cod</TableHead>
-                <TableHead>Produs</TableHead>
-                <TableHead align="right">Cantitate</TableHead>
-                <TableHead secondary>Ultima vânzare</TableHead>
-                {canModify ? <TableHead align="right">Acțiuni</TableHead> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {operations.restockUnavailable.map((line) => (
-                  <tr key={line.productId} className="motion-table-row border-t border-(--c-line-2)">
-                    <TableCell className="font-mono text-xs font-semibold max-lg:hidden">
-                      {formatText(line.product.externalCode)}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {line.product.externalCode ? (
-                        <span className="block font-mono text-sm font-bold lg:hidden">{line.product.externalCode}</span>
-                      ) : null}
-                      {line.product.description}
-                      <VehicleSubline product={line.product} />
-                    </TableCell>
-                    <TableCell align="right" className="tabular-nums font-semibold">{formatNumber(line.quantity)}</TableCell>
-                    <TableCell secondary>{formatDate(line.latestRequestedAt)}</TableCell>
-                    {canModify ? (
-                      <TableCell align="right">
-                        {/* „Nu mai este" era o ușă cu un singur sens. */}
-                        <RestockCheckbox
-                          kind="pending"
-                          label="Readu în lista de adus"
-                          productId={line.productId}
-                          warehouseId={line.warehouseId}
-                        />
-                      </TableCell>
-                    ) : null}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }
-

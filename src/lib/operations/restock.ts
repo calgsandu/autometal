@@ -48,6 +48,37 @@ export function bestRestockSource(
 }
 
 /**
+ * Lista de adus împărțită pe rafturi: fiecare piesă se ia dintr-un depozit care o are
+ * toată, de preferat cel din care se aduce oricum cel mai mult, ca drumurile să fie puține.
+ * Piesele care nu mai sunt nicăieri vin la urmă, cu `warehouseId: null`.
+ */
+export function restockRoute<T extends { productId: string; quantity: number }>(
+  lines: T[],
+  stocks: Array<{ productId: string; warehouseId: string; quantity: number }>,
+  warehouseIds: string[],
+) {
+  const main = bestRestockSource(lines, stocks, warehouseIds);
+  const stops = new Map<string | null, { warehouseId: string | null; lines: { line: T; onShelf: number }[] }>();
+  for (const line of lines) {
+    const [from] = stocks
+      .filter((stock) => stock.productId === line.productId && stock.quantity > 0 && warehouseIds.includes(stock.warehouseId))
+      .sort(
+        (a, b) =>
+          Number(b.quantity >= line.quantity) - Number(a.quantity >= line.quantity) ||
+          Number(b.warehouseId === main) - Number(a.warehouseId === main) ||
+          b.quantity - a.quantity,
+      );
+    const key = from?.warehouseId ?? null;
+    const stop = stops.get(key) ?? { warehouseId: key, lines: [] };
+    stop.lines.push({ line, onShelf: from?.quantity ?? 0 });
+    stops.set(key, stop);
+  }
+  return [...stops.values()].sort(
+    (a, b) => Number(a.warehouseId === null) - Number(b.warehouseId === null) || b.lines.length - a.lines.length,
+  );
+}
+
+/**
  * Ce poziții „De adus" acoperă un transfer în 110A: cele mai vechi întâi, cât
  * ajunge cantitatea adusă. O poziție acoperită doar parțial rămâne în listă.
  */

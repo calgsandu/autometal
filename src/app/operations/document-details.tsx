@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Download, Eye, FileText, History, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { DrawerPortal } from "@/app/components/drawer-portal";
-import { drawerBoundaryProps, drawerPanelClassName } from "@/app/components/operation-drawer";
+import { drawerBoundaryProps, sheetHeaderClassName, sheetPanelClassName } from "@/app/components/operation-drawer";
+import { countOf, formatMoney, signedNumber } from "@/app/crm/_components/format";
+import { BandStats, PartThumb } from "@/app/crm/_components/ui";
 import {
   salePaymentMethodLabel,
   type SalePaymentMethodStatus,
@@ -15,16 +17,17 @@ export type DocumentDetailsLine = {
   id: string;
   code: string | null;
   description: string;
-  /** Marca + model + ani (din fitmentul principal al produsului); null pe linii externe. */
+  /** Mașinile pe care se potrivește; null pe piesele aduse de la furnizor. */
   vehicle: string | null;
+  photo: string | null;
+  logo: string | null;
   quantity: number;
   price: number | null;
 };
 
 export type DocumentDetailsValue = {
   id: string;
-  typeLabel: string;
-  number: number;
+  title: string;
   date: string;
   warehouse: string;
   partnerLabel: string;
@@ -33,6 +36,8 @@ export type DocumentDetailsValue = {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Transferurile și inventarele mișcă bucăți, nu bani. */
+  movesMoney: boolean;
   totalLei: number;
   isSale: boolean;
   paymentMethod: SalePaymentMethodStatus;
@@ -43,14 +48,9 @@ export type DocumentDetailsValue = {
   discountPercent: number | null;
   /** ADMIN/DIRECTOR: arată exporturile PDF/XLSX + linkul spre istoric. */
   canExport: boolean;
-  /** COMPANY.vatPayer — rândul de TVA apare doar la plătitori. */
+  /** COMPANY.vatPayer: TVA-ul apare doar la plătitori. */
   showVat: boolean;
 };
-
-const money = new Intl.NumberFormat("ro-MD", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 
 /** Buton „Detalii" → drawer cu tot conținutul operațiunii. */
 export function DocumentDetailsButton({ details }: { details: DocumentDetailsValue }) {
@@ -80,7 +80,8 @@ function DetailsPanel({
   onClose: () => void;
 }) {
   const total = details.totalLei;
-  const tva = Math.round((total / 6) * 100) / 100;
+  const pieces = details.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const sold = details.movesMoney;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -102,136 +103,103 @@ function DetailsPanel({
           aria-label="Închide"
           onClick={onClose}
         />
-        <aside role="dialog" aria-modal="true" aria-label={`${details.typeLabel} #${details.number}`} className={drawerPanelClassName}>
-          <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-(--c-line) bg-(--c-surface-2) px-5 py-3">
-            <div>
-              <h2 className="mt-1 text-lg font-semibold tracking-tight text-(--c-ink)">
-                {details.typeLabel} #{details.number}
-              </h2>
+        <aside role="dialog" aria-modal="true" aria-label={details.title} className={sheetPanelClassName}>
+          <header className={sheetHeaderClassName}>
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="v-display text-2xl leading-tight">{details.title}</h2>
+              <CloseIconButton onClick={onClose} />
             </div>
-            <CloseIconButton onClick={onClose} />
-          </div>
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+              <div>
+                <p className="v-display text-[2.25rem] leading-none sm:text-[2.75rem]">
+                  {sold ? `${formatMoney(total)} lei` : `${signedNumber(pieces)} buc.`}
+                </p>
+                <p className="mt-1 text-sm text-(--c-muted)">
+                  {sold && details.showVat ? `din care TVA ${formatMoney(Math.round((total / 6) * 100) / 100)} lei, ` : ""}
+                  {sold ? countOf(Math.abs(pieces), "o bucată", "bucăți") : countOf(details.lines.length, "o piesă", "piese")}
+                </p>
+              </div>
+              <BandStats
+                stats={[
+                  { label: "Data", value: details.date },
+                  { label: "Depozit", value: details.warehouse },
+                  ...(sold ? [{ label: details.partnerLabel, value: details.partner ?? "Consumator final", hint: details.partnerPhone }] : []),
+                  ...(details.isSale ? [{ label: "Metoda de plată", value: salePaymentMethodLabel(details.paymentMethod) }] : []),
+                ]}
+              />
+            </div>
+          </header>
 
           <div className="grid gap-4 px-5 py-4">
-            <dl className="grid gap-x-6 gap-y-1.5 rounded-lg border border-(--c-line) bg-(--c-surface) p-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-              <MetaItem label="Data documentului" value={details.date} />
-              <MetaItem label="Depozit" value={details.warehouse} />
-              <MetaItem
-                label={details.partnerLabel}
-                value={
-                  details.partner
-                    ? `${details.partner}${details.partnerPhone ? `, ${details.partnerPhone}` : ""}`
-                    : "Consumator final"
-                }
-              />
-              <MetaItem label="Note" value={details.notes || "—"} />
-              {details.externalNumber ? (
-                <MetaItem label="Serie / nr. factură" value={details.externalNumber} />
-              ) : null}
-              {details.discountPercent ? (
-                <MetaItem label="Discount" value={`${details.discountPercent}%`} />
-              ) : null}
-              {details.isSale ? (
-                <MetaItem
-                  label="Metoda de plată"
-                  value={salePaymentMethodLabel(details.paymentMethod)}
-                />
-              ) : null}
-              <MetaItem label="Creat în sistem" value={details.createdAt} />
-              <MetaItem label="Ultima modificare" value={details.updatedAt} />
-            </dl>
+            <ul className="crm-card overflow-hidden">
+              {details.lines.map((line) => (
+                <li key={line.id} className="flex items-center gap-3 border-t border-(--c-line-2) px-4 py-2.5 text-sm first:border-t-0">
+                  <PartThumb src={line.photo} logo={line.logo} />
+                  <div className="min-w-0 flex-1 leading-snug">
+                    <p className="text-pretty">
+                      {line.code ? <span className="mr-1.5 font-semibold">{line.code}</span> : null}
+                      {line.description}
+                    </p>
+                    {line.vehicle ? <p className="text-pretty text-xs text-(--c-muted)">{line.vehicle}</p> : null}
+                  </div>
+                  <div className="shrink-0 text-right leading-snug tabular-nums">
+                    {sold ? (
+                      <>
+                        <p className="font-semibold">{line.price != null ? `${formatMoney(line.price * line.quantity)} lei` : "Fără preț"}</p>
+                        {line.price != null && line.quantity !== 1 ? (
+                          <p className="text-xs text-(--c-muted)">{line.quantity} × {formatMoney(line.price)}</p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="font-semibold">{signedNumber(line.quantity)} buc.</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-            <div className="overflow-hidden crm-card">
-              <div className="border-b border-(--c-line) bg-(--c-hover) px-3.5 py-2 text-sm font-semibold text-(--c-ink)">
-                Produse ({details.lines.length})
-              </div>
-              <div className="overflow-x-auto">
-                <table className="crm-table w-full min-w-[520px] border-collapse text-left text-sm">
-                  <thead className="border-b border-(--c-line) bg-(--c-surface-2) text-xs text-(--c-muted)">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">Cod</th>
-                      <th className="px-3 py-2 font-semibold">Produs</th>
-                      <th className="px-3 py-2 text-right font-semibold">Cant.</th>
-                      <th className="px-3 py-2 text-right font-semibold">Preț (lei)</th>
-                      <th className="px-3 py-2 text-right font-semibold">Valoare (lei)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {details.lines.map((line) => (
-                      <tr key={line.id} className="border-t border-(--c-line-2)">
-                        <td className="px-3 py-2 font-mono text-xs">{line.code ?? "—"}</td>
-                        <td className="px-3 py-2">
-                          {line.description}
-                          {line.vehicle ? (
-                            <span className="mt-0.5 block text-xs text-(--c-muted)">
-                              {line.vehicle}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{line.quantity}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {line.price != null ? money.format(line.price) : "—"}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums font-semibold">
-                          {line.price != null ? money.format(line.price * line.quantity) : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="border-t border-(--c-line) bg-(--c-surface-2) text-sm">
-                    {details.showVat ? (
-                      <tr>
-                        <td colSpan={4} className="px-3 py-2 text-right text-(--c-muted)">
-                          TVA inclus (÷6)
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-(--c-muted)">
-                          {money.format(tva)}
-                        </td>
-                      </tr>
-                    ) : null}
-                    <tr>
-                      <td colSpan={4} className="px-3 py-2 text-right font-semibold">
-                        TOTAL (lei)
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums font-semibold">
-                        {money.format(total)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
+            {details.notes || details.externalNumber || details.discountPercent ? (
+              <dl className="crm-card flex flex-wrap gap-x-8 gap-y-2 px-4 py-3 text-sm">
+                {details.externalNumber ? <MetaItem label="Serie / nr. factură" value={details.externalNumber} /> : null}
+                {details.discountPercent ? <MetaItem label="Discount" value={`${details.discountPercent}%`} /> : null}
+                {details.notes ? <MetaItem label="Notițe" value={details.notes} /> : null}
+              </dl>
+            ) : null}
 
             {details.canExport ? (
               <div className="flex flex-wrap gap-2">
                 {details.isSale ? (
                   <Link
                     href={`/crm/retururi?nou=1&vanzare=${details.id}`}
-                    className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+                    className={actionCls}
                   >
                     <Undo2 className="size-4" aria-hidden="true" /> Creează retur
                   </Link>
                 ) : null}
                 <a
                   href={`/api/export/document/${details.id}/pdf`}
-                  className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+                  className={actionCls}
                 >
                   <FileText className="size-4" aria-hidden="true" /> PDF intern
                 </a>
                 <a
                   href={`/api/export/invoice/${details.id}`}
-                  className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+                  className={actionCls}
                 >
                   <Download className="size-4" aria-hidden="true" /> Excel intern
                 </a>
                 <Link
                   href={`/crm/istoric?doc=${details.id}`}
-                  className="button-secondary inline-flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+                  className={actionCls}
                 >
                   <History className="size-4" aria-hidden="true" /> Istoric modificări
                 </Link>
               </div>
             ) : null}
+            <p className="text-xs text-(--c-muted)">
+              Scris în sistem pe {details.createdAt}
+              {details.updatedAt !== details.createdAt ? `, modificat ultima dată pe ${details.updatedAt}` : ""}.
+            </p>
           </div>
         </aside>
       </div>
@@ -239,11 +207,14 @@ function DetailsPanel({
   );
 }
 
+const actionCls =
+  "button-secondary inline-flex h-9 items-center gap-2 border border-(--c-line) bg-(--c-surface) px-3.5 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)";
+
 function MetaItem({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-sm text-(--c-muted-2)">{label}</dt>
-      <dd className="mt-0.5 text-(--c-ink)">{value}</dd>
+      <dt className="text-xs text-(--c-muted)">{label}</dt>
+      <dd className="font-medium">{value}</dd>
     </div>
   );
 }

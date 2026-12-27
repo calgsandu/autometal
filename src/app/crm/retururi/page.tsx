@@ -1,18 +1,16 @@
 import { Suspense } from "react";
-import { Coins, Undo2 } from "lucide-react";
 import { getOperationsData, type OperationsData } from "@/lib/operations/queries";
 import { ReturnDialog, type ReturnableSale } from "@/app/operations/return-dialog";
-import { DocumentDetailsButton } from "@/app/operations/document-details";
-import { DocumentRowActions } from "@/app/operations/document-row-actions";
-import { SalePaymentMethodBadge } from "@/app/operations/sale-payment-method-control";
 import { lineDescription } from "@/lib/operations/line-display";
-import { formatDateInputValue } from "@/lib/operations/date-input";
+import { daysUntil } from "@/lib/operations/date-input";
+import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
 import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { DailyMetric, TableCell, TableHead, VehicleSubline, WorkspaceSkeleton } from "../_components/ui";
-import { documentTotalLei, toDocLines, toDocumentDetails } from "../_components/documents-table";
-import { formatDate, formatMoney, formatNumber } from "../_components/format";
+import { BandFigure, BandParts, BandStats, EmptyState, WorkspaceSkeleton } from "../_components/ui";
+import { RecentDocumentsTable, documentTotalLei } from "../_components/documents-table";
+import { countOf, formatDate, formatMoney } from "../_components/format";
+import { paymentTone } from "../_components/payment-parts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -77,14 +75,22 @@ export default async function ReturnsPage() {
 
   return (
     <>
-      <CrmHeader section="retururi" role={appUser.role}>
+      <CrmHeader
+        section="retururi"
+        role={appUser.role}
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-36 rounded-[0.375rem] bg-(--c-surface)" />}>
+            <ReturnsBand operationsPromise={operationsPromise} />
+          </Suspense>
+        }
+      >
         {canModify ? (
           <Suspense fallback={null}>
             <ReturnsHeaderAction operationsPromise={operationsPromise} />
           </Suspense>
         ) : null}
       </CrmHeader>
-      <Suspense fallback={<WorkspaceSkeleton cards={2} rows={5} />}>
+      <Suspense fallback={<WorkspaceSkeleton rows={5} />}>
         <Loader operationsPromise={operationsPromise} canModify={canModify} />
       </Suspense>
     </>
@@ -100,6 +106,43 @@ async function ReturnsHeaderAction({
   return <ReturnDialog sales={buildReturnableSales(operations)} />;
 }
 
+/** Cât s-a dat înapoi clienților și cum: bani din sertar, pe card sau prin bancă. */
+async function ReturnsBand({ operationsPromise }: { operationsPromise: Promise<OperationsData> }) {
+  const { returns, returnsTotalCount, returnsTotalLei } = await operationsPromise;
+  const recent = returns.filter((document) => daysUntil(document.documentDate) > -30);
+  const sum = (rows: typeof recent) => rows.reduce((total, document) => total + documentTotalLei(document), 0);
+  const methods = [...new Set(recent.map((document) => document.paymentMethod))];
+
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <BandFigure
+          label="Dați înapoi clienților în ultimele 30 de zile"
+          value={`${formatMoney(sum(recent))} lei`}
+          note={recent.length > 0 ? `în ${countOf(recent.length, "un retur", "retururi")}` : "niciun retur"}
+        />
+        <BandStats
+          stats={[
+            { label: "De la început", value: countOf(returnsTotalCount, "un retur", "retururi"), hint: `${formatMoney(returnsTotalLei)} lei` },
+          ]}
+        />
+      </div>
+      <BandParts
+        label="Cum s-au dat banii înapoi"
+        parts={methods
+          .map((method) => ({ method, lei: sum(recent.filter((document) => document.paymentMethod === method)) }))
+          .sort((left, right) => right.lei - left.lei)
+          .map(({ method, lei }) => ({
+            label: salePaymentMethodLabel(method),
+            value: `${formatMoney(lei)} lei`,
+            amount: lei,
+            tone: paymentTone(method),
+          }))}
+      />
+    </div>
+  );
+}
+
 async function Loader({
   operationsPromise,
   canModify,
@@ -108,136 +151,17 @@ async function Loader({
   canModify: boolean;
 }) {
   const operations = await operationsPromise;
-  return <ReturnsWorkspace canModify={canModify} operations={operations} />;
-}
-
-function ReturnsWorkspace({
-  canModify,
-  operations,
-}: {
-  canModify: boolean;
-  operations: OperationsData;
-}) {
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      <div className="stat-strip grid sm:grid-cols-2">
-        <DailyMetric
-          icon={Undo2}
-          label="Retururi înregistrate (total)"
-          value={formatNumber(operations.returnsTotalCount)}
-        />
-        <DailyMetric
-          icon={Coins}
-          label="Valoare returnată (total)"
-          value={`${formatMoney(operations.returnsTotalLei)} lei`}
-        />
-      </div>
-      <div className="overflow-hidden crm-card">
-        <div className="overflow-x-auto">
-          <table className="crm-table w-full border-collapse text-left text-sm lg:min-w-[880px]">
-            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
-              <tr>
-                <TableHead>Document</TableHead>
-                <TableHead secondary>Client / Depozit</TableHead>
-                <TableHead>Produse</TableHead>
-                <TableHead align="center" secondary>Restituire</TableHead>
-                <TableHead align="right">Total</TableHead>
-                <TableHead align="right">
-                  <span className="sr-only">Acțiuni</span>
-                </TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              {operations.returns.length > 0 ? (
-                operations.returns.map((document) => (
-                  <tr
-                    key={document.id}
-                    className="motion-table-row border-t border-(--c-line-2) hover:bg-(--c-surface-2)"
-                  >
-                    <TableCell className="whitespace-nowrap">
-                      <span className="block font-semibold">Retur #{document.number}</span>
-                      <span className="block text-xs text-(--c-muted)">
-                        {formatDate(document.documentDate)}
-                      </span>
-                      {document.partner?.name ? (
-                        <span className="mt-0.5 block text-xs font-medium text-(--c-ink-2) lg:hidden">
-                          {document.partner.name}
-                        </span>
-                      ) : null}
-                      {document.notes ? (
-                        <p className="mt-0.5 max-w-56 truncate text-xs font-normal text-(--c-muted)">
-                          {document.notes}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell secondary>
-                      <span className="block font-medium text-(--c-ink)">
-                        {document.partner?.name ?? "Consumator final"}
-                      </span>
-                      <span className="block text-xs text-(--c-muted)">
-                        {document.warehouse.name}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="grid gap-1">
-                        {document.lines.map((line) => (
-                          <span key={line.id}>
-                            {(line.product?.externalCode ?? line.externalCode) ? (
-                              <span className="mr-1.5 font-semibold text-(--c-ink)">
-                                {line.product?.externalCode ?? line.externalCode}
-                              </span>
-                            ) : null}
-                            {lineDescription(line)}
-                            {!line.product ? (
-                              <span className="ml-1.5 rounded bg-(--c-accent-soft) px-1 text-xs font-semibold text-(--c-accent-strong)">
-                                extern
-                              </span>
-                            ) : null}
-                            <span className="tabular-nums text-(--c-muted)"> x{line.quantity}</span>
-                            <VehicleSubline product={line.product} />
-                          </span>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell align="center" secondary>
-                      <SalePaymentMethodBadge value={document.paymentMethod} />
-                    </TableCell>
-                    <TableCell align="right" className="whitespace-nowrap tabular-nums font-semibold">
-                      {formatMoney(documentTotalLei(document))} lei
-                      <span className="block text-xs font-normal text-(--c-muted)">
-                        {formatNumber(document.lines.reduce((sum, line) => sum + line.quantity, 0))} buc.
-                      </span>
-                    </TableCell>
-                    <TableCell align="right">
-                      <div className="flex justify-end gap-1.5">
-                        <DocumentDetailsButton details={toDocumentDetails(document, canModify)} />
-                        {canModify ? (
-                          <DocumentRowActions
-                            id={document.id}
-                            title={`Retur #${document.number}`}
-                            documentDate={formatDateInputValue(document.documentDate)}
-                            documentType={document.type}
-                            notes={document.notes ?? ""}
-                            partnerId={document.partner?.id ?? ""}
-                            partnerName={document.partner?.name ?? ""}
-                            lines={toDocLines(document)}
-                          />
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td className="px-3 py-10 text-center text-(--c-muted)" colSpan={6}>
-                    Nu există retururi încă.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6">
+      <RecentDocumentsTable
+        documents={operations.returns}
+        canModify={canModify}
+        emptyText={
+          <EmptyState title="Niciun retur" part="p45107-1">
+            Când un client aduce o piesă înapoi, alegi vânzarea ei și ce se întoarce. Piesa revine pe stoc, iar banii se scad din ziua de azi.
+          </EmptyState>
+        }
+      />
     </section>
   );
 }

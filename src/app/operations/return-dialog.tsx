@@ -345,7 +345,7 @@ export function ReturnDialog({
               )
             ) : (
               <p className="rounded-xl border border-dashed border-(--c-line-strong) bg-(--c-surface) px-4 py-8 text-center text-sm text-(--c-muted)">
-                Alege vânzarea din listă sau caută după număr/client — apar produsele rămase de returnat.
+                Alege vânzarea din listă sau caută după număr sau client; apar produsele rămase de returnat.
               </p>
             )}
 

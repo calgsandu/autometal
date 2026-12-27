@@ -16,6 +16,7 @@ import { ensureCustomerPartner } from "@/lib/operations/supplier-selection";
 import type { PendingSalePayload } from "@/lib/pending-operations/types";
 import { prisma } from "@/lib/prisma";
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
+import { countOf } from "@/app/crm/_components/format";
 
 const RESTOCK_WAREHOUSE_NAME = "Pavilion 110A";
 
@@ -33,7 +34,7 @@ export function saleRequestSummary(
   payload: PendingSalePayload,
   warehouseName: string,
 ) {
-  return `Cerere vânzare (${payload.lines.length} produse, ${saleTotalLei(payload)} lei, plată ${salePaymentMethodLabel(payload.paymentMethod)}) — ${warehouseName}`;
+  return `Cerere vânzare (${countOf(payload.lines.length, "un produs", "produse")}, ${saleTotalLei(payload)} lei, plată ${salePaymentMethodLabel(payload.paymentMethod)}) — ${warehouseName}`;
 }
 
 export async function validateSaleRequest(
@@ -207,7 +208,7 @@ export async function executeSale(
     action: "CREATE",
     entity: "StockDocument",
     entityId: document.id,
-    summary: `Vânzare #${document.number} creată (${lines.length} produse, ${saleTotalLei(payload)} lei) — ${warehouse.name}`,
+    summary: `Vânzare #${document.number} creată (${countOf(lines.length, "un produs", "produse")}, ${saleTotalLei(payload)} lei) — ${warehouse.name}`,
     details: {
       lines,
       cashRegistered: payload.cashRegistered,
