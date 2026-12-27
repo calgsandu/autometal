@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { groupBySupplier } from "@/lib/operations/reorder";
-import { viberPhone } from "@/app/crm/_components/copy-message";
+import { viberPhone } from "@/lib/phone";
 
 const polcar = { id: "s1", name: "Polcar", phone: "069123456" };
 const groups = groupBySupplier([

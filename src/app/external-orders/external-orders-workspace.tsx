@@ -10,7 +10,8 @@ import {
   OrderStatusControl,
 } from "@/app/external-orders/order-row-actions";
 import { CircleCheck, Phone, Search, TrendingUp, Truck } from "lucide-react";
-import { CopyMessage, telHref } from "@/app/crm/_components/copy-message";
+import { CopyMessage } from "@/app/crm/_components/copy-message";
+import { telHref } from "@/lib/phone";
 import {
   DailyMetric,
   FilterField,

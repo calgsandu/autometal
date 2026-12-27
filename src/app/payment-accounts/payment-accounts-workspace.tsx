@@ -12,7 +12,8 @@ import {
   segmentedCls,
 } from "@/app/crm/_components/ui";
 import { PaymentAccountRowActions } from "@/app/payment-accounts/payment-account-row-actions";
-import { CopyMessage, telHref } from "@/app/crm/_components/copy-message";
+import { CopyMessage } from "@/app/crm/_components/copy-message";
+import { telHref } from "@/lib/phone";
 import type { PaymentAccountsData } from "@/lib/payment-accounts/queries";
 import { vehicleLabel } from "@/lib/catalog/vehicle-label";
 import { formatDateInputValue } from "@/lib/operations/date-input";
