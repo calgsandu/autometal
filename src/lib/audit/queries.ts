@@ -3,7 +3,7 @@ import type { AuditAction } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { pendingSaleCustomerName } from "@/lib/pending-operations/display";
 import { parsePendingOperationPayload } from "@/lib/pending-operations/payload";
-import { vehicleLabel } from "@/lib/catalog/vehicle-label";
+import { vehicleName } from "@/lib/catalog/vehicle-label";
 
 export type AuditSearchParams = {
   /** Filtrează după document (entityId). */
@@ -12,6 +12,8 @@ export type AuditSearchParams = {
   act?: string;
   /** Filtrează după entitate: StockDocument, Product, Partner etc. */
   ent?: string;
+  /** O singură zi din jurnal (YYYY-MM-DD, ora Chișinăului). */
+  zi?: string;
   /** Căutare text în rezumat și utilizator. */
   q?: string;
   /** Pagina curentă (1-indexed). */
@@ -19,22 +21,29 @@ export type AuditSearchParams = {
 };
 
 const ACTIONS = new Set(["CREATE", "UPDATE", "DELETE"]);
-const ENTITIES = new Set([
-  "StockDocument",
-  "Product",
-  "Partner",
-  "PartnerPayment",
-  "PaymentAccount",
-  "ExternalOrder",
-  "PendingOperation",
-  "AppUser",
-  "Warehouse",
-  "Brand",
-  "CarModel",
-  "ProductType",
-  "VehicleFitment",
-]);
+/** Tot ce intră în jurnal, cu numele pe care îl știe omul. */
+export const AUDIT_ENTITIES: Record<string, string> = {
+  StockDocument: "Document de stoc",
+  Product: "Produs",
+  Partner: "Partener",
+  PartnerPayment: "Încasare datorie",
+  PaymentAccount: "Proformă",
+  ExternalOrder: "Comandă la furnizor",
+  PendingOperation: "Cerere de aprobare",
+  AppUser: "Utilizator",
+  TwoFactorCredential: "Autentificare în doi pași",
+  Warehouse: "Depozit",
+  Brand: "Marcă",
+  CarModel: "Model auto",
+  ProductType: "Tip de piesă",
+  VehicleFitment: "Compatibilitate",
+  // Module scoase între timp; intrările lor vechi rămân în jurnal.
+  Expense: "Cheltuială",
+  MoneyMovement: "Mișcare de bani",
+};
 const AUDIT_PAGE_SIZE = 100;
+/** Ziua intrării, după ora Chișinăului. Ca text: o zi scrisă greșit în adresă nu găsește nimic, în loc să dea eroare. */
+const AUDIT_DAY = Prisma.sql`to_char("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Chisinau', 'YYYY-MM-DD')`;
 
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
@@ -50,13 +59,14 @@ function escapeLike(value: string) {
  */
 export async function getAuditData(params: AuditSearchParams = {}) {
   const action = params.act && ACTIONS.has(params.act) ? (params.act as "CREATE" | "UPDATE" | "DELETE") : undefined;
-  const entity = params.ent && ENTITIES.has(params.ent) ? params.ent : undefined;
+  const entity = params.ent && Object.hasOwn(AUDIT_ENTITIES, params.ent) ? params.ent : undefined;
+  const day = params.zi || undefined;
   const q = params.q?.trim() || undefined;
   const requestedPage = Math.max(Number.parseInt(params.page ?? "1", 10) || 1, 1);
 
   const conditions: Prisma.Sql[] = [];
   if (params.doc) conditions.push(Prisma.sql`"entityId" = ${params.doc}`);
-  if (action) conditions.push(Prisma.sql`action = ${action}::"AuditAction"`);
+  if (day) conditions.push(Prisma.sql`${AUDIT_DAY} = ${day}`);
   if (entity) conditions.push(Prisma.sql`entity = ${entity}`);
   if (q) {
     const pattern = `%${escapeLike(q)}%`;
@@ -64,14 +74,24 @@ export async function getAuditData(params: AuditSearchParams = {}) {
       Prisma.sql`(summary ILIKE ${pattern} ESCAPE '\\' OR COALESCE("userName", '') ILIKE ${pattern} ESCAPE '\\' OR COALESCE("userEmail", '') ILIKE ${pattern} ESCAPE '\\')`,
     );
   }
-  const where =
-    conditions.length > 0
-      ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
-      : Prisma.empty;
+  const whereOf = (list: Prisma.Sql[]) => (list.length > 0 ? Prisma.sql`WHERE ${Prisma.join(list, " AND ")}` : Prisma.empty);
+  const where = whereOf(action ? [...conditions, Prisma.sql`action = ${action}::"AuditAction"`] : conditions);
 
-  const countRows = await prisma.$queryRaw<{ cnt: number }[]>`
-    SELECT COUNT(*)::int AS cnt FROM "AuditLog" ${where}`;
-  const total = countRows[0]?.cnt ?? 0;
+  const [countRows, days, restorable] = await Promise.all([
+    prisma.$queryRaw<{ action: AuditAction; cnt: number }[]>`
+      SELECT action::text AS action, COUNT(*)::int AS cnt FROM "AuditLog" ${whereOf(conditions)} GROUP BY 1`,
+    // ponytail: parcurge tot jurnalul; un index pe expresia zilei când trece de sute de mii de rânduri.
+    prisma.$queryRaw<{ day: string; total: number; deleted: number }[]>`
+      SELECT ${AUDIT_DAY} AS day, COUNT(*)::int AS total,
+             COUNT(*) FILTER (WHERE action = 'DELETE')::int AS deleted
+        FROM "AuditLog" GROUP BY 1 ORDER BY 1 DESC LIMIT 28`,
+    prisma.$queryRaw<{ cnt: number }[]>`
+      SELECT COUNT(*)::int AS cnt FROM "AuditLog"
+       WHERE action = 'DELETE' AND entity = 'StockDocument'
+         AND (details -> 'deleted') IS NOT NULL AND details ->> 'restoredDocumentId' IS NULL`,
+  ]);
+  const counts = Object.fromEntries(countRows.map((row) => [row.action, row.cnt])) as Partial<Record<AuditAction, number>>;
+  const total = action ? (counts[action] ?? 0) : countRows.reduce((sum, row) => sum + row.cnt, 0);
   const pageCount = Math.max(Math.ceil(total / AUDIT_PAGE_SIZE), 1);
   const page = Math.min(requestedPage, pageCount);
   const offset = (page - 1) * AUDIT_PAGE_SIZE;
@@ -94,7 +114,13 @@ export async function getAuditData(params: AuditSearchParams = {}) {
     page,
     pageSize: AUDIT_PAGE_SIZE,
     pageCount,
-    filters: { doc: params.doc, act: action, ent: entity, q },
+    /** Câte creări, editări și ștergeri trec de celelalte filtre. */
+    counts,
+    /** Ultimele zile în care s-a lucrat, de la cea mai veche. */
+    days: days.toReversed(),
+    /** Documente șterse care încă se pot aduce înapoi, din tot jurnalul. */
+    restorable: restorable[0]?.cnt ?? 0,
+    filters: { doc: params.doc, act: action, ent: entity, zi: day, q },
   };
 }
 
@@ -256,16 +282,9 @@ export async function getApprovalsData() {
               : null;
             return {
               productId: line.productId,
-              productLabel: product
-                ? [
-                    `${product.externalCode ? `${product.externalCode} · ` : ""}${product.description}`,
-                    vehicleLabel(product.fitment),
-                  ]
-                    .filter(Boolean)
-                    .join(" — ")
-                : line.externalName
-                  ? `${line.externalCode ? `${line.externalCode} · ` : ""}${line.externalName} (extern)`
-                  : "Produs indisponibil",
+              code: product ? product.externalCode : (line.externalCode ?? null),
+              name: product?.description ?? line.externalName ?? "Produs indisponibil",
+              car: vehicleName(product?.fitment),
               quantity: line.quantity,
               unitPriceLei: line.unitPriceLei,
               catalogPriceLei: product?.salePriceLei != null ? Number(product.salePriceLei) : null,
@@ -290,12 +309,9 @@ export async function getApprovalsData() {
         lines:
           account?.lines.map((line) => ({
             productId: line.productId,
-            productLabel: [
-              `${line.productCode ? `${line.productCode} · ` : ""}${line.description}`,
-              vehicleLabel(line.product?.fitment),
-            ]
-              .filter(Boolean)
-              .join(" — "),
+            code: line.productCode,
+            name: line.description,
+            car: vehicleName(line.product?.fitment),
             quantity: line.quantity,
             unitPriceLei: Number(line.unitPriceGross),
             catalogPriceLei:

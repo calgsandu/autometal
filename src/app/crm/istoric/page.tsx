@@ -1,24 +1,28 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { RestoreButton } from "@/app/istoric/restore-button";
 import { AuditDetails } from "@/app/istoric/audit-details";
-import { getAuditData, type AuditData, type AuditRow, type AuditSearchParams } from "@/lib/audit/queries";
+import { AUDIT_ENTITIES, getAuditData, type AuditData, type AuditRow, type AuditSearchParams } from "@/lib/audit/queries";
 import { crmAuditHref, crmSectionHref } from "@/lib/crm/urls";
+import { BarStrip, StripLegend } from "../_components/bar-strip";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import {
+  BandFigure,
+  EmptyState,
+  FilterField,
   FilterReset,
   FilterSubmit,
+  FilterTabs,
   Pagination,
   StatusBadge,
-  TableCell,
-  TableHead,
   WorkspaceSkeleton,
   filterControlCls,
-  type BadgeTone,
+  partToneCls,
+  type PartTone,
 } from "../_components/ui";
-import { dateTimeFormat, formatNumber } from "../_components/format";
+import { CRM_TIME_ZONE, countOf, formatChisinauDay, formatNumber } from "../_components/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,11 +35,19 @@ export default async function AuditPage({
   const appUser = await requireCrmSection("istoric");
   const params = await searchParams;
   const dataPromise = getAuditData(params);
-  const key = [params.doc, params.act, params.ent, params.q, params.page].join(":");
+  const key = [params.doc, params.act, params.ent, params.zi, params.q, params.page].join(":");
 
   return (
     <>
-      <CrmHeader section="istoric" role={appUser.role} />
+      <CrmHeader
+        section="istoric"
+        role={appUser.role}
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-56 rounded-[0.375rem] bg-(--c-surface)" />}>
+            <AuditBand dataPromise={dataPromise} />
+          </Suspense>
+        }
+      />
       <Suspense key={key} fallback={<WorkspaceSkeleton rows={8} />}>
         <Loader dataPromise={dataPromise} />
       </Suspense>
@@ -43,163 +55,147 @@ export default async function AuditPage({
   );
 }
 
-async function Loader({ dataPromise }: { dataPromise: Promise<AuditData> }) {
-  const data = await dataPromise;
-  return <AuditWorkspace data={data} />;
+const ACTIONS: Record<string, { label: string; plural: string; tone: PartTone }> = {
+  CREATE: { label: "Creare", plural: "Creări", tone: "green" },
+  UPDATE: { label: "Editare", plural: "Editări", tone: "blue" },
+  DELETE: { label: "Ștergere", plural: "Ștergeri", tone: "red" },
+};
+
+const dayFormat = new Intl.DateTimeFormat("ro-MD", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+const timeFormat = new Intl.DateTimeFormat("ro-MD", { timeZone: CRM_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+
+/** „joi, 26 noiembrie", iar pentru anii trecuți și anul. */
+function dayTitle(key: string) {
+  const year = key.slice(0, 4);
+  return `${dayFormat.format(new Date(`${key}T00:00:00Z`))}${year === formatChisinauDay().slice(0, 4) ? "" : ` ${year}`}`;
 }
 
-const AUDIT_ACTION_META: Record<string, { label: string; tone: BadgeTone }> = {
-  CREATE: { label: "Creare", tone: "green" },
-  UPDATE: { label: "Editare", tone: "blue" },
-  DELETE: { label: "Ștergere", tone: "red" },
-};
+const changesOf = (count: number) => countOf(count, "o modificare", "modificări");
 
-const AUDIT_ENTITY_LABEL: Record<string, string> = {
-  StockDocument: "Operațiune stoc",
-  Product: "Produs",
-  Partner: "Partener",
-  PartnerPayment: "Încasare datorie",
-  PaymentAccount: "Cont de plată",
-  ExternalOrder: "Comandă externă",
-  PendingOperation: "Cerere aprobare",
-  AppUser: "Utilizator",
-  Warehouse: "Depozit",
-  Brand: "Marcă",
-  CarModel: "Model auto",
-  ProductType: "Tip piesă",
-  VehicleFitment: "Compatibilitate",
-};
-
-function AuditWorkspace({ data }: { data: AuditData }) {
-  const filters: { key: string | undefined; label: string }[] = [
-    { key: undefined, label: "Toate" },
-    { key: "CREATE", label: "Creări" },
-    { key: "UPDATE", label: "Editări" },
-    { key: "DELETE", label: "Ștergeri" },
-  ];
-
-  const hasExtraFilters = Boolean(
-    data.filters.doc || data.filters.act || data.filters.ent || data.filters.q,
+/** Zilele în care s-a lucrat: apeși o bară și rămâi cu ziua ei. Roșul e ce s-a șters. */
+async function AuditBand({ dataPromise }: { dataPromise: Promise<AuditData> }) {
+  const { days, filters, restorable, total } = await dataPromise;
+  const known = filters.zi && /^\d{4}-\d{2}-\d{2}$/.test(filters.zi) && !Number.isNaN(Date.parse(filters.zi));
+  return (
+    <div className="crm-strip-deleted mt-4 grid gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+        <BandFigure
+          label={known ? `Pe ${dayTitle(filters.zi!)}` : "În jurnal"}
+          value={changesOf(total)}
+          note={
+            restorable > 0 ? (
+              <Link href={crmAuditHref({ act: "DELETE", ent: "StockDocument" })} scroll={false} className="underline decoration-(--c-line-strong) underline-offset-4 hover:decoration-current">
+                {countOf(restorable, "un document șters se poate restaura", "documente șterse se pot restaura")}
+              </Link>
+            ) : null
+          }
+        />
+        <StripLegend items={[{ label: "Modificări" }, { label: "Din care ștergeri", part: true }]} />
+      </div>
+      <BarStrip
+        label="Modificări pe zile"
+        format={formatNumber}
+        bars={days.map((day) => ({
+          key: day.day,
+          label: `${day.day.slice(8)}.${day.day.slice(5, 7)}`,
+          value: day.total,
+          part: day.deleted,
+          tip: `${dayTitle(day.day)}: ${changesOf(day.total)}${day.deleted > 0 ? `, ${countOf(day.deleted, "o ștergere", "ștergeri")}` : ""}`,
+          href: crmAuditHref({ zi: day.day === filters.zi ? undefined : day.day, act: filters.act, ent: filters.ent, q: filters.q }),
+          current: day.day === filters.zi,
+        }))}
+      />
+    </div>
   );
+}
+
+async function Loader({ dataPromise }: { dataPromise: Promise<AuditData> }) {
+  const data = await dataPromise;
+  const { filters, counts } = data;
+  const filtered = Boolean(filters.doc || filters.act || filters.ent || filters.zi || filters.q);
   const start = data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
   const end = Math.min(data.page * data.pageSize, data.total);
+  const days = Map.groupBy(data.entries, (entry) => formatChisinauDay(entry.createdAt));
 
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-(--c-line) bg-(--c-surface) p-0.5">
-            {filters.map((filter) => {
-              const active = data.filters.act === filter.key;
-              const href = crmAuditHref({
-                act: filter.key,
-                doc: data.filters.doc,
-                ent: data.filters.ent,
-                q: data.filters.q,
-              });
-              return (
-                <Link
-                  key={filter.label}
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    active ? "bg-(--c-accent) text-white" : "text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
-                  }`}
-                >
-                  {filter.label}
-                </Link>
-              );
-            })}
-          </div>
-          {data.filters.doc ? <StatusBadge tone="blue">Un singur document</StatusBadge> : null}
+    <section className="motion-page grid grid-cols-1 gap-3 p-4 lg:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2">
+          <FilterTabs
+            label="Ce fel de modificare"
+            tabs={[
+              { key: "toate", label: "Toate", href: crmAuditHref({ ...filters, act: undefined }), active: !filters.act },
+              ...Object.entries(ACTIONS).map(([key, action]) => ({
+                key,
+                label: action.plural,
+                tone: action.tone,
+                count: counts[key as keyof typeof counts] ?? 0,
+                href: crmAuditHref({ ...filters, act: key }),
+                active: filters.act === key,
+              })),
+            ]}
+          />
+          {filters.doc ? <StatusBadge tone="blue">Un singur document</StatusBadge> : null}
         </div>
 
         <form action="/crm/istoric" method="get" className="flex flex-wrap items-center gap-2">
-          {data.filters.act ? <input type="hidden" name="act" value={data.filters.act} /> : null}
-          {data.filters.doc ? <input type="hidden" name="doc" value={data.filters.doc} /> : null}
-          <label className="relative w-full sm:w-60">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-(--c-muted-2)"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Caută în jurnal</span>
+          {filters.act ? <input type="hidden" name="act" value={filters.act} /> : null}
+          {filters.doc ? <input type="hidden" name="doc" value={filters.doc} /> : null}
+          {filters.zi ? <input type="hidden" name="zi" value={filters.zi} /> : null}
+          <FilterField icon={<Search />} label="Caută în jurnal" active={Boolean(filters.q)}>
             <input
               type="search"
               name="q"
-              defaultValue={data.filters.q ?? ""}
-              placeholder="Caută acțiune, produs, om..."
-              className={`${filterControlCls} w-full pl-8`}
+              defaultValue={filters.q ?? ""}
+              placeholder="Piesă, document, om"
+              className={`${filterControlCls} w-40 cursor-text sm:w-52`}
             />
-          </label>
-          <select
-            name="ent"
-            aria-label="Tip înregistrare"
-            defaultValue={data.filters.ent ?? ""}
-            className={filterControlCls}
-          >
-            <option value="">Toate tipurile</option>
-            {Object.entries(AUDIT_ENTITY_LABEL).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+          </FilterField>
+          <FilterField icon={<FileText />} label="Ce s-a modificat" active={Boolean(filters.ent)}>
+            <select name="ent" defaultValue={filters.ent ?? ""} className={`${filterControlCls} max-w-44`}>
+              <option value="">Orice</option>
+              {Object.entries(AUDIT_ENTITIES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </FilterField>
           <FilterSubmit label="Filtrează" />
-          {hasExtraFilters ? <FilterReset href={crmSectionHref("istoric")} /> : null}
+          {filtered ? <FilterReset href={crmSectionHref("istoric")} /> : null}
         </form>
       </div>
 
-      <div className="overflow-hidden crm-card">
-        <div className="overflow-x-auto">
-          <table className="crm-table w-full min-w-[820px] border-collapse text-left text-sm">
-            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
-              <tr>
-                <TableHead>Data și ora</TableHead>
-                <TableHead secondary>Utilizator</TableHead>
-                <TableHead>Acțiune</TableHead>
-                <TableHead>Ce s-a întâmplat</TableHead>
-                <TableHead align="right">Detalii</TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              {data.entries.length > 0 ? (
-                data.entries.map((entry) => <AuditRowView key={entry.id} entry={entry} />)
-              ) : (
-                <tr>
-                  <td className="px-3 py-12 text-center text-(--c-muted)" colSpan={5}>
-                    Nu există intrări în jurnal pentru filtrele curente.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      {data.entries.length === 0 ? (
+        <div className="crm-card">
+          <EmptyState title={filtered ? "Nicio modificare găsită" : "Jurnalul e gol"} part="p45113-1">
+            {filtered
+              ? "Nimic din jurnal nu trece de filtrele astea. Scoate ziua sau tipul și caută din nou."
+              : "Fiecare creare, editare și ștergere se scrie aici singură, cu ora și omul care a făcut-o."}
+          </EmptyState>
         </div>
-        <div className="border-t border-(--c-line) px-4 py-3">
-          <Pagination
-            page={data.page}
-            pageCount={data.pageCount}
-            hrefFor={(target) =>
-              crmAuditHref({
-                act: data.filters.act,
-                doc: data.filters.doc,
-                ent: data.filters.ent,
-                q: data.filters.q,
-                page: target,
-              })
-            }
-            summary={`${start}–${end} din ${formatNumber(data.total)} intrări`}
-          />
-        </div>
-      </div>
+      ) : null}
+      {[...days].map(([key, entries]) => (
+        <section key={key} className="overflow-hidden crm-card">
+          <h2 className="border-b border-(--c-line-2) px-4 py-2 font-semibold first-letter:uppercase">{dayTitle(key)}</h2>
+          <ol className="crm-log py-1.5 text-sm">
+            {entries.map((entry) => <Entry key={entry.id} entry={entry} />)}
+          </ol>
+        </section>
+      ))}
+
+      <Pagination
+        page={data.page}
+        pageCount={data.pageCount}
+        hrefFor={(target) => crmAuditHref({ ...filters, page: target })}
+        summary={data.total > data.pageSize ? `${start}–${end} din ${formatNumber(data.total)}` : null}
+      />
     </section>
   );
 }
 
-function AuditRowView({ entry }: { entry: AuditRow }) {
-  const meta = AUDIT_ACTION_META[entry.action] ?? {
-    label: entry.action,
-    tone: "gray" as const,
-  };
+function Entry({ entry }: { entry: AuditRow }) {
+  const action = ACTIONS[entry.action];
   const canRestore =
     entry.action === "DELETE" &&
     entry.entity === "StockDocument" &&
@@ -207,37 +203,26 @@ function AuditRowView({ entry }: { entry: AuditRow }) {
     !entry.restoredDocumentId;
 
   return (
-    <tr className="motion-table-row border-t border-(--c-line-2) align-top hover:bg-(--c-surface-2)">
-      <TableCell className="whitespace-nowrap tabular-nums text-(--c-muted)">
-        {dateTimeFormat.format(entry.createdAt)}
-      </TableCell>
-      <TableCell secondary>
-        <p className="font-medium">{entry.userName || entry.userEmail || "—"}</p>
-        {entry.userName && entry.userEmail ? (
-          <p className="mt-0.5 text-xs text-(--c-muted-2)">{entry.userEmail}</p>
-        ) : null}
-      </TableCell>
-      <TableCell>
-        <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
-        <p className="mt-1 text-xs text-(--c-muted-2)">
-          {AUDIT_ENTITY_LABEL[entry.entity] ?? entry.entity}
-        </p>
-      </TableCell>
-      <TableCell>{entry.summary}</TableCell>
-      <TableCell align="right">
-        <div className="flex flex-col items-end gap-2">
-          {canRestore ? <RestoreButton auditId={entry.id} title={entry.summary} /> : null}
-          {entry.restoredDocumentId ? (
-            <StatusBadge tone="green">Restaurat</StatusBadge>
-          ) : null}
-          {entry.hasDetails ? (
-            <AuditDetails id={entry.id} />
-          ) : (
-            <span className="text-xs text-(--c-muted-2)">—</span>
-          )}
+    <li className="grid grid-cols-[2.75rem_0.625rem_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-1.5">
+      <time dateTime={entry.createdAt.toISOString()} className="tabular-nums text-(--c-muted)">{timeFormat.format(entry.createdAt)}</time>
+      <span className={`crm-log-dot ${partToneCls[action.tone]}`} aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="text-pretty font-medium">{entry.summary}</p>
+        <div className="flex flex-wrap gap-x-3 text-(--c-muted)">
+          <p>
+            {action.label.toLowerCase()} {(AUDIT_ENTITIES[entry.entity] ?? "Altă înregistrare").toLowerCase()},{" "}
+            <span title={entry.userEmail ?? undefined}>{entry.userName || entry.userEmail || "automat"}</span>
+          </p>
+          {entry.hasDetails ? <AuditDetails id={entry.id} /> : null}
         </div>
-      </TableCell>
-    </tr>
+      </div>
+      {canRestore ? (
+        <RestoreButton auditId={entry.id} title={entry.summary} />
+      ) : entry.restoredDocumentId ? (
+        <StatusBadge tone="green">Restaurat</StatusBadge>
+      ) : (
+        <span />
+      )}
+    </li>
   );
 }
-

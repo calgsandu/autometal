@@ -15,7 +15,7 @@ export function AuditDetails({ id }: { id: string }) {
 
   return (
     <details
-      className="text-left"
+      className="open:basis-full"
       onToggle={(event) => {
         if (!event.currentTarget.open || sections || pending) return;
         startTransition(async () => {
@@ -28,10 +28,10 @@ export function AuditDetails({ id }: { id: string }) {
         });
       }}
     >
-      <summary className="cursor-pointer whitespace-nowrap text-right text-xs font-semibold text-(--c-ink) underline decoration-(--c-accent) underline-offset-4">
+      <summary className="w-fit cursor-pointer whitespace-nowrap font-medium text-(--c-accent-strong) underline-offset-4 hover:underline">
         Vezi detalii
       </summary>
-      <div className="mt-2 max-h-80 w-[min(36rem,80vw)] overflow-auto rounded-md border border-(--c-line) bg-(--c-surface-2) px-3 py-2 text-xs text-(--c-ink-2)">
+      <div className="mt-2 max-h-80 max-w-[44rem] overflow-auto rounded-[0.375rem] border border-(--c-line) bg-(--c-surface-2) px-3 py-2 text-(--c-ink-2)">
         {error ?? (sections ? <Sections sections={sections} /> : "Se încarcă…")}
       </div>
     </details>

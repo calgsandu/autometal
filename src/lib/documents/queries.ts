@@ -35,12 +35,11 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
   const where: Prisma.StockDocumentWhereInput = {};
   const q = params.q?.trim() ?? "";
   const dtype = params.dtype && TYPES.has(params.dtype) ? (params.dtype as StockDocumentType) : undefined;
-  if (dtype) where.type = dtype;
   if (params.wh) where.warehouseId = params.wh;
   if (params.partner) where.partnerId = params.partner;
   if (params.pay === "NONE") {
     where.paymentMethod = null;
-    if (!dtype) where.type = "SALE";
+    where.type = "SALE";
   } else if (params.pay && PAY_METHODS.has(params.pay)) {
     where.paymentMethod = params.pay as SalePaymentMethod;
   }
@@ -78,13 +77,16 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
 
   const pageRaw = Number(params.dpage ?? 1);
   const requestedPage = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
-  const total = await prisma.stockDocument.count({ where });
+  // Câte sunt din fiecare tip, după celelalte filtre: numerele de pe taburi.
+  const byType = await prisma.stockDocument.groupBy({ by: ["type"], where, _count: true });
+  const counts = Object.fromEntries(byType.map((row) => [row.type, row._count])) as Partial<Record<StockDocumentType, number>>;
+  const total = dtype ? (counts[dtype] ?? 0) : byType.reduce((sum, row) => sum + row._count, 0);
   const pageCount = Math.max(Math.ceil(total / PAGE_SIZE), 1);
   const page = Math.min(requestedPage, pageCount);
 
-  const [documents, partners, warehouses] = await Promise.all([
+  const [documents, months, partners, warehouses] = await Promise.all([
     prisma.stockDocument.findMany({
-      where,
+      where: dtype ? { AND: [where, { type: dtype }] } : where,
       orderBy: [{ documentDate: "desc" }, { number: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -97,6 +99,7 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
           include: {
             product: {
               select: {
+                id: true,
                 description: true,
                 externalCode: true,
                 fitment: {
@@ -113,6 +116,9 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
         },
       },
     }),
+    prisma.$queryRaw<{ month: string; count: number }[]>`
+      SELECT to_char("documentDate" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Chisinau', 'YYYY-MM') AS month, COUNT(*)::int AS count
+        FROM "StockDocument" GROUP BY 1 ORDER BY 1 DESC LIMIT 12`,
     prisma.partner.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, kind: true },
@@ -126,6 +132,9 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
 
   return {
     documents,
+    counts,
+    /** Ultimele luni cu documente, de la cea mai veche. */
+    months: months.toReversed(),
     total,
     page,
     pageSize: PAGE_SIZE,

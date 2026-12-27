@@ -13,6 +13,7 @@ import {
   reconcileSaleRestockTasks,
 } from "@/lib/operations/restock";
 import type { SalePaymentMethod, StockDocumentType } from "@/generated/prisma/enums";
+import { countOf } from "@/app/crm/_components/format";
 
 export type RestoreActionState = { ok: boolean; message: string };
 
@@ -384,7 +385,7 @@ export async function restoreDocumentAction(
         action: "CREATE",
         entity: "StockDocument",
         entityId: document.id,
-        summary: `Document restaurat din jurnal: #${number} (original #${snapshot.number}, ${snapshot.lines.length} produse)`,
+        summary: `Document restaurat din jurnal: #${number} (original #${snapshot.number}, ${countOf(snapshot.lines.length, "un produs", "produse")})`,
         details: { restoredFromAuditId: entry.id },
       });
 
