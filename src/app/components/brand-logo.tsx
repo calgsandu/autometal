@@ -32,13 +32,3 @@ export function brandLabel(name: string) {
     .toLocaleLowerCase("ro")
     .replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, letter: string) => sep + letter.toLocaleUpperCase("ro"));
 }
-
-/** Logo + numele mărcii, pe un rând. */
-export function BrandName({ name, className = "" }: { name: string; className?: string }) {
-  return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <BrandLogo name={name} />
-      {brandLabel(name)}
-    </span>
-  );
-}

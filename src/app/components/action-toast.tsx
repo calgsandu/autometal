@@ -43,43 +43,47 @@ export function Toaster() {
 export function useActionToast(
   state: ActionToastState,
   options?: {
-    /** Dat = trimiterea n-a ajuns la server; notificarea primește „Reîncearcă". */
-    onRetry?: () => void;
     /** false = succesul are deja alt semnal pe ecran (panou, parolă afișată). */
     success?: boolean;
   },
 ) {
   const seen = useRef(state);
-  // Handlerul de reîncercare se schimbă la fiecare randare; notificarea
-  // trebuie să-l apeleze pe cel curent, nu pe cel prins la montare.
-  const retryRef = useRef(options?.onRetry);
-  useEffect(() => {
-    retryRef.current = options?.onRetry;
-  });
   const withSuccess = options?.success ?? true;
 
   useEffect(() => {
     if (state === seen.current) return;
     seen.current = state;
-    if (!state.message) return;
-
-    if (state.warning) {
-      toast.warning(state.message);
-      return;
-    }
-
-    if (state.ok) {
-      if (withSuccess) toast.success(state.message);
-      return;
-    }
-
-    toast.error(state.message, {
-      duration: Infinity,
-      action: retryRef.current
-        ? { label: "Reîncearcă", onClick: () => retryRef.current?.() }
-        : undefined,
-    });
+    if (state.ok && !state.warning && !withSuccess) return;
+    showToast(state);
   }, [state, withSuccess]);
+}
+
+/** `onRetry` = trimiterea n-a ajuns la server; notificarea primește „Reîncearcă". */
+export function showToast(state: ActionToastState, onRetry?: () => void) {
+  if (!state.message) return;
+  if (state.warning) toast.warning(state.message);
+  else if (state.ok) toast.success(state.message);
+  else toast.error(state.message, { duration: Infinity, action: onRetry && { label: "Reîncearcă", onClick: onRetry } });
+}
+
+/**
+ * Acțiunea unui rând: ștergere, aprobare, trecere în altă etapă. Mesajul pleacă
+ * din acțiune, nu dintr-un efect al rândului: la reușită pagina vine înapoi fără
+ * rândul acela, deci efectul nu mai apuca să ruleze și ștergerea nu spunea nimic.
+ */
+export function rowAction<S extends ActionToastState>(
+  action: (previous: S, formData: FormData) => Promise<S>,
+  onSuccess?: () => void,
+) {
+  return async (formData: FormData) => {
+    try {
+      const state = await action({ ok: false, message: "" } as S, formData);
+      showToast(state);
+      if (state.ok) onSuccess?.();
+    } catch {
+      showToast({ ok: false, message: "Serverul n-a răspuns. Încearcă din nou." });
+    }
+  };
 }
 
 export { toast };

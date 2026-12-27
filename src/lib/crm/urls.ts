@@ -101,6 +101,7 @@ export function crmInventoryHref(values: {
 
 export function crmAuditHref(values: {
   act?: string;
+  zi?: string;
   doc?: string;
   ent?: string;
   q?: string;
@@ -108,6 +109,7 @@ export function crmAuditHref(values: {
 }) {
   return crmHref("istoric", {
     act: values.act,
+    zi: values.zi,
     doc: values.doc,
     ent: values.ent,
     q: values.q,

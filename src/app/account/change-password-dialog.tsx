@@ -51,6 +51,9 @@ function PasswordDrawer({ onClose }: { onClose: () => void }) {
         <button className="absolute inset-0 cursor-default" type="button" aria-label="Închide" onClick={onClose} />
         <aside
           ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Schimbă parola"
           className={modalPanelClassName("md")}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
@@ -75,7 +78,6 @@ function PasswordDrawer({ onClose }: { onClose: () => void }) {
                 <PasswordInput name="confirmPassword" label="Confirmă parola nouă" autoComplete="new-password" />
               </div>
               <div className="flex justify-end gap-2 border-t border-(--c-line) pt-5">
-                <CloseIconButton label="Anulează" onClick={onClose} />
                 <PasswordSubmit />
               </div>
             </form>

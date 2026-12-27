@@ -5,5 +5,5 @@ import { WorkspaceSkeleton } from "./_components/ui";
  * `/crm` și orice secțiune nouă cădeau altfel pe un ecran gol.
  */
 export default function Loading() {
-  return <WorkspaceSkeleton filters={4} rows={8} />;
+  return <WorkspaceSkeleton band filters={4} rows={8} />;
 }

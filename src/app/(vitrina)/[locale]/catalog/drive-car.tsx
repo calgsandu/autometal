@@ -11,6 +11,7 @@ export function DriveCar({
   body = vehicle.id,
   className = "",
   eager = false,
+  sizes = "(min-width: 768px) 54vw, 96vw",
 }: {
   vehicle: Pick<Vehicle, "id" | "height" | "rims">;
   /** Altă caroserie pe aceleași roți, de pildă cea reparată. */
@@ -18,6 +19,8 @@ export function DriveCar({
   className?: string;
   /** Mașina din primul ecran; cea din subsol se încarcă abia când ajungi la ea. */
   eager?: boolean;
+  /** Cât de lată apare; duba mică din CRM n-are nevoie de poza mare. */
+  sizes?: string;
 }) {
   const loading = eager ? "eager" : "lazy";
   const turn = (360 * 1000) / (2 * Math.PI * vehicle.rims[0].r * 1.6);
@@ -28,7 +31,7 @@ export function DriveCar({
       style={{ aspectRatio: `1000 / ${vehicle.height}`, "--tura": `${turn.toFixed(0)}deg` } as CSSProperties}
     >
       <div className="v-shadow" />
-      <Image src={`/vitrina/masini/${body}.webp`} alt="" fill sizes="(min-width: 768px) 54vw, 96vw" loading={loading} />
+      <Image src={`/vitrina/masini/${body}.webp`} alt="" fill sizes={sizes} loading={loading} />
       {vehicle.rims.map((rim, index) => (
         <span
           key={rim.x}

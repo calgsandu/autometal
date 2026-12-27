@@ -90,7 +90,7 @@ export function LoginForm() {
         <GoogleIcon />
         {googleLoading ? "Se deschide Google..." : "Intră cu Google"}
       </button>
-      <p className="mt-4 text-sm leading-relaxed text-(--c-muted)">
+      <p className="mt-4 text-pretty text-sm leading-relaxed text-(--c-muted)">
         Google merge doar pentru conturile deja aprobate. Unul nou îl face administratorul.
       </p>
     </AuthShell>

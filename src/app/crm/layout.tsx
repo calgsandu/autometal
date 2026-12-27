@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getReorderList } from "@/lib/operations/reorder";
 import { canReviewOperations, canViewSection, canWriteCatalog } from "@/lib/roles";
 import { StickerTray } from "@/app/catalog/sticker-tray";
-import { CrmChrome, TopBar } from "./_components/chrome";
+import { CrmChrome, SectionTabs, TopBar } from "./_components/chrome";
 import { EntrySkeleton } from "./_components/entry-skeleton";
 
 export const metadata: Metadata = {
@@ -43,7 +43,9 @@ async function CrmShell({
   const [aprobari, deAdus, proforme, deComandat, comenziSosite] = await Promise.all([
     canReviewOperations(role) ? getPendingApprovalCount() : 0,
     canViewSection(role, "de-adus")
-      ? prisma.restockTask.count({ where: { status: "PENDING", warehouse: { name: "Pavilion 110A" } } })
+      ? prisma.restockTask
+          .groupBy({ by: ["productId"], where: { status: "PENDING", warehouse: { name: "Pavilion 110A" } } })
+          .then((products) => products.length)
       : 0,
     canViewSection(role, "conturi-plata")
       ? prisma.paymentAccount.count({ where: { status: "ISSUED", paidAt: null } })
@@ -71,13 +73,12 @@ async function CrmShell({
       }}
     >
       <main data-theme={theme} className="crm-main min-h-[100dvh] bg-(--c-bg)">
-        {/* Bara de sus stă pe același fundal ca pagina; fără blur: un
-            `backdrop-filter` ar prinde drawerele `fixed` din ea. */}
-        <header className="sticky top-0 z-40 border-b border-(--c-line) bg-(--c-bg) lg:border-b-0">
-          <div>
-            <TopBar role={appUser.role} userName={appUser.name} userEmail={appUser.email} />
-          </div>
+        {/* Bara rămâne sus la derulare; secțiunile grupului și antetul paginii
+            continuă aceeași bandă albastră și pleacă odată cu pagina. */}
+        <header className="crm-band sticky top-0 z-40">
+          <TopBar role={appUser.role} userName={appUser.name} userEmail={appUser.email} />
         </header>
+        <SectionTabs role={appUser.role} />
         <section className="min-w-0 pb-8">
           {children}
           {/* Lista de stickere e a întregului CRM: se umple din orice pagină. */}

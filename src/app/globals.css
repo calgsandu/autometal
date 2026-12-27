@@ -1,20 +1,11 @@
 @import "tailwindcss";
-@import "@neondatabase/auth/ui/tailwind";
 
 :root {
-  --background: #f6f6f4;
-  --foreground: #1b1a17;
-  --accent: #2e90fa;
-  /*
-   * UI-ul Neon Auth aplică `* { border-color: var(--neon-border) }` NELAYERIZAT,
-   * iar CSS-ul nelayerizat bate orice `@layer utilities` — deci clasele
-   * `border-[#...]` ale aplicației nu se aplicau, iar bordurile ieșeau alb 10%:
-   * invizibile pe fundal alb (inputurile din liniile de document nu se vedeau).
-   * `--neon-border` citește `--border`, așa că îi dăm aici hairline-ul aplicației.
-   * Nu se poate importa vendorul într-un layer — foaia lui conține `@source`.
-   */
-  --border: #e8e7e3;
-  --ring: #2e90fa;
+  --background: #e9edf2;
+  --foreground: #131a26;
+  --accent: #1c49c8;
+  /* Raza colțurilor (`rounded-md`, `rounded-lg`…); vitrina o are mai mică. */
+  --corner: 0.375rem;
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --duration-fast: 170ms;
@@ -32,78 +23,658 @@
  * deschise stau pe :root (și componentele comune cu vitrina le văd), cele
  * închise doar pe paginile CRM-ului.
  */
-:root {
-  --c-bg: #efeeea;
+:root,
+.crm-paper {
+  --c-bg: #e9edf2;
   --c-surface: #ffffff;
-  --c-surface-2: #faf9f7;
-  --c-hover: #f3f2ef;
-  --c-line-2: #eeede9;
-  --c-line: #e6e4df;
-  --c-line-strong: #d6d3d1;
-  --c-ink: #1a1917;
-  --c-ink-2: #44403c;
-  --c-muted: #57534e;
-  --c-muted-2: #78716c;
-  --c-faint: #a8a29e;
-  --c-accent: #2563eb;
-  --c-accent-hover: #1d4ed8;
-  --c-accent-strong: #1d4ed8;
-  --c-accent-soft: #eff6ff;
-  --c-accent-line: #bfdbfe;
-  --c-red: #b91c1c;
-  --c-red-soft: #fef2f2;
-  --c-red-line: #fecaca;
-  --c-green: #166534;
-  --c-green-soft: #f0fdf4;
-  --c-green-line: #bbf7d0;
-  --c-amber: #92400e;
-  --c-amber-soft: #fffbeb;
-  --c-amber-line: #fde68a;
-  /* Blocul cu cifra mare: negru pe deschis, gri-cărbune pe închis. */
-  --c-hero: #1a1917;
-  --c-chart-soft: #8ec5fc;
+  --c-surface-2: #f5f7fa;
+  --c-hover: #eef2f6;
+  --c-line-2: #e7ebf0;
+  --c-line: #d9dfe7;
+  --c-line-strong: #b4bfcc;
+  --c-ink: #131a26;
+  --c-ink-2: #2a3346;
+  --c-muted: #4a5565;
+  --c-muted-2: #566173;
+  --c-faint: #5f6b7c;
+  --c-accent: #1c49c8;
+  --c-accent-hover: #153a9f;
+  --c-accent-strong: #153a9f;
+  --c-accent-soft: #e8eefc;
+  --c-accent-line: #b9c9f3;
+  --c-red: #b3261e;
+  --c-red-soft: #fdecea;
+  --c-red-line: #f4c4bf;
+  --c-green: #17633a;
+  --c-green-soft: #e6f4eb;
+  --c-green-line: #b5dcc3;
+  --c-amber: #8a4b00;
+  --c-amber-soft: #fdf1da;
+  --c-amber-line: #f1d29a;
+  /* Banda de sus: albastrul închis al vitrinei, cu lumina de studio din dreapta. */
+  --c-hero: #0c1c45;
+  --c-hero-mid: #18346f;
+  --c-hero-glow: #2c509e;
+  --c-chart-soft: #9db4ee;
 }
 
-:root:has(.crm-main[data-theme="dark"]) {
+:root:has(.crm-main[data-theme="dark"]),
+:root:has(.crm-main[data-theme="dark"]) .crm-paper {
   color-scheme: dark;
-  --c-bg: #121211;
-  --c-surface: #1b1a18;
-  --c-surface-2: #201f1d;
-  --c-hover: #282724;
-  --c-line-2: #262523;
-  --c-line: #302e2b;
-  --c-line-strong: #44413c;
-  --c-ink: #f2f1ee;
-  --c-ink-2: #d9d6d0;
-  --c-muted: #b3aea6;
-  --c-muted-2: #908b83;
-  --c-faint: #6c675f;
-  --c-accent: #3b82f6;
-  --c-accent-hover: #2563eb;
-  --c-accent-strong: #93b4fb;
-  --c-accent-soft: #172036;
-  --c-accent-line: #2a3c63;
-  --c-red: #f87171;
-  --c-red-soft: #2b1716;
-  --c-red-line: #5a2925;
-  --c-green: #4ade80;
-  --c-green-soft: #12241a;
-  --c-green-line: #1f4a2c;
-  --c-amber: #fbbf24;
-  --c-amber-soft: #2a2211;
-  --c-amber-line: #5a4613;
-  --c-hero: #23221f;
-  --c-chart-soft: #2f5ea8;
+  --c-bg: #0a1020;
+  --c-surface: #121a2e;
+  --c-surface-2: #172138;
+  --c-hover: #1d2943;
+  --c-line-2: #1d2841;
+  --c-line: #26334f;
+  --c-line-strong: #3b4b6d;
+  --c-ink: #eef2fb;
+  --c-ink-2: #d4dced;
+  --c-muted: #a9b5cd;
+  --c-muted-2: #97a4bf;
+  --c-faint: #8896b3;
+  --c-accent: #3b6cf0;
+  --c-accent-hover: #2f5cd6;
+  --c-accent-strong: #a9c0ff;
+  --c-accent-soft: #1a2a52;
+  --c-accent-line: #2f4680;
+  --c-red: #ff958b;
+  --c-red-soft: #36191b;
+  --c-red-line: #6a2c2c;
+  --c-green: #6fd69a;
+  --c-green-soft: #12301f;
+  --c-green-line: #235638;
+  --c-amber: #f5c265;
+  --c-amber-soft: #33270f;
+  --c-amber-line: #5f4919;
+  --c-hero: #0d1838;
+  --c-hero-mid: #132650;
+  --c-hero-glow: #1f3a78;
+  --c-chart-soft: #35508f;
 }
 
-/* Fișele pastel rămân deschise și pe tema închisă: în ele textul e închis. */
-.crm-on-light {
-  --c-ink: #1a1917;
-  --c-ink-2: #44403c;
-  --c-muted: #57534e;
-  --c-muted-2: #78716c;
-  --c-surface: #ffffff;
+/*
+ * Banda de sus a CRM-ului: bara, secțiunile și antetul paginii stau pe albastrul
+ * închis al vitrinei. Culorile comune se rescriu doar în ea, deci butoanele,
+ * câmpurile și textele puse acolo se potrivesc singure, pe ambele teme. Ce se
+ * deschide din ea (meniul de telefon, căutarea) poartă `.crm-paper` și revine la
+ * culorile paginii.
+ */
+.crm-band {
+  --c-surface: rgb(255 255 255 / 0.1);
+  --c-surface-2: rgb(255 255 255 / 0.06);
+  --c-hover: rgb(255 255 255 / 0.17);
+  --c-line-2: rgb(255 255 255 / 0.12);
+  --c-line: rgb(255 255 255 / 0.22);
+  --c-line-strong: rgb(255 255 255 / 0.45);
+  --c-ink: #ffffff;
+  --c-ink-2: #e4ebfa;
+  --c-muted: #c3cfea;
+  --c-muted-2: #c3cfea;
+  --c-faint: #b7c5e6;
+  --c-accent-soft: rgb(255 255 255 / 0.16);
+  --c-accent-strong: #ffffff;
+  --c-accent-line: rgb(255 255 255 / 0.5);
+  --c-tab: #ffffff;
+  color-scheme: dark;
+  background: var(--c-hero);
   color: var(--c-ink);
+}
+
+.crm-head {
+  background: radial-gradient(64% 150% at 84% 108%, var(--c-hero-glow) 0%, var(--c-hero-mid) 46%, var(--c-hero) 100%);
+}
+
+.crm-band .button-primary {
+  background: #ffffff;
+  color: #0c1c45;
+}
+
+.crm-band .button-primary:hover:not(:disabled) {
+  background: #dfe7fb;
+}
+
+.crm-band :focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.crm-paper {
+  color-scheme: light;
+  color: var(--c-ink);
+}
+
+.crm-paper :focus-visible {
+  outline-color: var(--c-accent);
+}
+
+/* Drumul zilei, pe pagina Azi (vezi `day-road.tsx`): bucățile de drum sunt vânzările,
+   duba stă pe ele. Fotografiile privesc spre stânga, iar aici ziua merge spre dreapta. */
+.crm-road {
+  --van: 8.75rem;
+  position: relative;
+  margin-top: 1rem;
+  padding-top: 4.75rem;
+}
+
+.crm-road-van {
+  position: absolute;
+  bottom: 0.625rem;
+  width: var(--van);
+  /* Poza are puțin aer în fața botului. */
+  transform: translateX(-96%) scaleX(-1);
+}
+
+.crm-road .v-shadow {
+  filter: blur(3px);
+}
+
+.crm-road .v-drive {
+  --drum: 0.6;
+  animation-duration: 900ms;
+}
+
+.crm-road .v-rim {
+  animation-duration: 900ms;
+}
+
+.crm-road-lane {
+  display: flex;
+  height: 0.625rem;
+  gap: 2px;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.34) 0 0.875rem, transparent 0.875rem 1.75rem) 0 50% / 100% 2px no-repeat,
+    rgb(255 255 255 / 0.1);
+}
+
+.crm-road-lane > li {
+  position: relative;
+  min-width: 4px;
+}
+
+.crm-road-lane > li:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+/* Zona de atins e mai mare decât dunga. */
+.crm-road-lane > li::before {
+  position: absolute;
+  inset: -0.75rem 0;
+  content: "";
+}
+
+.crm-road .crm-tip {
+  top: 1.125rem;
+  bottom: auto;
+}
+
+/* Explicația unei bare sau a unei bucăți de drum: apare sub maus, e mereu în pagină
+   pentru cititoarele de ecran. */
+.crm-tip {
+  position: absolute;
+  z-index: 10;
+  bottom: 100%;
+  left: 0;
+  border-radius: 0.25rem;
+  background: #ffffff;
+  padding: 0.25rem 0.5rem;
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.5);
+  color: #131a26;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 125ms ease;
+}
+
+[data-end] > .crm-tip,
+[data-end] > * > .crm-tip {
+  right: 0;
+  left: auto;
+}
+
+li:hover > .crm-tip,
+li:hover > * > .crm-tip,
+li > :focus-visible > .crm-tip {
+  opacity: 1;
+}
+
+/* Etapele unei comenzi: fiecare arată spre următoarea. Albastre sunt cele la care
+   avem noi de făcut ceva, gri cele la care așteptăm clientul sau furnizorul. */
+.crm-stage {
+  --varf: 0.75rem;
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--c-line);
+  padding: 0.375rem 1.25rem 0.375rem 1.375rem;
+  color: var(--c-ink-2);
+  clip-path: polygon(0 0, calc(100% - var(--varf)) 0, 100% 50%, calc(100% - var(--varf)) 100%, 0 100%, var(--varf) 50%);
+}
+
+.crm-stage[data-ours] {
+  background: var(--c-accent);
+  color: #ffffff;
+}
+
+/* Pașii unui cont de plată: emis, achitat, predat. Linia se umple cât s-a făcut. */
+.crm-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.crm-steps > li {
+  position: relative;
+  padding-top: 1.125rem;
+  padding-right: 0.5rem;
+  line-height: 1.3;
+}
+
+.crm-steps > li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--c-line-strong);
+  border-radius: 999px;
+  content: "";
+}
+
+.crm-steps > li:not(:last-child)::after {
+  position: absolute;
+  top: calc(0.375rem - 1px);
+  right: 0.25rem;
+  left: 1rem;
+  height: 2px;
+  background: var(--c-line);
+  content: "";
+}
+
+.crm-steps > [data-state="done"]::before {
+  border-color: var(--c-green);
+  background: var(--c-green);
+}
+
+.crm-steps > [data-state="done"]:has(+ [data-state="done"])::after {
+  background: var(--c-green);
+}
+
+.crm-steps > [data-state="next"]::before {
+  border-color: var(--c-accent);
+}
+
+.crm-steps > [data-state="late"]::before {
+  border-color: var(--c-red);
+  background: var(--c-red);
+}
+
+/* Raftul din depozit, topit în albastrul benzii; spre stânga dispare, ca titlul să se citească. */
+.crm-shelves {
+  z-index: -1;
+  object-fit: cover;
+  object-position: 50% 42%;
+  opacity: 0.34;
+  mask-image: linear-gradient(90deg, transparent 12%, #000 62%);
+  mix-blend-mode: luminosity;
+}
+
+/* Piesele unui document, pe câte coloane încap, ca pe o foaie de livrare. */
+.crm-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--col, 27rem)), 1fr));
+  margin-bottom: -1px;
+  border-top: 1px solid var(--c-line-2);
+}
+
+.crm-parts > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem 1rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--c-line-2);
+}
+
+.crm-parts > li > :first-child {
+  flex: 1 1 13rem;
+}
+
+/* Mașina aleasă intră în bandă dinspre spatele ei, ca atunci când trage la ghișeu. */
+.crm-car {
+  animation: crm-car-in 420ms var(--ease-out-soft) both;
+}
+
+@keyframes crm-car-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--din, 0));
+  }
+}
+
+/* Butoanele rândului stau stinse până ajungi pe el: o sută de coșuri roșii ar striga degeaba. */
+@media (hover: hover) {
+  .crm-quiet :is(tr, li):not(:hover, :focus-within) .crm-acts :is(button, label, a) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--c-muted-2);
+    box-shadow: none;
+  }
+}
+
+/* Anii unei generații pe o axă comună: de la --de la --la, din 60 de ani (1970–2030).
+   Liniile subțiri sunt deceniile. */
+.crm-years {
+  position: relative;
+  display: block;
+  height: 1.75rem;
+  background: repeating-linear-gradient(to right, var(--c-line-2) 0 1px, transparent 1px calc(100% / 6));
+}
+
+.crm-years > i {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: calc((var(--de) - 1970) / 60 * 100%);
+  width: calc((var(--la) - var(--de) + 1) / 60 * 100%);
+  height: 8px;
+  border-radius: 4px;
+  background: var(--c-chart, var(--c-accent));
+}
+
+/* Încă se fabrică: bara nu se termină, se stinge. */
+.crm-years > i[data-open] {
+  border-radius: 4px 0 0 4px;
+  mask-image: linear-gradient(to right, #000 60%, transparent);
+}
+
+/* Deceniile, scrise o dată în capul mărcii, pe aceeași axă. */
+.crm-years-scale {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  color: var(--c-muted);
+  font-size: 0.75rem;
+}
+
+/* Generația: numele, anii pe axă, butoanele. Capul mărcii folosește aceleași coloane,
+   ca deceniile să cadă exact peste liniile lor. */
+.crm-gens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.crm-gens > :nth-child(2) {
+  grid-column: 1 / -1;
+  order: 3;
+}
+
+@media (min-width: 1024px) {
+  .crm-gens {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr) 4.75rem;
+  }
+
+  .crm-gens > :nth-child(2) {
+    grid-column: auto;
+    order: 0;
+  }
+}
+
+/* Bare pe timp (vezi `bar-strip.tsx`). */
+.crm-strip {
+  --bar: var(--c-chart-soft);
+  --bar-hover: var(--c-accent);
+  --bar-now: var(--c-accent);
+  --bar-part: var(--c-accent);
+  --foot: 1.5rem;
+  --head: 1.25rem;
+  position: relative;
+}
+
+.crm-band .crm-strip {
+  --bar: #5a88f0;
+  --bar-hover: #9dbbff;
+  --bar-now: #ffffff;
+  --bar-part: #d7e3ff;
+}
+
+/* În jurnal, partea de jos a barei e ce s-a șters. */
+.crm-band .crm-strip-deleted .crm-strip {
+  --bar-part: #e0654c;
+}
+
+@media (max-width: 639px) {
+  .crm-strip-deleted li:nth-last-child(even) .crm-strip-label {
+    visibility: hidden;
+  }
+}
+
+.crm-strip > ol {
+  display: grid;
+  height: 8.5rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.crm-strip li {
+  position: relative;
+}
+
+.crm-strip > ol > li > * {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding-top: var(--head);
+}
+
+.crm-strip-plot {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--c-line-strong);
+}
+
+.crm-strip-bar {
+  position: relative;
+  display: flex;
+  width: min(2.25rem, 60%);
+  min-height: 2px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.crm-strip i {
+  background: var(--bar);
+  transition: background-color 125ms ease;
+}
+
+.crm-strip i[data-part] {
+  background: var(--bar-part);
+}
+
+.crm-strip-bar > i {
+  flex-basis: 0;
+}
+
+.crm-strip-bar > i:first-of-type {
+  border-radius: 4px 4px 0 0;
+}
+
+.crm-strip-bar > b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding-bottom: 2px;
+  color: var(--c-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.crm-strip-label {
+  display: flex;
+  justify-content: center;
+  height: var(--foot);
+  color: var(--c-muted);
+  font-size: 0.75rem;
+  line-height: var(--foot);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.crm-strip [aria-current] i {
+  background: var(--bar-now);
+}
+
+.crm-strip [aria-current] .crm-strip-label {
+  color: var(--c-ink);
+  font-weight: 700;
+}
+
+.crm-strip-usual {
+  position: absolute;
+  bottom: calc(var(--foot) + var(--at) * (100% - var(--foot) - var(--head)));
+  width: 100%;
+  border-top: 1.5px dashed var(--c-line-strong);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .crm-strip a:hover:not([aria-current]) i {
+    background: var(--bar-hover);
+  }
+}
+
+.crm-road-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px dashed rgb(255 255 255 / 0.6);
+  padding-left: 0.5rem;
+  color: var(--c-muted);
+  font-size: 0.8125rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.crm-road-mark[data-left] > span {
+  position: absolute;
+  right: calc(100% + 0.5rem);
+}
+
+/* Firul zilei: o linie subțire leagă mișcările, punctul poartă culoarea plății. */
+.crm-log-dot {
+  position: relative;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: 0.3em;
+  border-radius: 999px;
+}
+
+.crm-log > li:not(:last-child) .crm-log-dot::after {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: calc(50% - 0.5px);
+  width: 1px;
+  height: 2.25rem;
+  background: var(--c-line);
+  content: "";
+}
+
+/* Bara de mărime de lângă o cifră: o singură culoare, lungimea e valoarea. */
+.crm-bar {
+  display: block;
+  height: 0.375rem;
+}
+
+.crm-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--c-chart, var(--c-accent));
+}
+
+.crm-bar > span:is([style="width:0%"], [style="width: 0%;"]) {
+  min-width: 0;
+}
+
+/* Taburi text, cu o linie sub cel activ (vezi `tab-row.tsx`). Până pornește
+   scriptul, linia e a tabului; apoi una singură alunecă de la unul la altul. */
+.crm-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.crm-tabs > div {
+  position: relative;
+  display: flex;
+  width: max-content;
+}
+
+@layer components {
+  .crm-tab {
+    height: 2.75rem;
+  }
+}
+
+.crm-tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+  color: var(--c-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.crm-tab[aria-current] {
+  color: var(--c-ink);
+}
+
+.crm-tabline,
+.crm-tabs:not([data-line]) .crm-tab[aria-current]::after {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: var(--c-tab, var(--c-accent));
+  content: "";
+  pointer-events: none;
+}
+
+.crm-tabs:not([data-line]) .crm-tab[aria-current]::after {
+  inset-inline: 0.625rem;
+}
+
+.crm-tabline {
+  left: 0;
+  width: 1px;
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.crm-tabs[data-line] .crm-tabline {
+  transition: transform 220ms var(--ease-out-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .crm-tab:hover {
+    color: var(--c-ink);
+  }
 }
 
 @theme inline {
@@ -111,6 +682,21 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-app);
   --font-mono: var(--font-app-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-sm: calc(var(--corner) - 2px);
+  --radius-md: calc(var(--corner) - 2px);
+  --radius-lg: var(--corner);
+  --radius-xl: calc(var(--corner) + 2px);
+}
+
+/* O bordură fără culoare proprie ia linia temei; `border-(--c-accent)` și celelalte
+   clase rămân mai tari, pentru că regula stă în stratul de bază. */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--c-line);
+  }
 }
 
 /*
@@ -121,24 +707,20 @@
  * de atingere. `text-xs` crește puțin ca subtitlurile să rămână citibile.
  */
 /*
- * Aspectul CRM-ului: fundal gri-albăstrui, suprafețe albe, un singur albastru.
- * Vitrina publică își păstrează paleta ei, de aceea totul e legat de
- * `.crm-main`. Fontul e Outfit (vitrina rămâne pe Manrope).
+ * Aspectul CRM-ului: același magazin ca vitrina, văzut din spate. Fundal de
+ * oțel, suprafețe albe, albastrul închis sus și același font (IBM Plex Sans).
  */
 :root:has(.crm-main) {
   --background: var(--c-bg);
   --foreground: var(--c-ink);
   --accent: var(--c-accent);
-  --border: var(--c-line);
-  --ring: var(--c-accent);
 }
 
 /* Pe body, nu pe `.crm-main`: drawerele și meniurile sunt portate în body.
-   Outfit n-are chirilice; textul în rusă se afișează cu fontul de rezervă.
    Paginile de autentificare (`.auth-shell`) folosesc același font și fundal. */
 :root:has(.crm-main, .auth-shell) body {
   background: var(--c-bg);
-  font-family: var(--font-crm), var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-plex), var(--font-app), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Intrarea în cont: fotografia cu raftul se așază la loc, apoi stă. Cele șase cifre
@@ -201,20 +783,23 @@
 /* Suprafața standard: tabel, panou, cifre-cheie. Un singur chenar pe lucru. */
 .crm-card {
   border: 1px solid var(--c-line);
-  border-radius: 1.25rem;
+  border-radius: 0.625rem;
   background: var(--c-surface);
 }
 
-/* Pe blocul negru textul secundar e gri deschis pe ambele teme. */
-.crm-hero {
-  --c-faint: #a8a29e;
-}
-
-/* Butoanele CRM-ului sunt pastile, ca navigarea. CSS nelayerizat: bate
-   `rounded-md` din utilitare fără să atingem fiecare buton. */
+/* Colțuri de tablă, ca în vitrină. CSS nelayerizat: bate `rounded-…` din
+   utilitare fără să atingem fiecare buton. */
 .button-primary,
 .button-secondary {
-  border-radius: 999px;
+  border-radius: 0.375rem;
+}
+
+/* Un buton principal fără culoare proprie rămânea alb pe alb. */
+@layer components {
+  .button-primary {
+    background: var(--c-accent);
+    color: #ffffff;
+  }
 }
 
 .crm-table th {
@@ -308,6 +893,65 @@ a {
   }
 }
 
+/*
+ * Tabelele de documente: sub 1024px fiecare rând e o fișă. Sus documentul și
+ * butoanele, la mijloc piesele, jos plata și totalul; nimic nu iese din ecran.
+ */
+@media (max-width: 1023px) {
+  .crm-table-cards,
+  .crm-table-cards > tbody {
+    display: block;
+  }
+
+  .crm-table-cards > tbody > tr {
+    display: grid;
+    grid-template: "doc acts" auto "body body" auto "pay sum" auto / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .crm-table-cards > tbody > tr > td {
+    padding: 0;
+  }
+
+  /* Rând fără butoane: prima celulă ia toată lățimea cardului. */
+  .crm-table-cards[data-acts="none"] > tbody > tr {
+    grid-template: "doc doc" auto "body sum" auto "pay acts" auto / minmax(0, 1fr) auto;
+  }
+
+  .crm-table-cards > tbody > .crm-table-group {
+    display: block;
+    padding: 0;
+  }
+
+  .crm-table-group > th {
+    display: block;
+  }
+
+  .crm-table-cards .cell-doc {
+    align-self: start;
+    grid-area: doc;
+  }
+
+  .crm-table-cards .cell-acts {
+    align-self: start;
+    grid-area: acts;
+  }
+
+  .crm-table-cards .cell-body {
+    grid-area: body;
+  }
+
+  .crm-table-cards .cell-pay {
+    grid-area: pay;
+  }
+
+  .crm-table-cards .cell-sum {
+    grid-area: sum;
+  }
+}
+
 .motion-drawer-backdrop {
   animation: backdrop-enter var(--duration-base) ease-out both;
 }
@@ -385,11 +1029,11 @@ details > summary svg {
 
 .field-control:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(37 99 235 / 14%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 16%, transparent);
 }
 
 .button-danger {
-  border-radius: 0.625rem;
+  border-radius: 0.375rem;
 }
 
 .button-primary,
@@ -593,9 +1237,8 @@ details > summary svg {
   --c-accent: #1c49c8;
   --c-accent-hover: #153a9f;
   --c-deep: #0c1c45;
-  --neon-border: var(--c-line);
-  --neon-radius: 0.25rem;
-  font-family: var(--font-vitrina), ui-sans-serif, system-ui, sans-serif;
+  --corner: 0.25rem;
+  font-family: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   font-size: 1.0625rem;
 }
 
@@ -979,6 +1622,12 @@ details > summary svg {
   animation: v-part 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* CRM: fișa trecută în altă etapă alunecă în coloana ei. */
+::view-transition-group(.muta) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
 /* Antetul rămâne pe loc, peste tot ce se mișcă. */
 ::view-transition-group(antet) {
   z-index: 100;
@@ -1188,12 +1837,16 @@ details > summary svg {
 /* Listă compactă în rând de tabel (casă, plată): arată ca eticheta, cu săgeată. */
 .inline-select {
   appearance: none;
-  border-radius: 999px;
+  border-radius: 0.25rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-position: right 0.5rem center;
   background-repeat: no-repeat;
   background-size: 0.75rem;
   cursor: pointer;
+}
+/* Un SVG din `url()` nu primește culoarea paginii: pe tema închisă săgeata ar fi neagră. */
+:root:has(.crm-main[data-theme="dark"]) .inline-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23d4dced' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 /*
@@ -1331,44 +1984,9 @@ details > summary svg {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/*
- * Banda de cifre-cheie (`StatStrip`): un singur chenar, celulele despărțite de
- * linii subțiri. Golul de 1px dintre celule lasă să se vadă fundalul = linia.
- */
-.stat-strip {
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--c-line);
-  border-radius: 1rem;
-  background: var(--c-line);
-  box-shadow: 0 1px 2px rgb(26 25 23 / 4%);
-}
-
-.stat-strip > * {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--c-surface);
-}
-
-/* Pe telefon cifrele stau câte 2 (sau 3, când sunt fix trei) pe rând, nu una sub alta. */
-@media (max-width: 639px) {
-  .stat-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stat-strip:has(> :nth-child(3):last-child) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .stat-strip:has(> :only-child) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Rândul bifat (stickere) iese în evidență, cu bara albastră în stânga. */
+/* Rândul bifat (stickere) iese în evidență. */
 .crm-table tr:has(input[data-label-id]:checked) {
   background: var(--c-accent-soft);
-  box-shadow: inset 3px 0 0 var(--c-accent);
 }
 
 /* Iconițele butoanelor de rând (Editează, Detalii, Încasează, Fișă), tot din CSS. */
@@ -1426,4 +2044,3 @@ details > summary svg {
     height: 1.625rem;
   }
 }
-

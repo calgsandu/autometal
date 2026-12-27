@@ -5,6 +5,12 @@ export const WRITE_ROLES: readonly AppRole[] = ["ADMIN", "DIRECTOR"];
 export const STAFF_ROLES: readonly AppRole[] = ["ADMIN"];
 export const ALL_ROLES: readonly AppRole[] = ["ADMIN", "DIRECTOR", "ANGAJAT"];
 
+export const ROLE_LABELS: Record<AppRole, string> = {
+  ADMIN: "Administrator",
+  DIRECTOR: "Director",
+  ANGAJAT: "Angajat",
+};
+
 /** Secțiunile pe care un ANGAJAT le poate deschide: panoul Azi, produse în stoc, vânzări, comenzi și proforme. */
 export const EMPLOYEE_SECTIONS: readonly WorkspaceSectionId[] = ["azi", "produse", "vanzari", "la-comanda", "conturi-plata"];
 

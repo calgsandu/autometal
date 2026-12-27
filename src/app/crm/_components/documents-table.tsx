@@ -1,6 +1,7 @@
-import { Download, FileText } from "lucide-react";
-import { productLineLabel, productLineSubtitle, type ProductLineInfo } from "@/lib/catalog/product-line-label";
-import type { VehicleFitmentInfo } from "@/lib/catalog/vehicle-label";
+import type { ReactNode } from "react";
+import { ArrowDown, ArrowUp, Download, FileText } from "lucide-react";
+import { brandLogoSrc } from "@/app/components/brand-logo";
+import { productLineLabel, type ProductLineInfo } from "@/lib/catalog/product-line-label";
 import { COMPANY } from "@/lib/company";
 import { formatDateInputValue } from "@/lib/operations/date-input";
 import type { OperationsData } from "@/lib/operations/queries";
@@ -9,78 +10,57 @@ import { SalePaymentMethodBadge, SalePaymentMethodControl } from "@/app/operatio
 import { DocumentDetailsButton, type DocumentDetailsValue } from "@/app/operations/document-details";
 import { DocumentRowActions } from "@/app/operations/document-row-actions";
 import { lineDescription } from "@/lib/operations/line-display";
+import { documentTime } from "@/lib/reports/day-close";
+import { getPhotoOf, type PhotoOf } from "@/lib/vitrina/photos";
 import type { SupplierOption, WarehouseOption } from "@/app/operations/stock-document-dialog";
-import { TableCell, TableHead, VehicleSubline } from "./ui";
+import { PartCell, vehicleNames } from "./part-cell";
+import { EmptyState, TableCell, TableHead } from "./ui";
 import { dateTimeFormat, formatDate, formatDocumentType, formatMoney, formatNumber } from "./format";
 
-export type SaleLineWithProduct = {
-  id: string;
-  quantity: number;
-  unitPriceEuro: { toString(): string } | null;
-  externalName: string | null;
-  externalCode: string | null;
-  product: {
-    externalCode: string | null;
-    description: string;
-    salePriceLei: { toString(): string } | null;
-    fitment: VehicleFitmentInfo;
-  } | null;
-};
+type DocumentLine = OperationsData["receipts"][number]["lines"][number];
 
-/** Rând secundar gri cu marca + model + ani sub denumirea produsului. */
-
-export function SaleLines({ lines }: { lines: SaleLineWithProduct[] }) {
+/**
+ * Piesele unui document. Prețul bucății apare doar unde spune ceva în plus față de
+ * total: mai multe piese sau un preț schimbat față de cel din catalog.
+ */
+function DocumentLines({ lines, isSale, photoOf }: { lines: DocumentLine[]; isSale: boolean; photoOf: PhotoOf }) {
+  const single = lines.length === 1 && Math.abs(lines[0].quantity) === 1;
   return (
-    <div className="grid gap-1">
+    <div className="grid gap-2">
       {lines.map((line) => {
-        const sold = line.unitPriceEuro != null ? Number(line.unitPriceEuro) : null;
+        const sold = isSale && line.unitPriceEuro != null ? Number(line.unitPriceEuro) : null;
         const list = line.product?.salePriceLei != null ? Number(line.product.salePriceLei) : null;
         const diff = sold != null && list != null ? sold - list : 0;
-        const marked = sold != null && list != null && diff !== 0;
-
         return (
-          <span key={line.id}>
-            {(line.product?.externalCode ?? line.externalCode) ? (
-              <span className="mr-1.5 font-semibold text-(--c-ink)">
-                {line.product?.externalCode ?? line.externalCode}
+          <div key={line.id} className="flex items-center justify-between gap-4">
+            <PartCell
+              product={line.product}
+              photoOf={photoOf}
+              code={line.product?.externalCode ?? line.externalCode}
+              name={lineDescription(line)}
+              quantity={line.quantity}
+              note={line.product?.type?.name}
+            />
+            {sold != null && (!single || diff !== 0) ? (
+              <span className="shrink-0 whitespace-nowrap text-right text-xs text-(--c-muted)">
+                {formatMoney(sold)} lei
+                {diff !== 0 ? (
+                  <span
+                    className={`block font-semibold ${diff < 0 ? "text-(--c-red)" : "text-(--c-accent-strong)"}`}
+                    title={`Preț catalog: ${formatMoney(list)} lei`}
+                  >
+                    {diff < 0 ? <ArrowDown aria-hidden="true" className="inline size-3" /> : <ArrowUp aria-hidden="true" className="inline size-3" />}
+                    {formatMoney(Math.abs(diff))} {diff < 0 ? "sub" : "peste"} raft
+                  </span>
+                ) : null}
               </span>
             ) : null}
-            {lineDescription(line)}
-            {!line.product ? (
-              <span
-                className="ml-1.5 rounded bg-(--c-accent-line) px-1 text-xs font-semibold text-(--c-accent-strong)"
-                title="Piesă de la furnizor — nu face parte din catalogul/stocul propriu"
-              >
-                extern
-              </span>
-            ) : null}
-            <span className="tabular-nums text-(--c-muted)"> x{line.quantity}</span>
-            {sold != null ? (
-              <span
-                className={`ml-1.5 whitespace-nowrap rounded px-1 tabular-nums text-xs font-semibold ${
-                  marked
-                    ? diff < 0
-                      ? "bg-(--c-red-soft) text-(--c-red)"
-                      : "bg-(--c-accent-line) text-(--c-accent-strong)"
-                    : "text-(--c-muted)"
-                }`}
-                title={
-                  marked
-                    ? `Preț catalog: ${formatMoney(list)} lei (diferență ${diff > 0 ? "+" : ""}${formatMoney(diff)} lei)`
-                    : undefined
-                }
-              >
-                {formatMoney(sold)} lei{marked ? (diff < 0 ? " ↓" : " ↑") : ""}
-              </span>
-            ) : null}
-            <VehicleSubline product={line.product} />
-          </span>
+          </div>
         );
       })}
     </div>
   );
 }
-
 
 export function documentTotalLei(doc: {
   totalLei: { toString(): string } | null;
@@ -165,12 +145,12 @@ export function toDocumentDetails(
     }[];
   },
   canExport: boolean,
+  photoOf: PhotoOf,
 ): DocumentDetailsValue {
   const usesSalePrice = doc.type === "SALE" || doc.type === "RETURN";
   return {
     id: doc.id,
-    typeLabel: formatDocumentType(doc),
-    number: doc.number,
+    title: `${formatDocumentType(doc)} #${doc.number}`,
     date: formatDate(doc.documentDate),
     warehouse: doc.warehouse.name,
     partnerLabel: usesSalePrice ? "Client" : "Furnizor",
@@ -179,6 +159,7 @@ export function toDocumentDetails(
     notes: doc.notes,
     createdAt: dateTimeFormat.format(doc.createdAt),
     updatedAt: dateTimeFormat.format(doc.updatedAt),
+    movesMoney: doc.type !== "ADJUSTMENT",
     totalLei: documentTotalLei(doc),
     isSale: doc.type === "SALE",
     paymentMethod: doc.paymentMethod,
@@ -190,7 +171,9 @@ export function toDocumentDetails(
         id: line.id,
         code: line.product?.externalCode ?? line.externalCode ?? (line.product ? null : "extern"),
         description: lineDescription(line),
-        vehicle: line.product ? productLineSubtitle(line.product) : null,
+        vehicle: line.product ? vehicleNames(line.product).join(", ") || null : null,
+        photo: line.product ? photoOf({ id: line.productId ?? undefined, code: line.product.externalCode }) : null,
+        logo: line.product?.fitment ? brandLogoSrc(line.product.fitment.carModel.brand.name) : null,
         quantity: line.quantity,
         price: price != null ? Number(price) : null,
       };
@@ -209,13 +192,13 @@ export function SalesRegisterExport() {
   const today = formatDateInputValue(new Date());
   const firstOfMonth = `${today.slice(0, 7)}-01`;
   const inputCls =
-    "h-9 rounded-md border border-(--c-line) bg-(--c-surface) px-2 text-sm text-(--c-ink)";
+    "h-9 rounded-md border border-(--c-line-strong) bg-(--c-surface) px-2 text-sm text-(--c-ink)";
   const buttonCls =
-    "button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover)";
+    "button-secondary inline-flex h-9 items-center gap-1.5 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)";
 
   return (
     <details className="group relative">
-      <summary className="button-secondary inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover) [&::-webkit-details-marker]:hidden">
+      <summary className="button-secondary inline-flex h-9 cursor-pointer list-none items-center gap-1.5 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover) [&::-webkit-details-marker]:hidden">
         <FileText className="size-4" aria-hidden="true" />
         Registru vânzări
       </summary>
@@ -223,11 +206,11 @@ export function SalesRegisterExport() {
         action="/api/export/sales-register"
         method="get"
         target="_blank"
-        className="motion-popover absolute right-0 z-30 mt-1.5 grid w-max gap-2 rounded-lg border border-(--c-line) bg-(--c-surface) p-3 shadow-lg"
+        className="crm-paper motion-popover absolute right-0 z-30 mt-1.5 grid w-max gap-2 rounded-lg border border-(--c-line) bg-(--c-surface) p-3 shadow-lg max-sm:right-auto max-sm:left-0"
       >
         <div className="flex items-center gap-2">
           <input className={inputCls} type="date" name="from" defaultValue={firstOfMonth} aria-label="De la" />
-          <span className="text-xs text-(--c-muted)">–</span>
+          <span className="text-sm text-(--c-muted)">până la</span>
           <input className={inputCls} type="date" name="to" defaultValue={today} aria-label="Până la" />
         </div>
         <div className="flex justify-end gap-2">
@@ -244,155 +227,106 @@ export function SalesRegisterExport() {
 }
 
 
-export function RecentDocumentsTable({
+export async function RecentDocumentsTable({
   documents,
   canModify = false,
   suppliers = [],
   warehouses = [],
   emptyText = "Nu există documente încă.",
+  sameDay = false,
 }: {
   documents: OperationsData["receipts"];
   canModify?: boolean;
   suppliers?: SupplierOption[];
   warehouses?: WarehouseOption[];
-  emptyText?: string;
+  /** Un text sau un `EmptyState` cu butonul de unde se începe. */
+  emptyText?: ReactNode;
+  /** Toate din aceeași zi, scrisă deja sus: rândul arată ora, nu data. */
+  sameDay?: boolean;
 }) {
-  // Plata are sens doar pe vânzări; pe recepții și transferuri ar fi o
-  // coloană de liniuțe care fură lățimea coloanei de produse.
-  const hasSales = documents.some((document) => document.type === "SALE");
+  // La vânzări coloana spune cum s-a plătit, la retururi cum s-au dat banii înapoi.
+  const isReturns = documents.every((document) => document.type === "RETURN");
   // Zi goală: doar mesajul, fără un antet de tabel deasupra lui.
   if (documents.length === 0) {
-    return <div className="crm-card px-3 py-10 text-center text-sm text-(--c-muted)">{emptyText}</div>;
+    return <div className="crm-card">{typeof emptyText === "string" ? <EmptyState title={emptyText} /> : emptyText}</div>;
   }
+  const photoOf = await getPhotoOf();
   return (
     <div className="overflow-hidden crm-card">
-      <div className="overflow-x-auto">
-        {/* Pe telefon: fără antet, totalul sub numărul documentului — rămân
-            Document, Produs și Acțiuni, fără scroll lateral. */}
-        <table className="crm-table w-full border-collapse text-left text-sm lg:min-w-[760px]">
-          <thead className="border-b border-(--c-line) bg-(--c-surface-2) max-lg:hidden">
-            <tr>
-              {/* Data, cantitatea și TVA stau ca subtitluri (sub document, sub total):
-                  ca coloane separate împingeau Acțiunile în afara ecranului pe laptop. */}
-              <TableHead>Document</TableHead>
-              <TableHead secondary>Depozit</TableHead>
-              <TableHead className="min-w-[16rem] lg:w-full">Produs</TableHead>
-              <TableHead align="center" className="max-lg:hidden lg:min-w-32">Total</TableHead>
-              {hasSales ? <TableHead align="center" secondary className="lg:min-w-36">Plată</TableHead> : null}
-              {/* Spațiu clar între cifre și butoanele din colț. */}
-              <TableHead align="right" className="lg:min-w-44">
-                <span className="sr-only">Acțiuni</span>
-              </TableHead>
-            </tr>
-          </thead>
-          <tbody>
-            {documents.map((document) => {
-              const docTotal = documentTotalLei(document);
-              const isTransferOrAdjustment = document.type === "ADJUSTMENT";
-              const totalUnits = document.lines.reduce((sum, line) => sum + Math.abs(line.quantity), 0);
-              return (
+      {/* Pe telefon fiecare document e o fișă: sus documentul și butoanele, dedesubt piesele. */}
+      <table className="crm-table crm-table-cards w-full border-collapse text-left text-sm">
+        <thead className="border-b border-(--c-line) bg-(--c-surface-2) max-lg:hidden">
+          <tr>
+            <TableHead className="lg:min-w-44">Document</TableHead>
+            <TableHead className="lg:w-full">Piese</TableHead>
+            <TableHead>{isReturns ? "Restituire" : <>Plată</>}</TableHead>
+            <TableHead align="right" className="lg:min-w-28">Total</TableHead>
+            <TableHead align="right" className="lg:min-w-40">
+              <span className="sr-only">Acțiuni</span>
+            </TableHead>
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((document) => {
+            const docTotal = documentTotalLei(document);
+            const totalUnits = document.lines.reduce((sum, line) => sum + Math.abs(line.quantity), 0);
+            const when = sameDay ? documentTime(document.documentDate, document.createdAt) : formatDate(document.documentDate);
+            return (
               <tr key={document.id} className="motion-table-row border-t border-(--c-line-2) hover:bg-(--c-surface-2)">
-                <TableCell className="whitespace-nowrap">
-                  <span className="block font-semibold">{formatDocumentType(document)} #{document.number}</span>
-                  <span className="block text-xs text-(--c-muted)">{formatDate(document.documentDate)}</span>
-                  {document.partner?.name ? (
-                    <span className="mt-0.5 block max-w-48 truncate text-xs font-medium text-(--c-ink-2)" title={document.partner.name}>
-                      {document.partner.name}
-                    </span>
-                  ) : null}
-                  {document.externalNumber ? (
-                    <span className="block font-mono text-[11px] text-(--c-muted-2)">
-                      Fact. {document.externalNumber}
-                    </span>
-                  ) : null}
-                  {!isTransferOrAdjustment ? (
-                    <span className="mt-1 block font-semibold tabular-nums lg:hidden">{formatMoney(docTotal)} lei</span>
+                <TableCell className="cell-doc align-top">
+                  <span className="block whitespace-nowrap font-semibold">{formatDocumentType(document)} #{document.number}</span>
+                  <span className="block whitespace-nowrap text-xs text-(--c-muted)">
+                    {when ? `${when}, ` : ""}
+                    {document.warehouse.name}
+                  </span>
+                  {document.partner?.name ? <span className="block max-w-52 text-pretty text-xs font-medium">{document.partner.name}</span> : null}
+                  {document.externalNumber ? <span className="block text-xs text-(--c-muted)">Factura {document.externalNumber}</span> : null}
+                  {document.type === "RETURN" && document.notes ? (
+                    <span className="block max-w-52 text-pretty text-xs text-(--c-muted)">{document.notes}</span>
                   ) : null}
                 </TableCell>
-                <TableCell secondary className="whitespace-nowrap">
-                  <span className="block">{document.warehouse.name}</span>
-                  {isTransferOrAdjustment && document.notes ? (
-                    <span className="block max-w-44 truncate text-xs text-(--c-muted)" title={document.notes}>
-                      {document.notes}
-                    </span>
-                  ) : null}
+                <TableCell className="cell-body">
+                  <DocumentLines lines={document.lines} isSale={document.type === "SALE"} photoOf={photoOf} />
                 </TableCell>
-                <TableCell>
-                  {document.type === "SALE" ? (
-                    <SaleLines lines={document.lines} />
+                <TableCell className="cell-pay">
+                  {document.type === "SALE" && canModify ? (
+                    <SalePaymentMethodControl documentId={document.id} value={document.paymentMethod} />
                   ) : (
-                    <div className="grid gap-1">
-                      {document.lines.map((line) => (
-                        <span key={line.id}>
-                          {(line.product?.externalCode ?? line.externalCode) ? (
-                            <span className="mr-1.5 font-semibold text-(--c-ink)">
-                              {line.product?.externalCode ?? line.externalCode}
-                            </span>
-                          ) : null}
-                          {line.product
-                            ? line.product.description
-                            : `${line.externalName ?? "Piesă externă"}`}
-                          <span className="tabular-nums text-(--c-muted)"> x{line.quantity}</span>
-                          <VehicleSubline product={line.product} />
-                        </span>
-                      ))}
-                    </div>
+                    <SalePaymentMethodBadge value={document.paymentMethod} />
                   )}
                 </TableCell>
-                <TableCell align="center" className="whitespace-nowrap max-lg:hidden">
-                  {isTransferOrAdjustment ? (
-                    <span className="block tabular-nums font-semibold text-(--c-muted)">
-                      {formatNumber(totalUnits)} buc.
-                    </span>
-                  ) : (
-                    <>
-                      <span className="block tabular-nums font-semibold">{formatMoney(docTotal)} lei</span>
-                      <span className="block text-xs text-(--c-muted)">
-                        {formatNumber(totalUnits)} buc.
-                        {COMPANY.vatPayer ? ` · TVA ${formatMoney(docTotal / 6)}` : null}
-                      </span>
-                    </>
-                  )}
+                <TableCell align="right" className="cell-sum whitespace-nowrap">
+                  <span className="block font-semibold tabular-nums">{formatMoney(docTotal)} lei</span>
+                  <span className="block text-xs text-(--c-muted)">
+                    {COMPANY.vatPayer ? `TVA ${formatMoney(docTotal / 6)}` : `${formatNumber(totalUnits)} buc.`}
+                  </span>
                 </TableCell>
-                {hasSales ? <TableCell align="center" secondary>
-                  {document.type === "SALE" ? (
-                    canModify ? (
-                      <SalePaymentMethodControl documentId={document.id} value={document.paymentMethod} />
-                    ) : (
-                      <SalePaymentMethodBadge value={document.paymentMethod} />
-                    )
-                  ) : "—"}
-                </TableCell> : null}
-                <TableCell align="right">
-                  <div className="flex justify-end gap-1.5">
-                    <DocumentDetailsButton details={toDocumentDetails(document, canModify)} />
+                <TableCell align="right" className="cell-acts">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <DocumentDetailsButton details={toDocumentDetails(document, canModify, photoOf)} />
                     {canModify ? (
-                      <div className="flex justify-end gap-1.5">
-                        <DocumentRowActions
-                          id={document.id}
-                          title={`${formatDocumentType(document)} #${document.number}`}
-                          documentDate={formatDateInputValue(document.documentDate)}
-                          documentType={document.type}
-                          notes={document.notes ?? ""}
-                          partnerId={document.partner?.id ?? ""}
-                          partnerName={document.partner?.name ?? ""}
-                          suppliers={suppliers}
-                          warehouses={warehouses}
-                          warehouseId={document.warehouseId}
-                          lines={toDocLines(document)}
-                          discountPercent={document.discountPercent == null ? null : Number(document.discountPercent)}
-                          isTransfer={Boolean(document.transferGroupId)}
-                        />
-                      </div>
+                      <DocumentRowActions
+                        id={document.id}
+                        title={`${formatDocumentType(document)} #${document.number}`}
+                        documentDate={formatDateInputValue(document.documentDate)}
+                        documentType={document.type}
+                        notes={document.notes ?? ""}
+                        partnerId={document.partner?.id ?? ""}
+                        partnerName={document.partner?.name ?? ""}
+                        suppliers={suppliers}
+                        warehouses={warehouses}
+                        warehouseId={document.warehouseId}
+                        lines={toDocLines(document)}
+                        discountPercent={document.discountPercent == null ? null : Number(document.discountPercent)}
+                      />
                     ) : null}
                   </div>
                 </TableCell>
               </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

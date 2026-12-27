@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
-import { IBM_Plex_Sans } from "next/font/google";
 import { COMPANY } from "@/lib/company";
 import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
@@ -11,14 +10,6 @@ import { LanguageSwitcher } from "./language-switcher";
 import { PhoneIcon } from "./phone-icon";
 import { SoftNav } from "./soft-nav";
 import { VEHICLES } from "./vehicles";
-
-// O singură familie, cu lățime variabilă: titlurile sunt varianta îngustă (`.v-display`).
-// Are și chirilice, deci rusa arată la fel ca româna.
-const font = IBM_Plex_Sans({
-  variable: "--font-vitrina",
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  axes: ["wdth"],
-});
 
 type Params = { params: Promise<{ locale: string }> };
 
@@ -44,7 +35,7 @@ export default async function VitrinaLayout({
   return (
     <div
       lang={locale}
-      className={`vitrina ${font.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
+      className={`vitrina min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
       {/* Layoutul rădăcină e comun și gata făcut, deci scrie mereu `lang="ro"`. */}
       {locale === "ru" ? (

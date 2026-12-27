@@ -49,8 +49,8 @@ export function PartnerProfileDrawer({
           aria-label={`Profil ${title}`}
           className={`${drawerPanelClassName} lg:max-w-4xl`}
         >
-          <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-(--c-line) bg-(--c-surface-2) px-5 py-3">
-            <div className="min-w-0">
+          <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-(--c-line) bg-(--c-surface-2) px-5 py-3">
+            <div className="min-w-0 flex-1">
               <h2 className="truncate text-lg font-semibold tracking-tight text-(--c-ink)">
                 {title}
               </h2>
@@ -58,14 +58,28 @@ export function PartnerProfileDrawer({
                 <div className="mt-0.5 text-xs text-(--c-muted)">{subtitle}</div>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {actions}
-              <CloseIconButton onClick={close} />
-            </div>
+            {actions ? <div className="flex flex-wrap items-center gap-2 max-sm:order-1 max-sm:w-full">{actions}</div> : null}
+            <CloseIconButton onClick={close} />
           </div>
           <div className="grid gap-4 px-5 py-4">{children}</div>
         </aside>
       </div>
     </DrawerPortal>
+  );
+}
+
+/** Datele fiscale și de contact ale partenerului: se văd doar cele completate. */
+export function PartnerFacts({ facts }: { facts: [label: string, value: ReactNode][] }) {
+  const known = facts.filter(([, value]) => value);
+  if (known.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-(--c-line-2) pt-3 text-xs sm:grid-cols-3">
+      {known.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-(--c-muted)">{label}</dt>
+          <dd className="mt-0.5 break-words font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

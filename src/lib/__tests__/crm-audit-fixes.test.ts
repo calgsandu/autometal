@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { computeSalePrice } from "@/lib/catalog/pricing";
 import { sanitizeSpreadsheetText } from "@/lib/export/xlsx";
-import { compareCalendarDays, firstOfMonthOffset } from "@/lib/operations/date-input";
+import { countOf, formatMoney } from "@/app/crm/_components/format";
+import { compareCalendarDays, daysUntil, firstOfMonthOffset } from "@/lib/operations/date-input";
 import { parsePendingOperationPayload } from "@/lib/pending-operations/payload";
 import { canViewSection } from "@/lib/roles";
 
@@ -29,9 +30,25 @@ test("compareCalendarDays compares Chisinau calendar dates ignoring wall-clock h
 test("firstOfMonthOffset avoids Date.setMonth day-31 overflow", () => {
   const march31 = new Date("2026-03-31T15:00:00+03:00");
   const feb1 = firstOfMonthOffset(march31, 1);
-  assert.equal(feb1.getFullYear(), 2026);
-  assert.equal(feb1.getMonth(), 1);
-  assert.equal(feb1.getDate(), 1);
+  // În UTC, oricare ar fi fusul serverului: altfel raportul de TVA pierde luna curentă.
+  assert.equal(feb1.toISOString(), "2026-02-01T00:00:00.000Z");
+});
+
+test("daysUntil counts calendar days in Chisinau, also over the clock change", () => {
+  const now = new Date("2026-03-28T23:30:00+02:00");
+  assert.equal(daysUntil(new Date("2026-03-28T00:10:00+02:00"), now), 0);
+  assert.equal(daysUntil(new Date("2026-03-30T00:10:00+03:00"), now), 2);
+  assert.equal(daysUntil(new Date("2026-03-25T12:00:00+02:00"), now), -3);
+});
+
+test("countOf follows the Romanian numeral agreement", () => {
+  assert.equal(countOf(1, "o vânzare", "vânzări"), "o vânzare");
+  assert.equal(countOf(0, "o vânzare", "vânzări"), "0 vânzări");
+  assert.equal(countOf(19, "o vânzare", "vânzări"), "19 vânzări");
+  assert.equal(countOf(21, "o vânzare", "vânzări"), "21 de vânzări");
+  assert.equal(countOf(101, "o vânzare", "vânzări"), "101 vânzări");
+  assert.equal(formatMoney(2450), "2.450");
+  assert.equal(formatMoney(75360.5), "75.360,50");
 });
 
 test("CREDIT and TRANSFER sales require an identified customer", () => {

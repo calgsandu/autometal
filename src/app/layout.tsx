@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
-import { Manrope, Outfit, Roboto_Mono } from "next/font/google";
+import { IBM_Plex_Sans, Manrope, Roboto_Mono } from "next/font/google";
 import { Toaster } from "@/app/components/action-toast";
 import "./globals.css";
 
+// Vitrina, CRM-ul și intrarea în cont: o singură familie, cu lățime variabilă.
+// Titlurile sunt varianta îngustă (`.v-display`); are și chirilice.
+const plexFont = IBM_Plex_Sans({
+  variable: "--font-plex",
+  subsets: ["latin", "latin-ext", "cyrillic"],
+  axes: ["wdth"],
+});
+
+// Doar pe paginile din afara lor și de rezervă, deci nu se descarcă din start.
 const appFont = Manrope({
   variable: "--font-app",
   subsets: ["latin", "latin-ext", "cyrillic"],
-});
-
-// CRM-ul: Outfit, geometric, cu cifre mari și aerisite (vezi `.crm-main` în
-// globals.css). Vitrina, care are și varianta în rusă, rămâne pe Manrope.
-const crmFont = Outfit({
-  variable: "--font-crm",
-  subsets: ["latin", "latin-ext"],
+  preload: false,
 });
 
 // Self-hostat: stickerele folosesc mono, iar un mono de sistem are alte lățimi
@@ -20,6 +23,7 @@ const crmFont = Outfit({
 const monoFont = Roboto_Mono({
   variable: "--font-app-mono",
   subsets: ["latin", "latin-ext", "cyrillic"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -49,7 +53,7 @@ export default function RootLayout({
     <html
       lang="ro"
       suppressHydrationWarning
-      className={`${appFont.variable} ${crmFont.variable} ${monoFont.variable} h-full antialiased`}
+      className={`${plexFont.variable} ${appFont.variable} ${monoFont.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-(--c-bg) text-(--c-ink)">
         {children}

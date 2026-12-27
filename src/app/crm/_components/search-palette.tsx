@@ -340,11 +340,11 @@ export function SearchPalette({ role = "ANGAJAT" }: { role?: AppRole }) {
         onClick={open}
         aria-label="Căutare rapidă CRM (Ctrl K)"
         title="Căutare rapidă CRM (Ctrl K)"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-(--c-line) bg-(--c-surface) px-2.5 text-sm text-(--c-muted) hover:border-(--c-line-strong) hover:text-(--c-ink)"
+        className="button-secondary inline-flex h-9 items-center gap-2 border border-(--c-line) bg-(--c-surface) px-2.5 text-sm text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink) xl:w-52 min-[1400px]:w-72"
       >
         <Search className="size-4 shrink-0 text-(--c-ink)" aria-hidden="true" />
-        <span className="hidden text-xs xl:inline">Caută...</span>
-        <kbd className="hidden rounded border border-(--c-line) bg-(--c-surface-2) px-1.5 py-0.5 font-sans text-[11px] text-(--c-muted-2) sm:inline">
+        <span className="hidden truncate xl:inline">Caută piesă, client, document</span>
+        <kbd className="ml-auto hidden shrink-0 rounded-[0.25rem] bg-(--c-surface-2) px-1.5 py-0.5 font-sans text-[11px] text-(--c-muted-2) 2xl:inline">
           Ctrl K
         </kbd>
       </button>
@@ -352,7 +352,7 @@ export function SearchPalette({ role = "ANGAJAT" }: { role?: AppRole }) {
       <dialog
         ref={dialog}
         aria-label="Căutare universală CRM"
-        className="crm-search-palette m-0 mx-auto mt-[10vh] w-[min(46rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-2xl border border-(--c-line) bg-(--c-surface) p-0 text-(--c-ink) shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-black/40 max-sm:mt-3"
+        className="crm-paper crm-search-palette m-0 mx-auto mt-[10vh] w-[min(46rem,calc(100vw-1.5rem))] max-w-none overflow-hidden rounded-[0.625rem] border border-(--c-line) bg-(--c-surface) p-0 text-(--c-ink) shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)] backdrop:bg-black/40 max-sm:mt-3"
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current.close();
         }}

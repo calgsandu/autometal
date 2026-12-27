@@ -1,50 +1,52 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
-import { groupForSection, sectionLabel, type WorkspaceSectionId } from "@/lib/operations/workspace";
-import { canViewSection } from "@/lib/roles";
+import { sectionLabel, type WorkspaceSectionId } from "@/lib/operations/workspace";
 import type { AppRole } from "@/generated/prisma/enums";
-import { SectionTabs } from "./chrome";
+import { BandStats, type BandStat } from "./ui";
 
 /**
- * Antetul secțiunii: titlul mare, un rând cu cifrele care contează pe pagina
- * asta (`summary`), secțiunile grupului ca pastile și acțiunile paginii.
- * Grupurile zilnice au deja câte o pastilă pe secțiune în bara de sus, deci
- * pe desktop nu-și mai repetă secțiunile aici.
+ * Antetul secțiunii, pe banda albastră: titlul mare, cifrele care contează pe
+ * pagina asta și acțiunile ei. Sub el, unde ajută, `hero`: imaginea zilei
+ * (drumul, barele, graficul). Pagina de dedesubt rămâne doar cu lucrul.
  */
 export function CrmHeader({
   section,
-  role,
   summary,
+  stats = [],
+  hero,
+  shelves = false,
   children,
 }: {
   section: WorkspaceSectionId;
   role: AppRole;
   /** Un singur rând, din cifre reale: „3 proforme neachitate, 12 400 lei". */
   summary?: ReactNode;
+  stats?: BandStat[];
+  hero?: ReactNode;
+  /** Raftul adevărat al magazinului în spatele benzii, pe paginile despre marfă. */
+  shelves?: boolean;
   children?: ReactNode;
 }) {
-  // Același nume ca în meniu: „Proforme" nu devine „Conturi de plată" pe pagină.
-  const title = sectionLabel(section);
-  const group = groupForSection(section);
-  const hasTabs =
-    (group?.sections.filter((id) => canViewSection(role, id)).length ?? 0) > 1;
-  const tabsOnDesktop = hasTabs && group?.display === "tabs";
-
   return (
-    <header className="motion-page px-4 pt-2 lg:px-6 lg:pt-1">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-1">
+    <header className="crm-band crm-head relative isolate overflow-hidden px-4 pb-4 pt-3 lg:px-6">
+      {shelves ? (
+        <Image src="/vitrina/raft.webp" alt="" fill preload sizes="100vw" className="crm-shelves" />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-[1.375rem] font-medium leading-tight tracking-tight text-(--c-ink) lg:text-[1.625rem]">
-            {title}
-          </h1>
-          {summary ? <p className="mt-1 text-sm text-(--c-muted)">{summary}</p> : null}
+          {/* Același nume ca în meniu: „Proforme" nu devine „Conturi de plată" pe pagină. */}
+          <h1 className="v-display text-balance text-[1.75rem] leading-[1.05] lg:text-[2.125rem]">{sectionLabel(section)}</h1>
+          {summary ? <p className="mt-1 max-w-[70ch] text-sm text-(--c-muted)">{summary}</p> : null}
         </div>
-        {hasTabs ? (
-          <div className={`max-lg:order-last max-lg:w-full ${tabsOnDesktop ? "" : "lg:hidden"}`}>
-            <SectionTabs role={role} />
+        {stats.length > 0 ? <BandStats stats={stats} /> : null}
+        {/* Pe telefon butonul principal ocupă tot rândul rămas: se nimerește cu degetul mare. */}
+        {children ? (
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>.button-primary]:grow max-sm:[&>.button-primary]:justify-center">
+            {children}
           </div>
         ) : null}
-        {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
       </div>
+      {hero}
     </header>
   );
 }

@@ -24,7 +24,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             <img src="/logo.png" alt="" className="h-6 w-8 object-contain lg:h-8 lg:w-10" />
           </span>
           <p className="mt-4 text-4xl font-semibold leading-none tracking-tight lg:mt-6 lg:text-6xl">Autometal</p>
-          <p className="mt-3 max-w-[30ch] text-white/85 lg:text-lg">Catalog, stoc și vânzări într-un singur loc.</p>
+          <p className="mt-3 text-balance text-white/85 lg:text-lg">Catalog, stoc și vânzări într-un singur loc.</p>
         </div>
       </div>
       <div className="flex items-center justify-center px-5 py-8 sm:px-10 lg:py-12">
