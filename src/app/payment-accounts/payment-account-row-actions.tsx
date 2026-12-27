@@ -1,11 +1,11 @@
 "use client";
 
+import { rowAction } from "@/app/components/action-toast";
 import { Copy, FileCode2, FileText, Pencil, RefreshCw, RotateCcw, Send } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ActionFeedback } from "@/app/components/action-feedback";
-import { useActionToast } from "@/app/components/action-toast";
 import { RowMenu } from "@/app/components/row-menu";
+import { smallButtonCls, smallPrimaryCls } from "@/app/crm/_components/ui";
 import {
   cancelPaymentAccountAction,
   duplicatePaymentAccountAction,
@@ -61,7 +61,7 @@ export function PaymentAccountRowActions({
   return (
     <div className="flex max-w-md flex-wrap items-center justify-end gap-1.5">
       <a
-        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+        className={smallButtonCls}
         href={`/api/export/payment-account/${id}/pdf`}
       >
         <FileText className="size-3.5" aria-hidden="true" /> PDF
@@ -160,7 +160,7 @@ export function PaymentAccountRowActions({
 
       {fulfilled && eFacturaStatus !== "NOT_SENT" ? (
         <span
-          className={`basis-full pt-1 text-right text-[11px] ${
+          className={`basis-full text-right text-xs ${
             eFacturaStatus === "ERROR" ? "text-(--c-red)" : "text-(--c-green)"
           }`}
           title={[
@@ -171,7 +171,7 @@ export function PaymentAccountRowActions({
             .join(" · ")}
         >
           {eFacturaStatus === "PROCESSED"
-            ? "Procesat de SIA — semnează în portal"
+            ? "Procesat de SIA, semnează în portal"
             : eFacturaStatus === "SUBMITTED"
               ? "Acceptat spre executare de SIA"
               : `Eroare e-Factura${eFacturaMessage ? `: ${eFacturaMessage}` : ""}`}
@@ -200,12 +200,9 @@ function ActionForm({
   icon?: React.ReactNode;
   extraFields?: Record<string, string>;
 }) {
-  const [state, formAction] = useActionState(action, initialState);
-  useActionToast(state);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(action)}
       className="grid justify-items-end gap-1"
       onSubmit={(event) => {
         if (confirmText && !window.confirm(confirmText)) event.preventDefault();
@@ -216,7 +213,6 @@ function ActionForm({
         <input key={name} name={name} type="hidden" value={value} />
       ))}
       <ActionButton danger={danger} icon={icon} label={label} primary={primary} />
-      <ActionFeedback state={state} />
     </form>
   );
 }
@@ -233,14 +229,9 @@ function ActionButton({
   icon?: React.ReactNode;
 }) {
   const status = useFormStatus();
-  const colors = primary
-    ? "border-(--c-accent) bg-(--c-accent) text-white"
-    : danger
-      ? "border-(--c-red-line) bg-(--c-surface) text-(--c-red)"
-      : "border-(--c-line) bg-(--c-surface) text-(--c-ink)";
   return (
     <button
-      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${colors}`}
+      className={primary ? smallPrimaryCls : `${smallButtonCls} disabled:opacity-60 ${danger ? "text-(--c-red)" : ""}`}
       disabled={status.pending}
       type="submit"
     >
@@ -276,7 +267,7 @@ function CorrectionForm({
   return (
     <>
       <button
-        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-ink)"
+        className={smallButtonCls}
         type="button"
         onClick={() => setOpen(true)}
       >

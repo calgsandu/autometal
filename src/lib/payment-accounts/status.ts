@@ -1,3 +1,5 @@
+import { daysUntil } from "@/lib/operations/date-input";
+
 type PaymentAccountState = {
   cancelledAt: Date | null;
   fulfilledAt: Date | null;
@@ -39,4 +41,16 @@ export function assertCanCancelPaymentAccount(
       "Contul achitat nu poate fi anulat fără o rambursare înregistrată.",
     );
   }
+}
+
+/** Ce așteaptă un cont: banii (la termen sau restant), marfa, sau nimic. */
+export type PaymentAccountStage = "restante" | "neachitate" | "de-predat" | "finalizate" | "anulate";
+
+export function paymentAccountStage(
+  account: PaymentAccountState & { dueDate: Date | null },
+  now: Date = new Date(),
+): PaymentAccountStage {
+  if (account.cancelledAt) return "anulate";
+  if (account.paidAt) return account.fulfilledAt ? "finalizate" : "de-predat";
+  return account.dueDate && daysUntil(new Date(account.dueDate), now) < 0 ? "restante" : "neachitate";
 }

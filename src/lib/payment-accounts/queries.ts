@@ -65,7 +65,15 @@ export async function getPaymentAccountsData() {
   );
 
   return {
-    accounts,
+    // Decimal-ul Prisma nu trece pragul server→client; sumele pleacă numere.
+    accounts: accounts.map((account) => ({
+      ...account,
+      ...asNumbers(account, ["totalNet", "totalVat", "totalGross"]),
+      lines: account.lines.map((line) => ({
+        ...line,
+        ...asNumbers(line, ["unitPriceGross", "unitPriceNet", "totalNet", "totalVat", "totalGross"]),
+      })),
+    })),
     customers: customers.map((customer) => ({
       ...customer,
       discountPercent:
@@ -73,6 +81,10 @@ export async function getPaymentAccountsData() {
     })),
     warehouses,
   };
+}
+
+function asNumbers<K extends string>(row: Record<K, unknown>, keys: K[]) {
+  return Object.fromEntries(keys.map((key) => [key, Number(row[key])])) as Record<K, number>;
 }
 
 export type PaymentAccountsData = Awaited<ReturnType<typeof getPaymentAccountsData>>;
