@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getDailySales, usualDayLei } from "@/lib/reports/daily-sales";
 import { getDayCloseData, type DayCloseData } from "@/lib/reports/day-close";
 import { getPartnerBalances } from "@/lib/partners/debt";
 import { formatDateInputValue } from "@/lib/operations/date-input";
@@ -66,8 +67,9 @@ export async function getTodayDashboardData(user: {
     overdueProformas,
     unpaidProformasCount,
     partnerBalances,
-    restockAgg,
+    restockProducts,
     lowStockRows,
+    lastDays,
   ] = await Promise.all([
     getDayCloseData(todayKey),
 
@@ -178,12 +180,13 @@ export async function getTodayDashboardData(user: {
     canModify ? getPartnerBalances() : Promise.resolve(new Map<string, number>()),
 
     canModify
-      ? prisma.restockTask.aggregate({
+      ? // Pe piese, ca în meniu și în listă: aceeași piesă vândută de două ori e un singur rând.
+        prisma.restockTask.groupBy({
+          by: ["productId"],
           where: { status: "PENDING", warehouse: { name: "Pavilion 110A" } },
-          _count: true,
           _sum: { quantity: true },
         })
-      : Promise.resolve({ _count: 0, _sum: { quantity: 0 } }),
+      : [],
 
     canModify
       ? prisma.$queryRaw<{ cnt: number }[]>`
@@ -191,6 +194,10 @@ export async function getTodayDashboardData(user: {
           FROM "Product"
           WHERE COALESCE(stock, 0) <= COALESCE("minStock", 3)`
       : Promise.resolve([{ cnt: 0 }]),
+
+    canModify
+      ? getDailySales(new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000), todayStart)
+      : Promise.resolve([]),
   ]);
 
   let totalReceivablesLei = 0;
@@ -235,6 +242,8 @@ export async function getTodayDashboardData(user: {
     canModify,
     canReview,
     dayClose: dayClose as DayCloseData,
+    /** Media zilelor cu vânzări din ultimele 30; null cât timp sunt prea puține. */
+    usualDayLei: usualDayLei(lastDays, todayKey),
     pendingApprovalsCount,
     pendingApprovals: pendingApprovals.map(
       (row): TodayPendingItem => ({
@@ -308,8 +317,8 @@ export async function getTodayDashboardData(user: {
       topDebtors,
     },
     inventory: {
-      restockTasksCount: restockAgg._count,
-      restockPiecesCount: restockAgg._sum.quantity ?? 0,
+      restockProductsCount: restockProducts.length,
+      restockPiecesCount: restockProducts.reduce((sum, product) => sum + (product._sum.quantity ?? 0), 0),
       lowStockCount: lowStockRows[0]?.cnt ?? 0,
     },
   };
