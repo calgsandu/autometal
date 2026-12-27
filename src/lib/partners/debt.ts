@@ -92,7 +92,7 @@ export async function getPartnerLedger(partnerId: string) {
     }),
   ]);
 
-  const entries: PartnerLedgerEntry[] = [
+  const all: PartnerLedgerEntry[] = [
     ...openSales.map((sale) => ({
       id: sale.id,
       kind: "SALE" as const,
@@ -115,9 +115,7 @@ export async function getPartnerLedger(partnerId: string) {
       amountLei: -Number(payment.amount),
       lockedByPaymentAccount: Boolean(payment.idempotencyKey?.startsWith("payment-account")),
     })),
-  ]
-    .sort((a, b) => b.date.getTime() - a.date.getTime())
-    .slice(0, LEDGER_LIMIT);
+  ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
-  return { entries };
+  return { entries: all.slice(0, LEDGER_LIMIT), complete: all.length < LEDGER_LIMIT };
 }

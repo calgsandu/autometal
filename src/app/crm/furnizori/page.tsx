@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Factory, Mail, PackagePlus, Phone, Search, Truck } from "lucide-react";
+import { Mail, Phone, Search } from "lucide-react";
 import { PartnerFormDialog, type PartnerFormValue } from "@/app/partners/partner-form-dialog";
 import { PartnerDeleteButton } from "@/app/partners/partner-delete-button";
 import { RowMenu } from "@/app/components/row-menu";
@@ -17,9 +17,12 @@ import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import { telHref } from "@/lib/phone";
-import { PartnerProfileDrawer } from "../_components/partner-profile-drawer";
+import { PartnerFacts, PartnerProfileDrawer } from "../_components/partner-profile-drawer";
+import { ShareBlocks } from "../_components/share-blocks";
 import {
-  DailyMetric,
+  BandFigure,
+  BandStats,
+  EmptyState,
   FilterField,
   FilterReset,
   FilterSubmit,
@@ -28,8 +31,9 @@ import {
   TableHead,
   WorkspaceSkeleton,
   filterControlCls,
+  smallButtonCls,
 } from "../_components/ui";
-import { formatDate, formatMoney, formatNumber, formatText } from "../_components/format";
+import { countOf, formatDate, formatMoney, formatNumber } from "../_components/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -47,10 +51,18 @@ export default async function PartnersPage({
 
   return (
     <>
-      <CrmHeader section="furnizori" role={appUser.role}>
+      <CrmHeader
+        section="furnizori"
+        role={appUser.role}
+        hero={
+          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-36 rounded-[0.375rem] bg-(--c-surface)" />}>
+            <SupplyBand dataPromise={dataPromise} />
+          </Suspense>
+        }
+      >
         {canModify ? <PartnerFormDialog defaultKind="SUPPLIER" triggerLabel="Adaugă furnizor" /> : null}
       </CrmHeader>
-      <Suspense fallback={<WorkspaceSkeleton cards={3} rows={8} />}>
+      <Suspense fallback={<WorkspaceSkeleton rows={8} />}>
         <Loader
           dataPromise={dataPromise}
           detailPromise={detailPromise}
@@ -111,9 +123,7 @@ function PartnersWorkspace({
       )
     : partners;
 
-  const totalSuppliedLei = partners.reduce((sum, p) => sum + p.suppliedLei, 0);
-  const totalReceipts = partners.reduce((sum, p) => sum + p.receiptCount, 0);
-  const totalExtOrders = partners.reduce((sum, p) => sum + p._count.externalOrders, 0);
+  const mostSupplied = Math.max(...partners.map((p) => p.suppliedLei), 1);
 
   const hrefFor = (supplierId?: string) => {
     const qs = new URLSearchParams();
@@ -124,22 +134,7 @@ function PartnersWorkspace({
   };
 
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
-      <div className="stat-strip grid sm:grid-cols-3">
-        <DailyMetric icon={Factory} label="Furnizori activi" value={formatNumber(partners.length)} />
-        <DailyMetric
-          icon={PackagePlus}
-          label="Marfă recepționată"
-          value={`${formatMoney(totalSuppliedLei)} lei`}
-          hint={`${formatNumber(totalReceipts)} recepții`}
-        />
-        <DailyMetric
-          icon={Truck}
-          label="Comenzi speciale (La comandă)"
-          value={formatNumber(totalExtOrders)}
-        />
-      </div>
-
+    <section className="motion-page grid grid-cols-1 gap-3 p-4 lg:px-6">
       {openSupplier && supplierDetail ? (
         <SupplierProfileDrawer
           canModify={canModify}
@@ -163,108 +158,88 @@ function PartnersWorkspace({
       </form>
 
       <div className="overflow-hidden crm-card">
-        <div className="overflow-x-auto">
-          <table className="crm-table w-full min-w-[780px] border-collapse text-left text-sm">
-            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
+        {filtered.length === 0 ? (
+          partners.length === 0 ? (
+            <EmptyState title="Încă niciun furnizor" part="p13735-1z">
+              Adaugă-i pe cei de la care iei marfă: îi alegi apoi la recepții și la comenzi.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Niciun furnizor găsit" part="p13735-1z">Încearcă alt nume sau alt număr de telefon.</EmptyState>
+          )
+        ) : (
+          <table className="crm-table w-full border-collapse text-left text-sm">
+            <thead className="border-b border-(--c-line-2) bg-(--c-surface-2)">
               <tr>
                 <TableHead>Furnizor</TableHead>
-                <TableHead secondary>IDNO / TVA</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead secondary>Adresă / Observații</TableHead>
-                <TableHead align="right">Aprovizionat</TableHead>
-                <TableHead align="right" secondary>Operațiuni</TableHead>
-                {canModify ? <TableHead align="right">Acțiuni</TableHead> : null}
+                <TableHead secondary>Contact</TableHead>
+                <TableHead secondary>Adresă și condiții</TableHead>
+                <TableHead secondary>IDNO</TableHead>
+                <TableHead align="right">Marfă primită</TableHead>
+                <TableHead align="right" secondary>Ultima recepție</TableHead>
+                {canModify ? <TableHead align="right"><span className="sr-only">Acțiuni</span></TableHead> : null}
               </tr>
             </thead>
             <tbody>
               {filtered.map((partner) => {
                 const phoneLink = telHref(partner.phone);
                 return (
-                  <tr
-                    key={partner.id}
-                    className="motion-table-row border-t border-(--c-line-2) align-top hover:bg-(--c-surface-2)"
-                  >
-                    <TableCell className="font-semibold text-(--c-ink)">
+                  <tr key={partner.id} className="motion-table-row border-t border-(--c-line-2) first:border-t-0 hover:bg-(--c-surface-2)">
+                    <TableCell>
                       <Link
                         href={hrefFor(openSupplier?.id === partner.id ? undefined : partner.id)}
                         scroll={false}
-                        className="text-(--c-accent-strong) hover:underline"
+                        className="font-semibold underline-offset-4 hover:underline"
                       >
                         {partner.name}
                       </Link>
-                      <span className="mt-0.5 block text-xs font-normal text-(--c-muted)">
-                        {formatPartnerKind(partner.kind)}
-                        {partner.lastReceiptAt ? ` · ultima recepție ${formatDate(partner.lastReceiptAt)}` : ""}
+                      <span className="block text-xs text-(--c-muted)">
+                        {countOf(partner.receiptCount, "o recepție", "recepții")}
+                        {partner._count.externalOrders > 0 ? `, ${countOf(partner._count.externalOrders, "o comandă", "comenzi")} pentru clienți` : ""}
+                        {partner.kind === "BOTH" ? ", e și client" : ""}
                       </span>
+                      {phoneLink ? <a href={phoneLink} className="text-xs tabular-nums underline-offset-4 hover:underline lg:hidden">{partner.phone}</a> : null}
                     </TableCell>
-                    <TableCell secondary className="text-xs tabular-nums">
-                      <span className="block">{formatText(partner.idno)}</span>
-                      {partner.vatCode ? (
-                        <span className="mt-0.5 block text-(--c-muted-2)">TVA {partner.vatCode}</span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-(--c-muted)">
+                    <TableCell secondary>
                       {partner.phone ? (
                         phoneLink ? (
-                          <a href={phoneLink} className="block font-medium text-(--c-ink-2) hover:underline">
-                            {partner.phone}
-                          </a>
+                          <a href={phoneLink} className="block font-medium tabular-nums underline-offset-4 hover:underline">{partner.phone}</a>
                         ) : (
                           <span className="block">{partner.phone}</span>
                         )
-                      ) : (
-                        <span className="block">-</span>
-                      )}
+                      ) : null}
                       {partner.email ? (
-                        <a href={`mailto:${partner.email}`} className="mt-0.5 block text-xs hover:underline">
-                          {partner.email}
-                        </a>
+                        <a href={`mailto:${partner.email}`} className="block text-xs text-(--c-muted) hover:underline">{partner.email}</a>
                       ) : null}
                     </TableCell>
-                    <TableCell secondary className="max-w-xs text-(--c-muted)">
-                      {formatText(partner.address)}
-                      {partner.notes ? (
-                        <span className="mt-0.5 block text-xs text-(--c-muted-2)">{partner.notes}</span>
-                      ) : null}
+                    <TableCell secondary className="max-w-xs">
+                      {partner.address}
+                      {partner.notes ? <span className="block text-xs text-(--c-muted)">{partner.notes}</span> : null}
                     </TableCell>
-                    <TableCell align="right">
-                      <span className="block font-semibold tabular-nums text-(--c-ink)">
-                        {partner.suppliedLei > 0 ? `${formatMoney(partner.suppliedLei)} lei` : "—"}
+                    <TableCell secondary className="tabular-nums text-(--c-muted)">
+                      {partner.idno}
+                      {partner.vatCode ? <span className="block text-xs">TVA {partner.vatCode}</span> : null}
+                    </TableCell>
+                    <TableCell align="right" className="whitespace-nowrap lg:min-w-44">
+                      <span className="font-semibold tabular-nums">{formatMoney(partner.suppliedLei)} lei</span>
+                      <span className="crm-bar mt-1">
+                        <span style={{ width: `${(Math.max(partner.suppliedLei, 0) / mostSupplied) * 100}%` }} />
                       </span>
                       {partner.kind === "BOTH" && partner.balanceLei !== 0 ? (
-                        <span className="mt-0.5 block text-xs tabular-nums text-(--c-muted)">
-                          sold client: {formatMoney(partner.balanceLei)} lei
-                        </span>
+                        <span className="block text-xs tabular-nums text-(--c-muted)">sold ca client: {formatMoney(partner.balanceLei)} lei</span>
                       ) : null}
                     </TableCell>
-                    <TableCell align="right" secondary>
-                      <span className="font-semibold tabular-nums text-(--c-ink)">
-                        {formatNumber(partner.receiptCount)} recepții
-                      </span>
-                      <span className="mt-0.5 block text-xs text-(--c-muted-2)">
-                        {partner._count.externalOrders} comenzi externe
-                      </span>
+                    <TableCell align="right" secondary className="whitespace-nowrap text-(--c-muted)">
+                      {partner.lastReceiptAt ? formatDate(partner.lastReceiptAt) : ""}
                     </TableCell>
                     {canModify ? (
                       <TableCell align="right">
-                        <div className="flex justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
                           {partner.kind === "BOTH" ? (
-                            <PartnerLedgerButton
-                              balanceLei={partner.balanceLei}
-                              partnerId={partner.id}
-                              partnerName={partner.name}
-                            />
+                            <PartnerLedgerButton compact balanceLei={partner.balanceLei} partnerId={partner.id} partnerName={partner.name} />
                           ) : null}
                           <RowMenu label={partner.name}>
-                            <PartnerFormDialog
-                              partner={toPartnerFormValue(partner)}
-                              triggerKind="row"
-                              triggerLabel="Editează"
-                            />
-                            <PartnerDeleteButton
-                              partnerId={partner.id}
-                              partnerName={partner.name}
-                            />
+                            <PartnerFormDialog partner={toPartnerFormValue(partner)} triggerKind="row" triggerLabel="Editează" />
+                            <PartnerDeleteButton partnerId={partner.id} partnerName={partner.name} />
                           </RowMenu>
                         </div>
                       </TableCell>
@@ -274,14 +249,46 @@ function PartnersWorkspace({
               })}
             </tbody>
           </table>
-        </div>
-        {filtered.length === 0 ? (
-          <div className="px-4 py-12 text-center text-sm text-(--c-muted)">
-            {partners.length === 0 ? "Nu există furnizori încă." : "Niciun furnizor nu corespunde căutării."}
-          </div>
-        ) : null}
+        )}
       </div>
     </section>
+  );
+}
+
+/** De la cine vine marfa: totalul și fiecare furnizor, lat cât a livrat. */
+async function SupplyBand({ dataPromise }: { dataPromise: Promise<PartnersData> }) {
+  const { partners } = await dataPromise;
+  const total = (pick: (partner: PartnerRow) => number) => partners.reduce((sum, partner) => sum + pick(partner), 0);
+  const suppliers = partners.filter((partner) => partner.suppliedLei > 0).sort((a, b) => b.suppliedLei - a.suppliedLei);
+  const rest = suppliers.slice(6);
+  const restLei = rest.reduce((sum, partner) => sum + partner.suppliedLei, 0);
+
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <BandFigure label="Marfă primită de la furnizori" value={`${formatMoney(total((partner) => partner.suppliedLei))} lei`} />
+        <BandStats
+          stats={[
+            { label: "Furnizori", value: formatNumber(partners.length) },
+            { label: "Recepții", value: formatNumber(total((partner) => partner.receiptCount)) },
+            { label: "Comenzi clienți", value: formatNumber(total((partner) => partner._count.externalOrders)) },
+          ]}
+        />
+      </div>
+      <ShareBlocks
+        label="Câtă marfă a venit de la fiecare"
+        blocks={[
+          ...suppliers.slice(0, 6).map((partner) => ({
+            key: partner.id,
+            name: partner.name,
+            value: `${formatMoney(partner.suppliedLei)} lei`,
+            amount: partner.suppliedLei,
+            href: `/crm/furnizori?furnizor=${partner.id}`,
+          })),
+          ...(restLei > 0 ? [{ key: "rest", name: `alți ${formatNumber(rest.length)}`, value: `${formatMoney(restLei)} lei`, amount: restLei }] : []),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -301,7 +308,7 @@ function SupplierProfileDrawer({
   return (
     <PartnerProfileDrawer
       title={supplier.name}
-      subtitle={`${formatPartnerKind(supplier.kind)} · ${formatNumber(supplier.receiptCount)} recepții`}
+      subtitle={`${formatPartnerKind(supplier.kind)}, ${countOf(supplier.receiptCount, "o recepție", "recepții")}`}
       closeHref={closeHref}
       actions={
         canModify ? (
@@ -327,7 +334,7 @@ function SupplierProfileDrawer({
           {phoneLink ? (
             <a
               href={phoneLink}
-              className="button-secondary inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-ink) hover:border-(--c-line-strong)"
+              className={smallButtonCls}
             >
               <Phone className="size-3.5" aria-hidden="true" /> Sună ({supplier.phone})
             </a>
@@ -335,50 +342,38 @@ function SupplierProfileDrawer({
           {supplier.email ? (
             <a
               href={`mailto:${supplier.email}`}
-              className="button-secondary inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-ink) hover:border-(--c-line-strong)"
+              className={smallButtonCls}
             >
               <Mail className="size-3.5" aria-hidden="true" /> {supplier.email}
             </a>
           ) : null}
           <Link
             href={`/crm/documente?dtype=RECEIPT&partner=${supplier.id}`}
-            className="button-secondary ml-auto inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-accent-strong) hover:border-(--c-line-strong)"
+            className={`${smallButtonCls} ml-auto`}
           >
-            Toate recepțiile →
+            Toate recepțiile
           </Link>
         </div>
 
-        <dl className="grid gap-x-6 gap-y-2 border-t border-(--c-line-2) pt-3 text-xs sm:grid-cols-3">
-          <div>
-            <dt className="text-(--c-muted-2)">IDNO / Cod TVA</dt>
-            <dd className="mt-0.5 font-medium text-(--c-ink)">
-              {formatText(supplier.idno)}
-              {supplier.vatCode ? ` · TVA ${supplier.vatCode}` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-(--c-muted-2)">IBAN / Bancă</dt>
-            <dd className="mt-0.5 font-mono text-[11px] text-(--c-ink)">
-              {supplier.iban ?? "—"}
-              {supplier.bankName ? ` (${supplier.bankName})` : ""}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-(--c-muted-2)">Total aprovizionat</dt>
-            <dd className="mt-0.5 font-semibold text-(--c-ink)">
-              {formatMoney(supplier.suppliedLei)} lei
-            </dd>
-          </div>
-        </dl>
+        <PartnerFacts
+          facts={[
+            ["Marfă primită", `${formatMoney(supplier.suppliedLei)} lei`],
+            ["IDNO", supplier.idno],
+            ["Cod TVA", supplier.vatCode],
+            ["Adresă", supplier.address],
+            ["IBAN", supplier.iban],
+            ["Bancă", supplier.bankName],
+          ]}
+        />
 
         {supplier.notes ? (
-          <div className="rounded-xl border border-(--c-amber-line) bg-(--c-amber-soft) px-3 py-2 text-xs text-(--c-amber)">
+          <div className="rounded-[0.375rem] border border-(--c-amber-line) bg-(--c-amber-soft) px-3 py-2 text-xs text-(--c-amber)">
             <span className="font-semibold">Condiții / Observații:</span> {supplier.notes}
           </div>
         ) : null}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="crm-card p-4">
           <h3 className="text-sm font-semibold text-(--c-ink)">
             Recepții recente ({detail.receipts.length})
@@ -392,10 +387,10 @@ function SupplierProfileDrawer({
                   <div>
                     <span className="font-semibold text-(--c-ink)">Recepție #{rec.number}</span>
                     <span className="ml-1.5 text-(--c-muted)">
-                      {formatDate(rec.documentDate)} · {rec.warehouse.name}
+                      {formatDate(rec.documentDate)}, {rec.warehouse.name}
                     </span>
                     {rec.externalNumber ? (
-                      <span className="block font-mono text-[11px] text-(--c-muted-2)">
+                      <span className="block text-xs text-(--c-muted)">
                         Factură: {rec.externalNumber}
                       </span>
                     ) : null}
@@ -411,7 +406,7 @@ function SupplierProfileDrawer({
 
         <div className="crm-card p-4">
           <h3 className="text-sm font-semibold text-(--c-ink)">
-            Comenzi speciale „La comandă” ({detail.externalOrders.length})
+            Comenzi pentru clienți ({detail.externalOrders.length})
           </h3>
           {detail.externalOrders.length === 0 ? (
             <p className="mt-2 text-sm text-(--c-muted)">Nicio comandă externă.</p>
