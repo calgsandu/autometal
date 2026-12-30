@@ -120,7 +120,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
         <Strip
           locale={locale}
           label={copy.nav.categories}
-          className="pb-14 pt-4 md:pb-28 md:pt-8"
+          className="mb-14 mt-4 md:mb-28 md:mt-8"
           listClassName="gap-x-7 px-(--side) md:gap-x-10 lg:justify-between"
         >
           {otherTypes.map((type) => (

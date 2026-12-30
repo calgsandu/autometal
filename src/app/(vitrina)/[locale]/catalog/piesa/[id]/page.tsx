@@ -93,7 +93,7 @@ export default async function ProductPage({
       href={STORE.mapsUrl}
       target="_blank"
       rel="noopener"
-      className="underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
+      className="-my-3 inline-block py-3 underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
     >
       {copy.shop.address}
     </a>,
