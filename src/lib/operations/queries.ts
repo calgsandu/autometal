@@ -16,6 +16,7 @@ import {
   inventoryDocumentWhere,
   inventoryWhere,
   normalizeInventoryPage,
+  parseDay,
 } from "@/lib/operations/inventory-filter";
 
 /** Câte documente arată o secțiune de operațiuni (filtrele complete sunt în Documente). */
@@ -341,7 +342,7 @@ export async function getInventoryData(params: {
     page,
     pageSize: INVENTORY_PAGE_SIZE,
     pageCount,
-    filters: { from: params.from ?? "", to: params.to ?? "" },
+    filters: { from: parseDay(params.from) ? params.from! : "", to: parseDay(params.to) ? params.to! : "" },
   };
 }
 

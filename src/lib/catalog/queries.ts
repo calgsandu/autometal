@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { findMatchingProductIds } from "@/lib/catalog/product-match";
+import { searchedNumber } from "@/lib/searched-number";
 import { countByState } from "@/lib/catalog/stock-state";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -224,7 +225,7 @@ export function buildProductWhere(
   matchedIds: string[] | null = null,
 ): Prisma.ProductWhereInput {
   const filters: Prisma.ProductWhereInput[] = [];
-  const year = params.year ? Number(params.year) : null;
+  const year = searchedNumber(params.year ?? "");
 
   if (matchedIds) {
     filters.push({ id: { in: matchedIds } });
@@ -246,7 +247,7 @@ export function buildProductWhere(
     filters.push({ typeId: params.type });
   }
 
-  if (year && Number.isInteger(year)) {
+  if (year) {
     filters.push(
       compatibleFitmentFilter({
         AND: [

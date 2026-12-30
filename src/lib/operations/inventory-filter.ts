@@ -9,7 +9,8 @@ export type InventoryFilters = {
 };
 
 export function parseDay(value: string | undefined) {
-  if (!value) return null;
+  // Doar AAAA-LL-ZZ: ziua ajunge și în numele fișierului exportat.
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const parsed = new Date(`${value}T00:00:00`);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }

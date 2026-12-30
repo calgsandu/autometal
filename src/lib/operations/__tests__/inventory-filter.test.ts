@@ -3,6 +3,7 @@ import {
   inventoryDocumentWhere,
   inventoryWhere,
   normalizeInventoryPage,
+  parseDay,
 } from "@/lib/operations/inventory-filter";
 
 // Secțiunea Transferuri exclude exact ce se potrivește aici, deci marca unui
@@ -27,6 +28,10 @@ const openEnded = inventoryWhere({ warehouseId: "wh1", from: "2026-08-01" });
 assert.deepEqual(Object.keys(openEnded.documentDate as object), ["gte"]);
 
 assert.equal(inventoryWhere({ warehouseId: "wh1", from: "nu-i dată" }).documentDate, undefined);
+// Ziua ajunge în numele fișierului exportat: nimic în afară de o dată curată.
+for (const value of ['2026-08-01"; filename="x.exe', "(x)2026-08-01", "2026-08-01\r\n", "2026-8-1", "ă2026-08-01"])
+  assert.equal(parseDay(value), null, value);
+assert.ok(parseDay("2026-08-01"));
 
 assert.equal(normalizeInventoryPage(undefined), 1);
 assert.equal(normalizeInventoryPage("0"), 1);

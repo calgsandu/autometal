@@ -475,6 +475,8 @@ export const getProductDetails = catalogQuery(
   // Cheie nouă la fiecare schimbare de formă: o citire veche din cache ar strica pagina.
   "product-pairs",
   async (id: string, locale: CatalogLocale): Promise<ProductDetails | null> => {
+    // Adresa o scrie oricine; un octet nul în ea dărâma interogarea (500 în loc de 404).
+    if (!/^\w{1,40}$/.test(id)) return null;
     const product = await prisma.product.findUnique({
       where: { id },
       include: {

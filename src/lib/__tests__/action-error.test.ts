@@ -27,4 +27,15 @@ test("mesajele noastre ajung la om, cele interne nu", (t) => {
     ),
     /^Există deja/,
   );
+  // O cantitate de zece cifre nu încape în bază: omul află că numărul e prea mare.
+  assert.match(
+    actionErrorMessage(
+      new Prisma.PrismaClientKnownRequestError("Value out of range for the type", {
+        code: "P2020",
+        clientVersion: "7",
+      }),
+      fallback,
+    ),
+    /prea mare/,
+  );
 });

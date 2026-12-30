@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { COMPANY } from "@/lib/company";
 import { XLSX, xlsxResponse } from "@/lib/export/xlsx";
 import { createPdf, drawDocumentHeader, drawTable, pdfResponse, type PdfColumn } from "@/lib/export/pdf";
-import { inventoryWhere } from "@/lib/operations/inventory-filter";
+import { inventoryWhere, parseDay } from "@/lib/operations/inventory-filter";
 import { productLineSubtitle } from "@/lib/catalog/product-line-label";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +25,12 @@ export async function GET(request: Request) {
 
   const searchParams = new URL(request.url).searchParams;
   const warehouseId = searchParams.get("wh") ?? "";
-  const from = searchParams.get("from") ?? undefined;
-  const to = searchParams.get("to") ?? undefined;
+  const day = (key: string) => {
+    const value = searchParams.get(key) ?? undefined;
+    return parseDay(value) ? value : undefined;
+  };
+  const from = day("from");
+  const to = day("to");
 
   const warehouse = warehouseId
     ? await prisma.warehouse.findUnique({ where: { id: warehouseId }, select: { name: true } })

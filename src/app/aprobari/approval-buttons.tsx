@@ -65,7 +65,7 @@ export function RejectButton({ operationId }: { operationId: string }) {
           icon={X}
           idleLabel="Confirmă respingerea"
           pendingLabel="Se respinge…"
-          className="button-primary inline-flex h-9 items-center gap-1.5 bg-(--c-red) px-3 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60"
+          className="button-primary inline-flex h-9 items-center gap-1.5 bg-(--c-red) px-3 text-sm font-semibold text-(--c-surface) disabled:cursor-wait disabled:opacity-60"
         />
       </div>
     </form>

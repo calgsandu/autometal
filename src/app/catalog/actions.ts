@@ -6,6 +6,7 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
+import { lockRow } from "@/lib/lock-row";
 import { PHOTOS_TAG, removePhoto, savePhoto } from "@/lib/vitrina/photos";
 import { revalidateVitrina } from "@/lib/vitrina/revalidate";
 import { logAudit, logAuditRequired } from "@/lib/audit";
@@ -248,27 +249,30 @@ export async function deleteProductAction(
     const productId = readString(formData, "productId");
     if (!productId) throw new Error("Lipsește produsul pentru ștergere.");
 
-    const [lines, accountLines, restockTasks, activeStocks] = await Promise.all([
-      prisma.stockDocumentLine.count({ where: { productId } }),
-      prisma.paymentAccountLine.count({ where: { productId } }),
-      prisma.restockTask.count({ where: { productId } }),
-      prisma.warehouseStock.count({ where: { productId, quantity: { not: 0 } } }),
-    ]);
-    if (lines > 0) {
-      throw new Error(`Produsul apare în ${countOf(lines, "un rând", "rânduri")} din documentele de stoc și nu poate fi șters.`);
-    }
-    if (accountLines > 0) {
-      throw new Error(`Produsul apare în ${accountLines} conturi de plată și nu poate fi șters.`);
-    }
-    if (restockTasks > 0) {
-      throw new Error("Produsul este pe lista „De adus” și nu poate fi șters.");
-    }
-    if (activeStocks > 0) {
-      throw new Error("Produsul are stoc nenul într-un depozit și nu poate fi șters.");
-    }
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "Product", productId);
+      const [lines, accountLines, restockTasks, activeStocks] = await Promise.all([
+        tx.stockDocumentLine.count({ where: { productId } }),
+        tx.paymentAccountLine.count({ where: { productId } }),
+        tx.restockTask.count({ where: { productId } }),
+        tx.warehouseStock.count({ where: { productId, quantity: { not: 0 } } }),
+      ]);
+      if (lines > 0) {
+        throw new Error(`Produsul apare în ${countOf(lines, "un rând", "rânduri")} din documentele de stoc și nu poate fi șters.`);
+      }
+      if (accountLines > 0) {
+        throw new Error(`Produsul apare în ${accountLines} conturi de plată și nu poate fi șters.`);
+      }
+      if (restockTasks > 0) {
+        throw new Error("Produsul este pe lista „De adus” și nu poate fi șters.");
+      }
+      if (activeStocks > 0) {
+        throw new Error("Produsul are stoc nenul într-un depozit și nu poate fi șters.");
+      }
 
-    // WarehouseStock rows cascade-delete with the product.
-    const deleted = await prisma.product.delete({ where: { id: productId } });
+      // WarehouseStock rows cascade-delete with the product.
+      return tx.product.delete({ where: { id: productId } });
+    });
 
     await logAudit(prisma, user, {
       action: "DELETE",

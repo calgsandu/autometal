@@ -202,7 +202,8 @@ export async function deleteExternalOrderAction(
       );
     }
 
-    const order = await prisma.externalOrder.delete({ where: { id } });
+    // Livrată între timp de altcineva, comanda are deja vânzare: condiția o ține.
+    const order = await prisma.externalOrder.delete({ where: { id, AND: { saleDocumentId: null } } });
     await logAudit(prisma, appUser, {
       action: "DELETE",
       entity: "ExternalOrder",

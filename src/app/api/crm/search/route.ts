@@ -8,6 +8,7 @@ import {
   type ProductSearchResult,
 } from "@/lib/catalog/product-search";
 import { findMatchingProductIds } from "@/lib/catalog/product-match";
+import { searchedNumber } from "@/lib/searched-number";
 import { productLabelInclude } from "@/lib/catalog/product-include";
 import { STATUS_LABELS } from "@/lib/external-orders/status";
 
@@ -74,9 +75,8 @@ export async function GET(request: NextRequest) {
 
   const raw = request.nextUrl.searchParams.get("q") ?? "";
   const query = raw.trim().replace(/\s+/g, " ").slice(0, PRODUCT_SEARCH_MAX_QUERY);
-  const numeric = Number.parseInt(query.replace(/^#/, ""), 10);
-  const hasNumber = Number.isInteger(numeric) && numeric > 0 && /^#?\d+$/.test(query);
-  if (query.length < 2 && !hasNumber) {
+  const number = searchedNumber(query);
+  if (query.length < 2 && number === null) {
     return Response.json(EMPTY_RESPONSE);
   }
 
@@ -129,7 +129,7 @@ export async function GET(request: NextRequest) {
     prisma.paymentAccount.findMany({
       where: {
         OR: [
-          ...(hasNumber ? [{ number: numeric }] : []),
+          ...(number !== null ? [{ number }] : []),
           { customerName: { contains: query, mode: "insensitive" } },
           { customerIdno: { contains: query, mode: "insensitive" } },
         ],
@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
     prisma.externalOrder.findMany({
       where: {
         OR: [
-          ...(hasNumber ? [{ number: numeric }] : []),
+          ...(number !== null ? [{ number }] : []),
           { customerName: { contains: query, mode: "insensitive" } },
           { customerPhone: { contains: query, mode: "insensitive" } },
           { productCode: { contains: query, mode: "insensitive" } },
@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
       where: {
         ...(canModify ? {} : { type: "SALE" as const }),
         OR: [
-          ...(hasNumber ? [{ number: numeric }] : []),
+          ...(number !== null ? [{ number }] : []),
           { externalNumber: { contains: query, mode: "insensitive" } },
           { partner: { name: { contains: query, mode: "insensitive" } } },
         ],

@@ -5,6 +5,7 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
+import { lockRow } from "@/lib/lock-row";
 import { parsePartnerForm } from "@/lib/partners/validate";
 import { logAudit } from "@/lib/audit";
 import { isDuplicateKeyError, readToken } from "@/lib/operations/idempotency";
@@ -179,21 +180,23 @@ export async function deletePartnerAction(
     });
     if (!partner) throw new Error("Partenerul nu există.");
 
-    const [documents, paymentAccounts, payments, externalOrders, externalLines] = await Promise.all([
-      prisma.stockDocument.count({ where: { partnerId: id } }),
-      prisma.paymentAccount.count({ where: { partnerId: id } }),
-      prisma.partnerPayment.count({ where: { partnerId: id } }),
-      prisma.externalOrder.count({ where: { supplierId: id } }),
-      prisma.stockDocumentLine.count({ where: { externalSupplierId: id } }),
-    ]);
-    const totalLinked = documents + paymentAccounts + payments + externalOrders + externalLines;
-    if (totalLinked > 0) {
-      throw new Error(
-        `Partenerul are ${totalLinked} operațiuni/documente legate (vânzări, recepții, încasări, proforme sau comenzi) și nu poate fi șters.`,
-      );
-    }
-
-    await prisma.partner.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "Partner", id);
+      const [documents, paymentAccounts, payments, externalOrders, externalLines] = await Promise.all([
+        tx.stockDocument.count({ where: { partnerId: id } }),
+        tx.paymentAccount.count({ where: { partnerId: id } }),
+        tx.partnerPayment.count({ where: { partnerId: id } }),
+        tx.externalOrder.count({ where: { supplierId: id } }),
+        tx.stockDocumentLine.count({ where: { externalSupplierId: id } }),
+      ]);
+      const totalLinked = documents + paymentAccounts + payments + externalOrders + externalLines;
+      if (totalLinked > 0) {
+        throw new Error(
+          `Partenerul are ${totalLinked} operațiuni/documente legate (vânzări, recepții, încasări, proforme sau comenzi) și nu poate fi șters.`,
+        );
+      }
+      await tx.partner.delete({ where: { id } });
+    });
     await logAudit(prisma, user, {
       action: "DELETE",
       entity: "Partner",

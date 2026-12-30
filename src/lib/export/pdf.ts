@@ -33,7 +33,7 @@ export function pdfResponse(doc: PDFKit.PDFDocument, filename: string): Promise<
         new Response(new Uint8Array(Buffer.concat(chunks)), {
           headers: {
             "Content-Type": "application/pdf",
-            "Content-Disposition": `attachment; filename="${filename}"`,
+            "Content-Disposition": `attachment; filename="${filename.replace(/["\r\n\\]/g, "_")}"`,
             "Cache-Control": "no-store",
           },
         }),

@@ -5,6 +5,7 @@ import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
+import { lockRow } from "@/lib/lock-row";
 import { revalidateVitrina } from "@/lib/vitrina/revalidate";
 import { logAudit } from "@/lib/audit";
 import {
@@ -101,9 +102,12 @@ export async function deleteBrandAction(_s: AdminActionState, fd: FormData): Pro
     const user = await requireWrite();
     const brandId = id(fd);
     if (!brandId) throw new Error("Brand lipsă.");
-    const models = await prisma.carModel.count({ where: { brandId } });
-    if (models > 0) throw new Error(`Brandul are ${countOf(models, "un model", "modele")} și nu poate fi șters.`);
-    const deleted = await prisma.brand.delete({ where: { id: brandId } });
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "Brand", brandId);
+      const models = await tx.carModel.count({ where: { brandId } });
+      if (models > 0) throw new Error(`Brandul are ${countOf(models, "un model", "modele")} și nu poate fi șters.`);
+      return tx.brand.delete({ where: { id: brandId } });
+    });
     await logAudit(prisma, user, {
       action: "DELETE",
       entity: "Brand",
@@ -239,11 +243,11 @@ export async function deleteModelAction(_s: AdminActionState, fd: FormData): Pro
     const user = await requireWrite();
     const modelId = id(fd);
     if (!modelId) throw new Error("Model lipsă.");
-    const fitments = await prisma.vehicleFitment.count({ where: { carModelId: modelId } });
-    if (fitments > 0) throw new Error(`Modelul are ${fitments} compatibilități și nu poate fi șters.`);
-    const deleted = await prisma.carModel.delete({
-      where: { id: modelId },
-      include: { brand: true },
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "CarModel", modelId);
+      const fitments = await tx.vehicleFitment.count({ where: { carModelId: modelId } });
+      if (fitments > 0) throw new Error(`Modelul are ${fitments} compatibilități și nu poate fi șters.`);
+      return tx.carModel.delete({ where: { id: modelId }, include: { brand: true } });
     });
     await logAudit(prisma, user, {
       action: "DELETE",
@@ -306,13 +310,16 @@ export async function deleteFitmentAction(_s: AdminActionState, fd: FormData): P
     const user = await requireWrite();
     const fitmentId = id(fd);
     if (!fitmentId) throw new Error("Compatibilitate lipsă.");
-    const products = await prisma.product.count({
-      where: {
-        OR: [{ fitmentId }, { productFitments: { some: { fitmentId } } }],
-      },
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "VehicleFitment", fitmentId);
+      const products = await tx.product.count({
+        where: {
+          OR: [{ fitmentId }, { productFitments: { some: { fitmentId } } }],
+        },
+      });
+      if (products > 0) throw new Error(`Compatibilitatea are ${countOf(products, "un produs", "produse")} și nu poate fi ștearsă.`);
+      return tx.vehicleFitment.delete({ where: { id: fitmentId } });
     });
-    if (products > 0) throw new Error(`Compatibilitatea are ${countOf(products, "un produs", "produse")} și nu poate fi ștearsă.`);
-    const deleted = await prisma.vehicleFitment.delete({ where: { id: fitmentId } });
     await logAudit(prisma, user, {
       action: "DELETE",
       entity: "VehicleFitment",
@@ -409,19 +416,20 @@ export async function deleteWarehouseAction(_s: AdminActionState, fd: FormData):
     if (existing.name === "Pavilion 110A") {
       throw new Error("Depozitul „Pavilion 110A” nu poate fi șters.");
     }
-    // Rows with quantity 0 are just seeded placeholders — they don't block deletion.
-    const [stocks, documents, paymentAccounts, restockTasks] = await Promise.all([
-      prisma.warehouseStock.count({ where: { warehouseId, quantity: { not: 0 } } }),
-      prisma.stockDocument.count({ where: { warehouseId } }),
-      prisma.paymentAccount.count({ where: { warehouseId } }),
-      prisma.restockTask.count({ where: { warehouseId } }),
-    ]);
-    if (stocks > 0 || documents > 0 || paymentAccounts > 0 || restockTasks > 0)
-      throw new Error("Depozitul are stoc, documente sau conturi de plată legate și nu poate fi șters.");
-    await prisma.$transaction([
-      prisma.warehouseStock.deleteMany({ where: { warehouseId } }),
-      prisma.warehouse.delete({ where: { id: warehouseId } }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "Warehouse", warehouseId);
+      // Rows with quantity 0 are just seeded placeholders — they don't block deletion.
+      const [stocks, documents, paymentAccounts, restockTasks] = await Promise.all([
+        tx.warehouseStock.count({ where: { warehouseId, quantity: { not: 0 } } }),
+        tx.stockDocument.count({ where: { warehouseId } }),
+        tx.paymentAccount.count({ where: { warehouseId } }),
+        tx.restockTask.count({ where: { warehouseId } }),
+      ]);
+      if (stocks > 0 || documents > 0 || paymentAccounts > 0 || restockTasks > 0)
+        throw new Error("Depozitul are stoc, documente sau conturi de plată legate și nu poate fi șters.");
+      await tx.warehouseStock.deleteMany({ where: { warehouseId } });
+      await tx.warehouse.delete({ where: { id: warehouseId } });
+    });
     await logAudit(prisma, user, {
       action: "DELETE",
       entity: "Warehouse",

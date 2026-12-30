@@ -56,7 +56,6 @@ async function changesWithProfit(way: "scazut" | "crescut") {
 
 /** Ultimele modificări de preț, cel mai recent întâi. */
 export async function getPriceHistoryData(params: { q?: string; page?: string; profit?: string } = {}) {
-  const page = Math.max(1, Number(params.page) || 1);
   const term = params.q?.trim();
   const profit = params.profit === "scazut" || params.profit === "crescut" ? params.profit : undefined;
   const where = {
@@ -73,12 +72,16 @@ export async function getPriceHistoryData(params: { q?: string; page?: string; p
       : {}),
   };
 
-  const [recent, total, changes] = await Promise.all([
+  // Numărul paginii vine din adresă: „1.5” sau un număr uriaș ar dărâma interogarea.
+  const total = await prisma.priceChange.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(Math.max(Number.parseInt(params.page ?? "1", 10) || 1, 1), pageCount);
+
+  const [recent, changes] = await Promise.all([
     prisma.priceChange.findMany({
       where: { createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } },
       select: moneyColumns,
     }),
-    prisma.priceChange.count({ where }),
     prisma.priceChange.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -117,7 +120,7 @@ export async function getPriceHistoryData(params: { q?: string; page?: string; p
     month: priceMoves(recent.map(moneyOf)),
     page,
     pageSize: PAGE_SIZE,
-    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    pageCount,
     total,
     changes: changes.map((change): PriceChangeRow => ({
       id: change.id,

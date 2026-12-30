@@ -11,7 +11,9 @@ import { labelCompatibility, loadLabelProducts } from "@/lib/labels/request";
 export async function stickerDetailsAction(ids: string[]) {
   const user = await requireCurrentAppUser();
   if (!canWriteCatalog(user.role)) return [];
-  const products = await loadLabelProducts(ids.slice(0, 200));
+  // Lista vine din browser, deci tipul de mai sus e doar o promisiune.
+  const asked = Array.isArray(ids) ? ids.filter((id) => typeof id === "string").slice(0, 200) : [];
+  const products = await loadLabelProducts(asked);
   return products.map((product) => ({
     id: product.id,
     code: product.externalCode ?? "",

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { getCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
+import { searchedNumber } from "@/lib/searched-number";
 import { formatDate } from "@/app/crm/_components/format";
 import { lineDescription } from "@/lib/operations/line-display";
 import type { SalePaymentMethodStatus } from "@/lib/operations/sale-payment-method";
@@ -26,8 +27,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const id = params.get("id")?.trim();
   const q = params.get("q")?.trim() ?? "";
-  const numericMatch = q.replace(/^#/, "").trim();
-  const saleNumber = /^\d+$/.test(numericMatch) ? Number(numericMatch) : null;
+  const saleNumber = searchedNumber(q);
 
   const sales = await prisma.stockDocument.findMany({
     where: id

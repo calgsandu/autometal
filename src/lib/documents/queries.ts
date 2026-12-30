@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { searchedNumber } from "@/lib/searched-number";
 import type { Prisma } from "@/generated/prisma/client";
 import type { SalePaymentMethod, StockDocumentType } from "@/generated/prisma/enums";
 
@@ -45,8 +46,7 @@ export async function getDocumentsData(params: DocumentsSearchParams = {}) {
   }
 
   if (q) {
-    const cleanNum = q.replace(/^#/, "").trim();
-    const docNum = /^\d+$/.test(cleanNum) ? Number(cleanNum) : null;
+    const docNum = searchedNumber(q);
     where.OR = [
       ...(docNum !== null ? [{ number: docNum }] : []),
       { externalNumber: { contains: q, mode: "insensitive" } },
