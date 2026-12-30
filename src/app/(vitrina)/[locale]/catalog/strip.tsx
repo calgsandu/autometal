@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 
 /** Ce parte din conținut e tăiată la margini: spre stânga, spre dreapta. */
@@ -77,6 +77,15 @@ export function Strip({
   const list = useRef<HTMLUListElement>(null);
   const hidden = useOverflow(list);
   const width = fade ?? "4.5rem";
+
+  // Tabul paginii deschise poate fi departe în dreapta: se aduce la mijloc.
+  useLayoutEffect(() => {
+    const element = list.current!;
+    const active = element.querySelector("[aria-current]")?.getBoundingClientRect();
+    if (!active) return;
+    const strip = element.getBoundingClientRect();
+    element.scrollLeft += active.left + active.width / 2 - strip.left - strip.width / 2;
+  }, []);
 
   const move = (direction: 1 | -1) => {
     const element = list.current!;

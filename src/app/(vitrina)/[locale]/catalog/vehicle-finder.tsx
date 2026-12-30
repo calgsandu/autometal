@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { countParts, type PartIndex } from "@/lib/vitrina/fits";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { modelTypeSuffix } from "@/lib/vitrina/seo";
 import { Blank } from "./blank";
 
 export type Choice = { brand: string; model: string; year: number | null; type: string };
@@ -41,11 +42,11 @@ export function VehicleFinder({
   const type = types.find((entry) => entry.slug === choice.type);
   const word = (name: string) => name.toLocaleLowerCase(locale);
 
-  const query = new URLSearchParams({
-    ...(type ? { tip: type.slug } : {}),
-    ...(choice.year ? { an: String(choice.year) } : {}),
-  }).toString();
-  const href = catalogHref(locale, model ? `/${brand.slug}/${model.slug}${query ? `?${query}` : ""}#piese` : `/${brand.slug}`);
+  const page = model ? `/${brand.slug}/${model.slug}` : `/${brand.slug}`;
+  const query = choice.year ? `?an=${choice.year}` : "";
+  const href = model
+    ? `${catalogHref(locale, type ? modelTypeSuffix(page, type.slug) : page)}${query}#piese`
+    : catalogHref(locale, page);
 
   return (
     <div className="flex flex-col gap-x-12 gap-y-5 lg:flex-row lg:items-center lg:justify-between">

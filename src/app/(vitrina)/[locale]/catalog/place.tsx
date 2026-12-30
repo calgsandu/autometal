@@ -17,8 +17,8 @@ const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
 const FROM = -0.42;
 
 /** Macheta 3D a locului: se apropie de butic odată cu derularea și se rotește cu degetul sau cu mouse-ul. */
-export function Place({ locale }: { locale: CatalogLocale }) {
-  const copy = catalogCopy(locale).shop;
+export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLocale; heading?: "h1" | "h2" }) {
+  const { shop: copy, info } = catalogCopy(locale);
   const stage = useRef<HTMLDivElement>(null);
   const turn = useRef<(by: number) => void>(() => {});
   /** Fără WebGL arătăm aceeași machetă ca imagine. */
@@ -176,13 +176,31 @@ export function Place({ locale }: { locale: CatalogLocale }) {
       </div>
 
       <div className="pt-7 max-lg:pr-(--side) pl-(--side) lg:py-10 lg:pr-12">
-        <h2 className="v-display v-h2">{copy.title}</h2>
+        <Heading className="v-display v-h2">{copy.title}</Heading>
         <p className="mt-4 text-lg leading-snug md:mt-7 md:text-2xl md:leading-snug">
           {copy.address}
           <br />
           {copy.city}
         </p>
         <p className="mt-3 max-w-[34ch] text-(--c-muted) md:mt-4 md:text-lg">{copy.place}</p>
+        {STORE.hours.length > 0 ? (
+          <dl className="mt-5 max-w-sm md:mt-7 md:text-lg">
+            <dt className="font-semibold">{info.hours}</dt>
+            {STORE.hours.map((row) => (
+              <dd key={row.label.ro} className="flex justify-between gap-6">
+                <span>{row.label[locale]}</span>
+                <span className="tabular-nums">
+                  {row.opens} – {row.closes}
+                </span>
+              </dd>
+            ))}
+          </dl>
+        ) : null}
+        {STORE.email ? (
+          <a href={`mailto:${STORE.email}`} className="v-link mt-4 inline-block font-semibold hover:text-(--c-accent) md:text-lg">
+            {STORE.email}
+          </a>
+        ) : null}
         <div className="mt-6 flex flex-wrap gap-2.5 md:mt-9 md:gap-3">
           <a href={DIRECTIONS} target="_blank" rel="noopener" className="v-button v-press">
             {copy.directions}

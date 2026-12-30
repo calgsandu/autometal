@@ -4,11 +4,12 @@ import { getModelYears, getPartIndex, getPartsByCode, getShowroomData } from "@/
 import { modelCut, modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
-import { Exploded, type CategoryItem } from "./exploded";
+import { typeTitle } from "@/lib/vitrina/phrases";
+import { Exploded } from "./exploded";
 import { BrandGrid } from "./brand-grid";
 import { Front } from "./front";
 import type { GarageVehicle } from "./garage";
-import { MAIN_TYPES } from "./main-types";
+import { EXPLODED } from "./main-types";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
 import { SearchIcon } from "./search-icon";
@@ -38,6 +39,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
       [
         ...VEHICLES.flatMap((vehicle) => vehicle.parts.map((part) => part.code)),
         ...SHELF_GROUPS.flatMap((group) => group.codes),
+        ...EXPLODED.parts.map((part) => part.code),
       ],
       locale,
     ),
@@ -53,13 +55,11 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
     }),
   })).filter((vehicle) => vehicle.parts.length > 0);
 
-  const searchHref = (query: string) =>
-    `${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(query)}`;
-  const categories: CategoryItem[] = MAIN_TYPES.flatMap(({ type: sourceName, ...item }) => {
-    const type = types.find((entry) => entry.sourceName === sourceName);
-    return type
-      ? [{ ...item, name: type.name, count: copy.common.parts(type.count), href: searchHref(type.name) }]
-      : [];
+  const typeHref = (type: { slug: string }) => catalogHref(locale, `/categorii/${type.slug}`);
+  // Doar piese care sunt și acum ale mașinii din poză; fiecare duce la fișa ei.
+  const exploded = EXPLODED.parts.flatMap(({ code, slug, name }) => {
+    const part = picked.get(code);
+    return part?.car === EXPLODED.car ? [{ slug, name: name[locale], href: catalogHref(locale, `/piesa/${part.id}`) }] : [];
   });
   const wall: WallGroup[] = SHELF_GROUPS.flatMap(({ id, at, outline, model, type: sourceName, codes }) => {
     const type = types.find((entry) => entry.sourceName === sourceName);
@@ -70,11 +70,10 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
       // La grupurile unei mașini, mașina scrie deja în titlu.
       return part && image ? [{ ...part, car: model ? null : part.car, code, image }] : [];
     });
-    if (!name || !parts.length) return [];
-    return [{ id, at, outline, name, parts, href: model ? catalogHref(locale, model.path) : searchHref(name) }];
+    const href = model ? catalogHref(locale, model.path) : type ? typeHref(type) : null;
+    if (!name || !href || !parts.length) return [];
+    return [{ id, at, outline, name, parts, href }];
   });
-  const mainNames = new Set(MAIN_TYPES.map((item) => item.type));
-  const otherTypes = types.filter((type) => !mainNames.has(type.sourceName)).slice(0, 8);
 
   const thisYear = new Date().getFullYear();
   const years: YearModel[] = modelYears.map((model) => ({
@@ -111,27 +110,27 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
         <div className="v-side flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <h2 className="v-display v-h2">{copy.home.bodyTitle}</h2>
           <span className="max-md:hidden">
-            <Link href={catalogHref(locale, "/cauta?toate")} className="v-button v-button-quiet v-press">
+            <Link href={catalogHref(locale, "/categorii")} className="v-button v-button-quiet v-press">
               {copy.common.allCategories}
             </Link>
           </span>
         </div>
-        <Exploded items={categories} label={copy.nav.categories} />
+        {exploded.length > 0 ? <Exploded items={exploded} image={EXPLODED.image} label={EXPLODED.car} /> : null}
         <Strip
           locale={locale}
           label={copy.nav.categories}
           className="mt-4 md:mt-8"
           listClassName="gap-x-7 px-(--side) md:gap-x-10 lg:justify-between"
         >
-          {otherTypes.map((type) => (
+          {types.slice(0, 8).map((type) => (
             <li key={type.slug} className="shrink-0">
-              <Link href={searchHref(type.name)} className="v-link inline-flex min-h-11 items-center text-lg font-semibold hover:text-(--c-accent) md:text-xl">
-                {type.name}
+              <Link href={typeHref(type)} className="v-link inline-flex min-h-11 items-center text-lg font-semibold hover:text-(--c-accent) md:text-xl">
+                {typeTitle(locale, type)}
               </Link>
             </li>
           ))}
           <li className="shrink-0 md:hidden">
-            <Link href={catalogHref(locale, "/cauta?toate")} className="inline-flex min-h-11 items-center text-lg font-semibold text-(--c-accent)">
+            <Link href={catalogHref(locale, "/categorii")} className="inline-flex min-h-11 items-center text-lg font-semibold text-(--c-accent)">
               {copy.common.allCategories}
             </Link>
           </li>

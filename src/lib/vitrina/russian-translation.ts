@@ -199,6 +199,7 @@ const WORDS: Record<string, string> = {
   anticeață: "противотуманный",
   ștergător: "стеклоочиститель",
   ștergătoare: "стеклоочистители",
+  lubrifianți: "смазочные материалы",
   stropitoare: "омыватель",
   lichid: "жидкость",
   duză: "форсунка",

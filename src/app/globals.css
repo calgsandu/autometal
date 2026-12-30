@@ -1972,6 +1972,30 @@ details > summary svg {
   }
 }
 
+/* Tabla decupată lasă o umbră scurtă pe perete, ca să nu pară lipită de el. */
+.v-spare-cut {
+  filter: drop-shadow(0 0.7rem 0.6rem rgb(6 14 40 / 0.4));
+}
+
+/* Răspunsul se deschide în jos, nu apare dintr-odată (unde browserul știe). */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v-answer {
+      interpolate-size: allow-keywords;
+    }
+
+    .v-answer::details-content {
+      height: 0;
+      overflow: clip;
+      transition: height 320ms var(--v-heavy), content-visibility 320ms allow-discrete;
+    }
+
+    .v-answer[open]::details-content {
+      height: auto;
+    }
+  }
+}
+
 /* Filtrele sunt text cu o linie sub cel ales, nu pastile. */
 @layer components {
   .v-tab {

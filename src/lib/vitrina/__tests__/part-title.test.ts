@@ -11,6 +11,7 @@ assert.equal(partTitle("ARIPĂ SPATE+++LATERALĂ 1L"), "ARIPĂ SPATE + LATERALĂ
 assert.equal(partTitle("Arca aripă spate 4/5uși SDN==HB L"), "Arca aripă spate 4/5 uși SDN/HB stânga");
 assert.equal(partTitle("Panou lateral 1L /înălțime 73cm/73X143cm /"), "Panou lateral 1L, înălțime 73\u00a0cm/73×143\u00a0cm");
 assert.equal(partTitle("Крыло / высота  90  см/ L", "ru"), "Крыло, высота 90\u00a0см, левая сторона");
+assert.equal(partTitle("Scară++++prag interior ușă față L"), "Scară + prag interior ușă față stânga");
 // Notele interne nu ajung la client.
 assert.equal(partTitle("Carenaj spate L / nu mai comandăm /"), "Carenaj spate stânga");
 assert.equal(partTitle("Prag 4/5uși L / 2buc 15 euro /"), "Prag 4/5 uși stânga");

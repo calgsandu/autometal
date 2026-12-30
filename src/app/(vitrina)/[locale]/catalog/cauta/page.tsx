@@ -5,9 +5,11 @@ import { getShowroomData, SEARCH_PAGE, searchPublicProducts, type SearchFacet } 
 import { brandLogo } from "@/lib/vitrina/images";
 import { slugify } from "@/lib/vitrina/slug";
 import { getPhotoOf } from "@/lib/vitrina/photos";
+import { carName, typeTitle } from "@/lib/vitrina/phrases";
+import { pageMetadata } from "@/lib/vitrina/seo";
 import { SearchBox } from "./search-box";
 import { BrandGrid } from "../brand-grid";
-import { MAIN_TYPES } from "../main-types";
+import { MAIN_TYPES, typeCutout } from "../main-types";
 import { PartCell } from "../part-card";
 import { SheetFrame } from "../sheet-frame";
 import { Strip } from "../strip";
@@ -17,31 +19,27 @@ import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const dynamic = "force-dynamic";
 
-type Params = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<"q" | "tip" | "marca" | "n", string | string[] | undefined>>;
+};
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const locale = await localeOf(params);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ q }, locale] = await Promise.all([searchParams, localeOf(params)]);
   const copy = catalogCopy(locale).metadata;
-  const suffix = "/cauta";
-  return {
+  return pageMetadata({
+    locale,
+    suffix: "/cauta",
     title: copy.searchTitle,
     description: copy.searchDescription,
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
-  };
+    index: !q,
+  });
 }
 
 /** `?q=a&q=b` vine ca listă; contează prima. */
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 
-export default async function SearchPage({
-  params,
-  searchParams,
-}: Params & {
-  searchParams: Promise<Record<"q" | "tip" | "marca" | "n" | "toate", string | string[] | undefined>>;
-}) {
+export default async function SearchPage({ params, searchParams }: Props) {
   const [search, locale] = await Promise.all([searchParams, localeOf(params)]);
   const copy = catalogCopy(locale);
   const query = first(search.q);
@@ -52,7 +50,6 @@ export default async function SearchPage({
   // Sugestiile apar doar când nu e nimic de arătat: fără căutare sau fără rezultate.
   const showroom = hits.length === 0 ? await getShowroomData(locale) : null;
 
-  const searchHref = (name: string) => `${catalogHref(locale, "/cauta")}?q=${encodeURIComponent(name)}`;
   /** Aceeași căutare cu un singur lucru schimbat. */
   const refine = (key: "tip" | "marca" | "n", value: string) => {
     const next = new URLSearchParams({ q: query, tip, marca, [key]: value });
@@ -61,10 +58,7 @@ export default async function SearchPage({
   };
   const thumb = {
     marca: brandLogo,
-    tip: (slug: string) => {
-      const type = MAIN_TYPES.find((entry) => slugify(entry.type) === slug);
-      return type ? `/vitrina/piese/${type.slug}.webp` : null;
-    },
+    tip: (slug: string) => typeCutout(MAIN_TYPES.find((entry) => slugify(entry.type) === slug)?.type ?? ""),
   };
   const filter = (key: "tip" | "marca", label: string, options: SearchFacet[], chosen: string) =>
     // Cu o singură valoare, filtrul n-are ce restrânge.
@@ -95,18 +89,17 @@ export default async function SearchPage({
         </Strip>
       </nav>
     ) : null;
-  const main = MAIN_TYPES.flatMap(({ type: sourceName, slug }) => {
-    const type = showroom?.types.find((entry) => entry.sourceName === sourceName);
-    return type ? [{ ...type, part: slug }] : [];
+  const main = showroom?.types.flatMap((type) => {
+    const cut = typeCutout(type.sourceName);
+    return cut ? [{ ...type, cut }] : [];
   });
-  const others = showroom?.types.filter((type) => !main.some((entry) => entry.slug === type.slug)) ?? [];
   const photoOf = await getPhotoOf();
   const cells = hits.map((hit, index) => {
     const image = photoOf(hit);
     return {
       photo: image != null,
       node: (
-        <PartCell key={hit.id} locale={locale} part={hit} image={image} meta={`${hit.brand} ${hit.model}`} eager={index < 4} />
+        <PartCell key={hit.id} locale={locale} part={hit} image={image} meta={carName({ name: hit.brand, slug: hit.brandSlug }, { name: hit.model })} eager={index < 4} />
       ),
     };
   });
@@ -120,12 +113,8 @@ export default async function SearchPage({
             <SearchBox locale={locale} live />
           </Suspense>
         </div>
-        <p aria-live="polite" className="mt-3 text-(--c-muted) md:mt-5 md:text-xl">
-          {hits.length > 0
-            ? copy.search.resultsFor(total, query)
-            : query
-              ? copy.search.noResultsFor(query)
-              : copy.search.description}
+        <p aria-live="polite" className="mt-3 text-(--c-muted) empty:hidden md:mt-5 md:text-xl">
+          {hits.length > 0 ? copy.search.resultsFor(total, query) : query ? copy.search.noResultsFor(query) : null}
         </p>
       </section>
 
@@ -157,16 +146,16 @@ export default async function SearchPage({
         </>
       ) : null}
 
-      {showroom ? (
+      {main ? (
         <>
           <section className="v-side pb-12 pt-4 md:pb-24 md:pt-8">
             <h2 className="v-display v-h3">{copy.search.tryCategory}</h2>
             <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 md:mt-10 md:gap-x-14 md:gap-y-14">
               {main.map((type, index) => (
                 <li key={type.slug}>
-                  <Link href={searchHref(type.name)} className="group block">
+                  <Link href={catalogHref(locale, `/categorii/${type.slug}`)} className="group block">
                     <Image
-                      src={`/vitrina/piese/${type.part}.webp`}
+                      src={type.cut}
                       alt=""
                       width={420}
                       height={240}
@@ -175,7 +164,7 @@ export default async function SearchPage({
                     />
                     <span className="mt-3 flex items-baseline justify-center gap-2 md:mt-5">
                       <span className="font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) md:text-2xl">
-                        {type.name}
+                        {typeTitle(locale, type)}
                       </span>
                       <span className="text-(--c-muted) max-md:text-sm">{type.count}</span>
                     </span>
@@ -183,24 +172,11 @@ export default async function SearchPage({
                 </li>
               ))}
             </ul>
-            <details open={search.toate !== undefined} className="group/toate mt-8 md:mt-14">
-              <summary className="v-button v-button-quiet v-press group-open/toate:hidden [&::-webkit-details-marker]:hidden">
+            <p className="mt-8 md:mt-14">
+              <Link href={catalogHref(locale, "/categorii")} className="v-button v-button-quiet v-press">
                 {copy.common.allCategories}
-              </summary>
-              <ul className="columns-2 gap-x-6 sm:columns-3 lg:columns-4 lg:gap-x-14">
-                {others.map((type) => (
-                  <li key={type.slug}>
-                    <Link
-                      href={searchHref(type.name)}
-                      className="flex min-h-10 items-baseline justify-between gap-3 py-1.5 font-medium transition-colors hover:text-(--c-accent)"
-                    >
-                      {type.name}
-                      <span className="font-normal text-(--c-muted-2)">{type.count}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
+              </Link>
+            </p>
           </section>
           <section className="v-side pb-14 md:pb-28">
             <h2 className="v-display v-h3">{copy.search.tryBrand}</h2>

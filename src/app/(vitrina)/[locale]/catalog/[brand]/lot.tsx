@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { modelTypeSuffix } from "@/lib/vitrina/seo";
 import { CarCutout, type CarPicture } from "../car-cut";
 import { YearSlider } from "../year-slider";
 
 export type LotModel = CarPicture & {
   slug: string;
   name: string;
-  years: string;
+  years: string | null;
   from: number | null;
   to: number | null;
 };
@@ -31,10 +32,13 @@ export function Lot({
   locale,
   brand,
   models,
+  tip,
 }: {
   locale: CatalogLocale;
   brand: { name: string; slug: string };
   models: LotModel[];
+  /** Categoria aleasă deja: linkurile duc la piesele ei, nu la toate ale modelului. */
+  tip?: string;
 }) {
   const copy = catalogCopy(locale);
   const [year, setYear] = useState<number | null>(null);
@@ -58,6 +62,7 @@ export function Lot({
     const lead = index === 0;
     const inFront = index < front.length;
     const dark = year != null && !from(model, year);
+    const path = `/${brand.slug}/${model.slug}`;
     return (
       <li
         key={model.slug}
@@ -66,7 +71,7 @@ export function Lot({
       >
         <Link
           // Anul ales merge mai departe: pagina modelului arată doar piesele din el.
-          href={catalogHref(locale, `/${brand.slug}/${model.slug}${year == null ? "" : `?an=${year}`}`)}
+          href={`${catalogHref(locale, tip ? modelTypeSuffix(path, tip) : path)}${year == null ? "" : `?an=${year}`}`}
           className="group block"
         >
           <span className={`block ${inFront ? "relative" : "v-bay"}`}>
@@ -87,7 +92,7 @@ export function Lot({
             >
               {model.name}
             </span>
-            <span className="mt-0.5 block text-sm text-(--c-muted) md:mt-1 md:text-base">{model.years}</span>
+            {model.years ? <span className="mt-0.5 block text-sm text-(--c-muted) md:mt-1 md:text-base">{model.years}</span> : null}
           </span>
         </Link>
       </li>

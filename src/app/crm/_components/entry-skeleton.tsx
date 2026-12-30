@@ -4,6 +4,7 @@
  *
  * Nu-l pune înapoi în `app/loading.tsx`: acolo acoperea și vitrina, iar React ține
  * un schelet deja afișat ~0,3 s, deci pozele apăreau târziu chiar și din cache.
+ * În plus, un link vechi ar răspunde „200 OK” în loc de 404.
  */
 export function EntrySkeleton() {
   return (

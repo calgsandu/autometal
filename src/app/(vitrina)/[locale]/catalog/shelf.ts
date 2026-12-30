@@ -32,10 +32,11 @@ export const SHELF_GROUPS: ShelfGroup[] = [
   },
   {
     id: "transit",
-    model: { name: "Transit", path: "/ford/transit" },
+    // Pe tabla din față scrie „TRANSIT 86-00”.
+    model: { name: "Transit MK3-MK5", path: "/ford/transit-mk3-mk5" },
     at: [738, 400],
     outline: "572,134 640,120 660,54 784,54 784,138 918,146 918,180 890,456 838,512 690,516 604,482",
-    codes: ["P22221 1M", "P22213 1D", "P22211 1W", "P23504 1", "P23522 1", "P22241 1"],
+    codes: ["P22221 1M", "P22213 1D", "P22211 1W", "P22802 1", "P22822 1M", "P22241 1"],
   },
   {
     id: "vito",

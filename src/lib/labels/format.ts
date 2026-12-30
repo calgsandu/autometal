@@ -28,7 +28,8 @@ export function buildCompatibilityLabel({
   return upperLabelText(
     [
       compactBrandName(brandName),
-      modelName,
+      // Generația Transit se vede din ani: eticheta rămâne ca pe piesele deja lipite.
+      modelName.replace(/^TRANSIT MK.*$/i, "TRANSIT"),
       formatShortYears(yearStart, yearEnd, yearOpenEnded),
     ]
       .filter(Boolean)

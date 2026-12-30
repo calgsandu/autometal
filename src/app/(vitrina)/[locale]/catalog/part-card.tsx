@@ -9,7 +9,6 @@ export type CardPart = {
   code: string | null;
   description: string;
   isLocal: boolean;
-  fitLabel?: string;
   priceLei: number | null;
 };
 
@@ -27,12 +26,11 @@ export function PartCell({
   locale: CatalogLocale;
   part: CardPart;
   image: string | null;
-  /** Rândul mic de sub denumire: compatibilitatea sau mașina + tipul. */
-  meta?: string;
+  /** Rândul mic de sub cod: mașina sau anii ei. */
+  meta?: string | null;
   /** Celulele din primul ecran: poza pornește odată cu pagina. */
   eager?: boolean;
 }) {
-  const subtitle = meta ?? part.fitLabel;
   const copy = catalogCopy(locale).common;
 
   return (
@@ -64,7 +62,7 @@ export function PartCell({
         </span>
         <span className="mt-1 block text-sm text-(--c-muted) md:text-base">
           {part.code ? <span className="block truncate">{part.code}</span> : null}
-          {subtitle ? <span className="line-clamp-1">{subtitle}</span> : null}
+          {meta ? <span className="line-clamp-1">{meta}</span> : null}
           {part.isLocal ? <span className="block">{copy.local}</span> : null}
           {part.priceLei != null ? (
             <span className="mt-2 block text-lg font-bold tabular-nums text-(--c-ink)">{copy.price(part.priceLei)}</span>
@@ -75,18 +73,19 @@ export function PartCell({
   );
 }
 
-/** Foaia de piese de sub o piesă deschisă. */
+/** O listă de piese pe toată lățimea: categorie, căutare, „alte piese”. */
 export function PartSheet({
   locale,
   parts,
-  metaOf,
+  eager = 0,
 }: {
   locale: CatalogLocale;
-  parts: (CardPart & { image: string | null })[];
-  metaOf?: (part: CardPart) => string | undefined;
+  parts: (CardPart & { image: string | null; meta?: string | null })[];
+  /** Câte poze din primul ecran pornesc odată cu pagina. */
+  eager?: number;
 }) {
-  const cell = (part: (typeof parts)[number]) => (
-    <PartCell key={part.id} locale={locale} part={part} image={part.image} meta={metaOf?.(part)} />
+  const cell = (part: (typeof parts)[number], index: number) => (
+    <PartCell key={part.id} locale={locale} part={part} image={part.image} meta={part.meta} eager={index < eager} />
   );
   return (
     <SheetFrame

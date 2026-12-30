@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Form from "next/form";
 import { Onest } from "next/font/google";
 import Link from "next/link";
@@ -7,7 +7,11 @@ import { Suspense } from "react";
 import { COMPANY } from "@/lib/company";
 import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
+import { pageMetadata } from "@/lib/vitrina/seo";
+import { storeNode, websiteNode } from "@/lib/vitrina/structured-data";
+import { CatalogOnly } from "./catalog-only";
 import { DriveCar } from "./drive-car";
+import { JsonLd } from "./json-ld";
 import { LanguageSwitcher } from "./language-switcher";
 import { PhoneIcon } from "./phone-icon";
 import { SearchIcon } from "./search-icon";
@@ -17,19 +21,19 @@ import { VEHICLES } from "./vehicles";
 /** Litera vitrinei: desenată la Chișinău (Simpals), cu ș, ț și chirilice la ele acasă. */
 const onest = Onest({ variable: "--font-onest", subsets: ["latin", "latin-ext", "cyrillic"] });
 
+const SOCIAL_ICONS = {
+  tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
+  facebook: "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z",
+};
+
+export const viewport: Viewport = { themeColor: "#ffffff" };
+
 type Params = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const locale = await localeOf(params);
-  const copy = catalogCopy(locale).metadata;
-  return {
-    title: copy.title,
-    description: copy.description,
-    alternates: {
-      canonical: catalogHref(locale),
-      languages: { ro: catalogHref("ro"), ru: catalogHref("ru") },
-    },
-  };
+  const { title, description } = catalogCopy(locale).metadata;
+  return pageMetadata({ locale, title, description });
 }
 
 export default async function VitrinaLayout({
@@ -39,15 +43,26 @@ export default async function VitrinaLayout({
   const locale = await localeOf(params);
   const copy = catalogCopy(locale);
   const search = catalogHref(locale, "/cauta");
+  const pages = [
+    { name: copy.nav.categories, suffix: "/categorii" },
+    { name: copy.info.faq, suffix: "/intrebari" },
+    { name: copy.info.contact, suffix: "/contacte" },
+    { name: copy.info.privacy, suffix: "/confidentialitate" },
+    { name: copy.info.terms, suffix: "/termeni" },
+  ];
   return (
     <div
       lang={locale}
-      className={`vitrina ${onest.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
+      className={`vitrina ${onest.variable} flex min-h-dvh flex-col bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
       {/* Layoutul rădăcină e comun și gata făcut, deci scrie mereu `lang="ro"`. */}
       {locale === "ru" ? (
         <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.lang="ru"' }} />
       ) : null}
+      <JsonLd nodes={[storeNode(locale), websiteNode(locale)]} />
+      <a href="#continut" className="v-button fixed left-3 top-3 z-[60] -translate-y-24 focus:translate-y-0">
+        {copy.nav.skip}
+      </a>
       <SoftNav />
       <header className="v-top sticky top-0 z-50 bg-white" style={{ viewTransitionName: "antet" }}>
         <nav className="v-side flex h-[4.25rem] items-center gap-3 sm:gap-5">
@@ -117,34 +132,59 @@ export default async function VitrinaLayout({
         </nav>
       </header>
 
-      <main className="w-full max-w-full overflow-x-clip">{children}</main>
+      <main id="continut" className="w-full max-w-full flex-1 overflow-x-clip">
+        {children}
+      </main>
 
       {/* Povestea se închide la același perete: mașina ruginită de pe prima pagină pleacă reparată. */}
       <footer className="overflow-hidden">
-        <div className="v-blue v-road v-painted">
-          <div className="v-side relative z-10 pt-12 md:pt-20">
-            <p className="v-display v-h2">{copy.footer.question}</p>
-            <p className="mt-3 text-lg md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-            <div className="mt-6 flex flex-wrap items-center gap-3 md:mt-9">
-              <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
-                <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
-                {STORE.phone}
-              </a>
-              <Link
-                href={search}
-                className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
-              >
-                {copy.footer.search}
-              </Link>
+        <CatalogOnly>
+          <div className="v-blue v-road v-painted">
+            <div className="v-side relative z-10 pt-12 md:pt-20">
+              <p className="v-display v-h2">{copy.footer.question}</p>
+              <p className="mt-3 text-lg md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+              <div className="mt-6 flex flex-wrap items-center gap-3 md:mt-9">
+                <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
+                  <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
+                  {STORE.phone}
+                </a>
+                <Link
+                  href={search}
+                  className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
+                >
+                  {copy.footer.search}
+                </Link>
+              </div>
             </div>
+            <DriveCar
+              vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
+              body="t4-curat"
+              className="v-drive-scroll ml-auto mr-[4vw] mt-4 w-[78vw] [--drum:0.55] md:-mt-40 md:w-[46vw] md:max-w-[52rem]"
+            />
           </div>
-          <DriveCar
-            vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
-            body="t4-curat"
-            className="v-drive-scroll ml-auto mr-[4vw] mt-4 w-[78vw] [--drum:0.55] md:-mt-40 md:w-[46vw] md:max-w-[52rem]"
-          />
+        </CatalogOnly>
+        <div className="v-side flex flex-col gap-x-10 gap-y-5 pt-6 font-medium md:flex-row md:justify-between md:pt-9">
+          <nav aria-label={copy.footer.pages} className="flex flex-wrap gap-x-7 gap-y-3">
+            {pages.map((page) => (
+              <Link key={page.suffix} href={catalogHref(locale, page.suffix)} className="v-link hover:text-(--c-accent)">
+                {page.name}
+              </Link>
+            ))}
+          </nav>
+          <ul className="flex flex-wrap gap-x-7 gap-y-3">
+            {STORE.social.map(({ id, name, url }) => (
+              <li key={id}>
+                <a href={url} target="_blank" rel="noopener" className="v-link inline-flex items-center gap-2 hover:text-(--c-accent)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 shrink-0" fill="currentColor">
+                    <path d={SOCIAL_ICONS[id]} />
+                  </svg>
+                  {name}
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="v-side flex flex-col gap-2 pb-8 pt-4 text-(--c-muted) md:flex-row md:items-center md:justify-between">
+        <div className="v-side flex flex-col gap-2 pb-8 pt-5 text-(--c-muted) md:flex-row md:items-center md:justify-between md:pt-6">
           <p>
             © {new Date().getFullYear()} {COMPANY.legalName}
           </p>
@@ -152,7 +192,7 @@ export default async function VitrinaLayout({
           {/* Creditul studioului. Sta doar in layout-ul catalogului, deci nu apare
               in CRM sau pe fluxul de autentificare. */}
           <a href="https://tasta.dev" className="group inline-flex items-center gap-1.5 transition-colors hover:text-(--c-ink)">
-            <span>Aplicație de</span>
+            <span>{copy.footer.credit}</span>
             <svg
               width="15"
               height="15"

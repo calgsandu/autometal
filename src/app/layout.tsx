@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, Manrope, Roboto_Mono } from "next/font/google";
 import { Toaster } from "@/app/components/action-toast";
+import { SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
 // CRM-ul și intrarea în cont: o singură familie, cu lățime variabilă. Titlurile sunt
@@ -29,11 +30,13 @@ const monoFont = Roboto_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  ),
+  metadataBase: new URL(SITE_URL),
   title: "Autometal",
-  description: "Catalog intern Autometal",
+  description: "Piese de caroserie auto în Chișinău.",
+  // Codul din Google Search Console, metoda „etichetă HTML”.
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
   // Cardul pentru WhatsApp/Facebook/Telegram; imaginea vine din
   // `opengraph-image.tsx`, iar iconițele din icon.png / apple-icon.png.
   openGraph: {

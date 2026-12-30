@@ -59,6 +59,13 @@ assert.equal(
   ]),
   "DACIA DUSTER 10-18 / RENAULT CLIO 12-18",
 );
+// Transit e împărțit pe generații în CRM, dar eticheta a rămas aceeași.
+assert.equal(
+  buildCombinedCompatibilityLabel([
+    { brandName: "FORD", modelName: "TRANSIT MK6-MK7", yearStart: 2000, yearEnd: 2014, yearOpenEnded: false },
+  ]),
+  "FORD TRANSIT 00-14",
+);
 
 const controlsSource = readFileSync(
   new URL("../../../app/print/labels/label-controls.tsx", import.meta.url),

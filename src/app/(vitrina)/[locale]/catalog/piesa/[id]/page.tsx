@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProductDetails } from "@/lib/vitrina/queries";
-import { brandLogo, modelCut, modelImage } from "@/lib/vitrina/images";
+import { getProductDetails, type ProductDetails } from "@/lib/vitrina/queries";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { slugify } from "@/lib/vitrina/slug";
-import { CarCutout } from "../../car-cut";
-import { Name } from "../../name";
+import type { Metadata } from "next";
+import { STORE } from "@/lib/store";
+import { catalogCopy, catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { carName, partMeta, partName } from "@/lib/vitrina/phrases";
+import { modelTypeSuffix, pageMetadata } from "@/lib/vitrina/seo";
+import { partNodes } from "@/lib/vitrina/structured-data";
+import { JsonLd } from "../../json-ld";
 import { PhoneIcon } from "../../phone-icon";
 import { PartSheet } from "../../part-card";
+import { Trail } from "../../trail";
 import { CopyCode } from "./copy-code";
 import { PartPhoto } from "./part-photo";
-import type { Metadata } from "next";
-import { Fragment, type ReactNode } from "react";
-import { STORE } from "@/lib/store";
-import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
 export const revalidate = 3600;
 
@@ -22,147 +23,93 @@ export function generateStaticParams() {
   return [];
 }
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+type Props = { params: Promise<{ locale: string; id: string }> };
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string; id: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const [{ id }, locale] = await Promise.all([params, localeOf(params)]);
   const product = await getProductDetails(id, locale);
   if (!product) return {};
-  const copy = catalogCopy(locale);
-  const suffix = `/piesa/${id}`;
+  return pageMetadata({
+    locale,
+    suffix: `/piesa/${id}`,
+    ...partMeta(locale, describe(product, locale)),
+    image: (await getPhotoOf())(product),
+  });
+}
+
+function describe(product: ProductDetails, locale: CatalogLocale) {
   return {
-    title: `${product.description}, ${product.brand.name} ${product.model.name} — Autometal`,
-    description: [
-      `${product.brand.name} ${product.model.name}`,
-      product.years,
-      product.code ? `${copy.product.code} ${product.code}` : product.type,
-      product.priceLei != null ? copy.common.price(product.priceLei) : null,
-    ]
-      .filter(Boolean)
-      .join(", "),
-    alternates: {
-      canonical: catalogHref(locale, suffix),
-      languages: { ro: catalogHref("ro", suffix), ru: catalogHref("ru", suffix) },
-    },
+    description: product.description,
+    car: carName(product.brand, product.model),
+    years: product.years,
+    code: product.code,
+    price: product.priceLei != null ? catalogCopy(locale).common.price(product.priceLei) : null,
   };
 }
 
-export default async function ProductPage({
-  params,
-}: {
-  params: Promise<{ locale: string; id: string }>;
-}) {
+export default async function ProductPage({ params }: Props) {
   const [{ id }, locale] = await Promise.all([params, localeOf(params)]);
   const copy = catalogCopy(locale);
   const product = await getProductDetails(id, locale);
   if (!product) notFound();
 
   const photoOf = await getPhotoOf();
-  const realImage = photoOf(product);
-  const modelHref = catalogHref(locale, `/${product.brand.slug}/${product.model.slug}`);
-
-  const carName = `${product.brand.name} ${product.model.name}`;
-  const car = {
-    cut: modelCut(product.brand.slug, product.model.slug),
-    photo: modelImage(product.brand.slug, product.model.slug),
-    logo: brandLogo(product.brand.slug),
-  };
-  const carId = `${product.brand.slug}-${product.model.slug}`;
+  const image = photoOf(product);
+  const modelSuffix = `/${product.brand.slug}/${product.model.slug}`;
+  const modelHref = catalogHref(locale, modelSuffix);
+  const car = carName(product.brand, product.model);
+  const suffix = `/piesa/${product.id}`;
+  const words = describe(product, locale);
   const otherSide = product.otherSide;
-  const crumbs = [
-    [copy.common.catalog, catalogHref(locale)],
-    [product.brand.name, catalogHref(locale, `/${product.brand.slug}`)],
-    [product.model.name, modelHref],
-    [product.type, `${modelHref}?tip=${encodeURIComponent(slugify(product.typeSource))}`],
-  ];
-
-  const related = new Map(product.related.map((entry) => [entry.id, entry.years ?? ""]));
-  const specs: [string, ReactNode][] = [];
-  // Prima e mașina principală, care stă deja pe perete.
-  if (product.compatibility.length > 1) specs.push([copy.product.compatibility, product.compatibility.slice(1).join("; ")]);
-  if (product.notes) specs.push([copy.product.notes, product.notes]);
-  // Cine vine din Google direct pe piesă află de aici unde e magazinul; în subsol e adresa firmei.
-  specs.push([
-    copy.nav.shop,
-    <a
-      key="magazin"
-      href={STORE.mapsUrl}
-      target="_blank"
-      rel="noopener"
-      className="-my-3 inline-block py-3 underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
-    >
-      {copy.shop.address}
-    </a>,
-  ]);
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: `${product.description}, ${product.brand.name} ${product.model.name}`,
-    category: product.type,
-    ...(product.code ? { sku: product.code } : {}),
-    ...(realImage ? { image: new URL(realImage, siteUrl).toString() } : {}),
-    ...(product.priceLei != null
-      ? { offers: { "@type": "Offer", price: product.priceLei, priceCurrency: "MDL" } }
-      : {}),
-  };
+  // Fără poză, textul pornește de la marginea paginii, nu de lângă o planșă goală.
+  const column = image ? "lg:col-start-3 lg:pl-10 xl:pl-14 lg:pr-0" : "lg:col-start-2 lg:col-span-2 lg:px-0";
 
   return (
     <>
-      {product.priceLei != null ? (
-        <script
-          type="application/ld+json"
-          // `<` scăpat: denumirile vin din baza de date.
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-        />
-      ) : null}
-      {/* Planșa cu piesa stă în fața peretelui; pe perete, în dreapta, mașina la care merge. */}
+      <JsonLd
+        nodes={partNodes({
+          locale,
+          suffix,
+          name: partName(words),
+          description: partMeta(locale, words).description,
+          category: product.type,
+          code: product.code,
+          image,
+          priceLei: product.priceLei,
+        })}
+      />
+      {/* Planșa cu piesa stă în fața peretelui; pe perete, în dreapta, mașinile la care merge. */}
       <section className="grid lg:grid-cols-[var(--side)_minmax(0,1fr)_minmax(0,1fr)_var(--side)] xl:grid-cols-[var(--side)_minmax(0,1.2fr)_minmax(0,1fr)_var(--side)] lg:grid-rows-[auto_1fr_auto]">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-x-1.5 px-(--side) pt-4 text-(--c-muted) lg:col-start-3 lg:row-start-1 lg:pl-10 xl:pl-14 lg:pr-0 lg:pt-10"
-        >
-          {crumbs.map(([label, href], index) => (
-            <Fragment key={href}>
-              {index > 0 ? <span aria-hidden className="text-(--c-faint)">/</span> : null}
-              <Link href={href} className="v-link hover:text-(--c-accent)">
-                {label}
-              </Link>
-            </Fragment>
-          ))}
-        </nav>
+        <Trail
+          locale={locale}
+          crumbs={[
+            { name: product.brand.name, suffix: `/${product.brand.slug}` },
+            { name: product.model.name, suffix: modelSuffix },
+            { name: product.type, suffix: modelTypeSuffix(modelSuffix, slugify(product.typeSource)) },
+            { name: product.description, suffix },
+          ]}
+          className={`px-(--side) pt-4 lg:row-start-1 lg:pt-10 ${column}`}
+        />
 
-        <div
-          className={`relative z-10 max-lg:px-(--side) max-lg:pt-3 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-[36rem] lg:pt-9 ${realImage ? "lg:pb-[5.4rem]" : "lg:pb-5"} ${realImage || car.cut || car.photo ? "" : "max-lg:hidden"}`}
-        >
-          {realImage ? (
+        {image ? (
+          <div className="relative z-10 max-lg:px-(--side) max-lg:pt-3 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-[36rem] lg:pb-[5.4rem] lg:pt-9">
             <div className="v-board aspect-[6/5] lg:aspect-auto lg:h-full">
               <PartPhoto
                 id={product.id}
-                src={realImage}
+                src={image}
                 alt={product.description}
                 size={product.size}
                 zoomIn={copy.product.zoomIn}
                 zoomOut={copy.product.zoomOut}
               />
             </div>
-          ) : (
-            // Fără poză, locul ei îl ține mașina, ca să se vadă la ce merge.
-            <Link href={modelHref} className="group flex h-full items-end">
-              <span className="relative block w-full [--sign:56%]">
-                {car.cut ? <span aria-hidden className="v-shadow" /> : null}
-                <CarCutout id={carId} picture={car} alt={carName} arrive sizes="(min-width: 1024px) 50vw, 94vw" className="aspect-[8/5]" />
-              </span>
-            </Link>
-          )}
-        </div>
+          </div>
+        ) : null}
 
-        <div className="px-(--side) pb-6 pt-5 lg:col-start-3 lg:row-start-2 lg:pb-12 lg:pl-10 xl:pl-14 lg:pr-0 lg:pt-3">
-          <h1 className="v-display text-[clamp(1.9rem,3.3vw,3.1rem)] leading-[1.06]">{product.description}</h1>
+        <div className={`px-(--side) pb-6 pt-5 lg:row-start-2 lg:pb-12 lg:pt-3 ${column}`}>
+          <h1 className={`v-display leading-[1.06] ${image ? "text-[clamp(1.9rem,3.3vw,3.1rem)]" : "v-h2 max-w-[22ch]"}`}>
+            {product.description}
+          </h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-lg text-(--c-muted) md:mt-6">
             {product.code ? (
               <>
@@ -171,7 +118,6 @@ export default async function ProductPage({
               </>
             ) : null}
             {product.isLocal ? <span>{copy.common.local}</span> : null}
-            {realImage ? null : <span>{copy.common.noPhoto}</span>}
           </div>
 
           {/* Aceeași piesă există pentru ambele părți: clientul o alege pe a lui. */}
@@ -197,39 +143,61 @@ export default async function ProductPage({
                 <p className="mt-2 text-(--c-muted)">{copy.product.pairPrice(copy.common.price(product.pairPriceLei))}</p>
               ) : null}
             </div>
-          ) : null}
+          ) : (
+            <p className="mt-5 md:mt-7 md:text-lg">{copy.product.askPrice}</p>
+          )}
 
-          <dl className="mt-5 grid gap-3 md:mt-7">
-            {specs.map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-(--c-muted)">{label}</dt>
-                <dd className="font-semibold">{value}</dd>
+          <dl className="mt-4 grid gap-3 md:mt-6">
+            {product.notes ? (
+              <div>
+                <dt className="text-(--c-muted)">{copy.product.notes}</dt>
+                <dd className="font-semibold">{product.notes}</dd>
               </div>
-            ))}
+            ) : null}
+            {/* Cine vine din Google direct pe piesă află de aici unde e magazinul; în subsol e adresa firmei. */}
+            <div>
+              <dt className="text-(--c-muted)">{copy.nav.shop}</dt>
+              <dd className="font-semibold">
+                <a
+                  href={STORE.mapsUrl}
+                  target="_blank"
+                  rel="noopener"
+                  className="-my-3 inline-block py-3 underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
+                >
+                  {copy.shop.address}
+                </a>
+              </dd>
+            </div>
           </dl>
         </div>
 
         <div className="v-painted v-wall-fresh v-blue [--floor:2.6rem] lg:col-span-full lg:row-start-3 lg:grid lg:grid-cols-subgrid">
-          <div className="px-(--side) lg:col-start-3 lg:pl-10 xl:pl-14 lg:pr-0">
-            <Link href={modelHref} className="group flex items-end justify-between gap-3">
-              <span className="block min-w-0 pb-[calc(var(--floor)+1.5rem)] pt-5 lg:pb-[calc(var(--floor)+6.5rem)] lg:pt-9">
-                <span className="v-display v-h3 block">
-                  <Name>{product.brand.name}</Name> {product.model.name}
-                </span>
-                <span className="mt-1 block text-white/90 md:text-lg">{product.years ?? copy.common.allYears}</span>
-              </span>
-              {realImage ? (
-                <span className="relative mb-3 -mt-6 block w-[56%] shrink-0 lg:mb-4 lg:w-[45%] xl:w-[52%]">
-                  {car.cut ? <span aria-hidden className="v-shadow" /> : null}
-                  <CarCutout id={carId} picture={car} eager sizes="(min-width: 1024px) 340px, 56vw" className="aspect-[3/2]" />
-                </span>
-              ) : null}
-            </Link>
+          <div className={`px-(--side) pb-[calc(var(--floor)+1.6rem)] pt-5 lg:pb-[calc(var(--floor)+7rem)] lg:pt-9 ${column}`}>
+            {product.cars.length > 0 ? (
+              <>
+                <h2 className="text-base font-medium tracking-normal text-white/90 md:text-lg">{copy.product.compatibility}</h2>
+                <ul className="mt-1.5 grid gap-1 md:mt-3 md:gap-2.5">
+                  {product.cars.map((entry) => (
+                    <li key={`${entry.name}, ${entry.years}`}>
+                      <Link
+                        href={catalogHref(locale, `/${entry.brandSlug}/${entry.modelSlug}`)}
+                        className="group flex w-fit flex-wrap items-baseline gap-x-3 py-1"
+                      >
+                        <span className="v-display v-h3 v-link">{entry.name}</span>
+                        {entry.years ? <span className="tabular-nums text-white/90 md:text-lg">{entry.years}</span> : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </div>
         </div>
 
         {/* Pe telefon, butonul de sunat rămâne jos pe ecran cât citești; pe calculator stă pe perete. */}
-        <div className="z-20 max-lg:sticky max-lg:bottom-0 max-lg:bg-white max-lg:px-(--side) max-lg:py-3 max-lg:shadow-[0_-10px_24px_rgb(12_28_69/0.12)] lg:col-start-3 lg:row-start-3 lg:mb-[4.6rem] lg:self-end lg:justify-self-start lg:pl-10 xl:pl-14">
+        <div
+          className={`z-20 max-lg:sticky max-lg:bottom-0 max-lg:bg-white max-lg:px-(--side) max-lg:py-3 max-lg:shadow-[0_-10px_24px_rgb(12_28_69/0.12)] lg:row-start-3 lg:mb-[4.6rem] lg:self-end lg:justify-self-start ${column}`}
+        >
           <a href={STORE.phoneHref} className="v-button v-press min-h-14 text-xl max-lg:w-full lg:bg-white lg:text-(--c-deep) lg:hover:bg-[#dfe7fa]">
             <PhoneIcon className="size-[0.9em] lg:text-(--c-accent)" />
             {copy.common.call} {STORE.phone}
@@ -241,7 +209,7 @@ export default async function ProductPage({
         <section className="v-side pb-14 pt-10 md:pb-28 md:pt-20">
           <div className="flex items-end justify-between gap-x-10 gap-y-4 max-md:flex-wrap">
             <h2 className="text-[clamp(1.7rem,2.7vw,2.5rem)] leading-[1.08]">
-              {copy.product.otherPartsFor} <Name>{product.brand.name}</Name> {product.model.name}
+              {car ? `${copy.product.otherPartsFor} ${car}` : copy.product.related}
             </h2>
             <Link href={modelHref} className="v-button v-button-quiet v-press shrink-0">
               {copy.story.all}
@@ -250,8 +218,7 @@ export default async function ProductPage({
           <div className="mt-6 md:mt-12">
             <PartSheet
               locale={locale}
-              parts={product.related.map((entry) => ({ ...entry, image: photoOf(entry) }))}
-              metaOf={(part) => related.get(part.id)}
+              parts={product.related.map((entry) => ({ ...entry, image: photoOf(entry), meta: entry.years }))}
             />
           </div>
         </section>

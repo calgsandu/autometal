@@ -1,33 +1,13 @@
-"use client";
+import type { Metadata } from "next";
+import { catalogCopy, localeOf } from "@/lib/vitrina/i18n";
+import { NotFoundScreen } from "./not-found-screen";
 
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { Lost } from "./lost";
+/** Titlul propriu; fără el, 404-ul ar moșteni titlul și adresa canonică ale primei pagini. */
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { title, message } = catalogCopy(await localeOf(params)).notFound;
+  return { title: `${title} — Autometal`, description: message, alternates: {} };
+}
 
-/**
- * 404-ul vitrinei: aici ajung linkurile către o piesă/marcă scoasă din catalog,
- * deci textul e în limba vizitatorului, iar antetul public rămâne pe ecran.
- */
 export default function CatalogNotFound() {
-  // `not-found` nu primește `params`; limba se ia din cale, ca în `error.tsx`.
-  const locale = useParams<{ locale: string }>().locale === "ru" ? "ru" : "ro";
-  const copy = catalogCopy(locale).notFound;
-
-  return (
-    <Lost
-      title={copy.title}
-      message={copy.message}
-      actions={
-        <>
-          <Link href={catalogHref(locale, "/cauta")} className="v-button v-press md:text-lg">
-            {copy.search}
-          </Link>
-          <Link href={catalogHref(locale)} className="v-button v-button-quiet v-press md:text-lg">
-            {copy.home}
-          </Link>
-        </>
-      }
-    />
-  );
+  return <NotFoundScreen />;
 }

@@ -4,24 +4,31 @@ import { useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CarCut } from "@/lib/vitrina/images";
-import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
 
-export type BrandItem = { slug: string; name: string; models: number; logo: string | null; car: CarCut | null };
+export type BrandItem = {
+  slug: string;
+  name: string;
+  href: string;
+  /** „12 modele” sau, într-o categorie, „34 de piese”. */
+  note: string;
+  logo: string | null;
+  car: CarCut | null;
+};
 
 /**
  * Mărcile, cu emblema lor. Pe ecranul lat, lângă ele e un perete vopsit pe care intră
  * mașina mărcii de sub mouse; pe telefon rămân doar emblemele.
  */
 export function BrandStage({
-  locale,
   brands,
   title,
+  noted,
 }: {
-  locale: CatalogLocale;
   brands: BrandItem[];
   title?: string;
+  /** Scrie nota și sub fiecare emblemă. */
+  noted: boolean;
 }) {
-  const copy = catalogCopy(locale).common;
   const start = Math.max(0, brands.findIndex((brand) => brand.car));
   const [wanted, setWanted] = useState(start);
   // Mașina nouă intră abia după ce i s-a încărcat poza, ca peretele să nu rămână gol.
@@ -38,7 +45,7 @@ export function BrandStage({
           <div className="v-paint relative mt-8 hidden flex-1 overflow-hidden rounded-3xl text-white lg:block">
             <p className="p-8">
               <span className="v-display block text-5xl leading-none">{brand.name}</span>
-              <span className="mt-2 block text-xl text-white/90">{copy.models(brand.models)}</span>
+              <span className="mt-2 block text-xl text-white/90">{brand.note}</span>
             </p>
             {brand.car ? (
               <span
@@ -73,7 +80,7 @@ export function BrandStage({
           return (
             <li key={entry.slug}>
               <Link
-                href={catalogHref(locale, `/${entry.slug}`)}
+                href={entry.href}
                 onPointerEnter={(event) => event.pointerType === "mouse" && show()}
                 onFocus={show}
                 className="v-press group flex h-full flex-col items-center gap-2 rounded-lg px-1 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:gap-3 md:py-5 md:text-base md:leading-tight"
@@ -85,7 +92,10 @@ export function BrandStage({
                     <Image src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
                   ) : null}
                 </span>
-                <span className="transition-colors group-hover:text-(--c-accent)">{entry.name}</span>
+                <span>
+                  <span className="block transition-colors group-hover:text-(--c-accent)">{entry.name}</span>
+                  {noted ? <span className="mt-0.5 block text-sm font-normal text-(--c-muted) md:mt-1">{entry.note}</span> : null}
+                </span>
               </Link>
             </li>
           );
