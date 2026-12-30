@@ -1242,8 +1242,18 @@ details > summary svg {
   --corner: 0.625rem;
   /* Marginea paginii: tot ce nu e perete sau poză stă între ele. */
   --side: max(1.25rem, calc((100vw - 84rem) / 2));
+  /* Două raze de colț: butoanele și câmpurile (`--corner`), pozele și planșele (`--panel`).
+     Peretele are colțuri drepte. */
+  --panel: 1.25rem;
   /* Tabla e grea: pornește repede și se oprește lung, fără să sară înapoi. */
   --v-heavy: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Zidul: tencuială vopsită cu trafaletul, în albastrul mărcii, luminată de sus și
+     mai întunecată la îmbinarea cu podeaua. */
+  --zid:
+    linear-gradient(transparent calc(100% - 0.9rem), rgb(5 16 70 / 0.34)),
+    radial-gradient(70% 115% at 50% 0, rgb(96 142 255 / 0.4), transparent 72%),
+    linear-gradient(rgb(255 255 255 / 0.07), transparent 40%, rgb(6 18 78 / 0.24)),
+    url("/vitrina/perete.webp") 50% 0 / 22rem, #1c49c8;
   font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   font-size: 1.0625rem;
 }
@@ -1307,8 +1317,20 @@ details > summary svg {
     --paint: calc(var(--wide) * 0.335);
     --floor: 1.5rem;
     position: relative;
-    background: linear-gradient(#bfcbe0, #e9edf5 42%, #fff) 0 100% / 100% var(--floor) no-repeat;
   }
+
+  .v-painted {
+    --floor: 2.1rem;
+  }
+}
+
+/* Podeaua de beton: umbra zidului la îmbinare, apoi se pierde în albul paginii. */
+.v-wall,
+.v-painted {
+  background:
+    linear-gradient(rgb(10 24 72 / 0.42), rgb(28 73 200 / 0.14) 0.5rem, transparent 70%) 0 100% / 100% var(--floor) no-repeat,
+    linear-gradient(transparent 26%, #fff 94%) 0 100% / 100% var(--floor) no-repeat,
+    url("/vitrina/podea.webp") 50% 100% / 60rem var(--floor) repeat-x;
 }
 
 .v-wall::before,
@@ -1322,7 +1344,7 @@ details > summary svg {
 .v-wall::before,
 .v-painted::before,
 .v-paint {
-  background: radial-gradient(60% 120% at 50% 40%, #2b5ce6, var(--c-accent) 62%, #1a43b8);
+  background: var(--zid);
 }
 
 .v-wall::before {
@@ -1342,7 +1364,6 @@ details > summary svg {
   position: relative;
   isolation: isolate;
   margin-top: 0.9rem;
-  background: linear-gradient(#bfcbe0, #e9edf5 42%, #fff) 0 100% / 100% var(--floor, 2.1rem) no-repeat;
   color: #fff;
 }
 
@@ -1356,7 +1377,7 @@ details > summary svg {
 
 .v-painted::before {
   top: 0;
-  bottom: var(--floor, 2.1rem);
+  bottom: var(--floor);
 }
 
 .v-painted::after {
@@ -1405,10 +1426,12 @@ details > summary svg {
 
 /* ---------- Scena „Ți-a ruginit mașina?” ---------- */
 
-/* Aceeași scenă pentru toate mașinile, fiecare la scara ei. */
+/* Aceeași scenă pentru toate mașinile, fiecare la scara ei. `--front` e podeaua din
+   fața mașinii, pe care stau piesele de schimb. */
 .v-stage {
-  height: calc(var(--wide) * 0.4505 + 0.6rem);
-  padding-bottom: 0.6rem;
+  --front: 0.6rem;
+  height: calc(var(--wide) * 0.4505 + var(--front));
+  padding-bottom: var(--front);
 }
 
 .v-car {
@@ -1427,8 +1450,21 @@ details > summary svg {
    să se vadă fără derulare. */
 @media (min-width: 768px) {
   .v-stage {
-    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 31rem) * 2.2), 74rem);
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 35rem) * 2.2), 74rem);
     --floor: 2.1rem;
+  }
+}
+
+/* Pe ecranul lat, rândul cu piesele, textul și butonul urcă pe podea (`--bench`). */
+@media (min-width: 1280px) {
+  :root {
+    --bench: 5.6rem;
+  }
+
+  .v-stage {
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 29.75rem) * 2.2), 74rem);
+    --front: calc(var(--bench) + 1.4rem);
+    --floor: calc(var(--bench) + 2.9rem);
   }
 }
 
@@ -1441,9 +1477,47 @@ details > summary svg {
   filter: blur(10px);
 }
 
+/* Pe site mașina stă în fața zidului: umbra ei cade strâns pe podea și larg, slab, pe zid.
+   Cea văzută din trei sferturi are roțile la adâncimi diferite, deci stă într-o pată rotundă;
+   cea din profil, într-o dungă dreaptă. */
 .vitrina .v-shadow {
-  inset-inline: 3%;
-  background: rgb(6 14 40 / 0.6);
+  inset: auto 0 -3% 0;
+  height: 9%;
+  border-radius: 0;
+  background: none;
+  filter: none;
+}
+
+.vitrina .v-shadow::before,
+.vitrina .v-shadow::after {
+  content: "";
+  position: absolute;
+}
+
+.vitrina .v-shadow::before {
+  inset: -820% -5% 30%;
+  background: radial-gradient(closest-side, rgb(4 14 66 / 0.5), rgb(4 14 66 / 0.26) 55%, transparent);
+}
+
+.vitrina .v-shadow::after {
+  inset: -130% 1% -20%;
+  background: radial-gradient(closest-side, rgb(4 10 34 / 0.78), rgb(4 10 34 / 0.5) 45%, transparent);
+}
+
+.vitrina :is(.v-car, .v-drive) > .v-shadow::after,
+.vitrina .v-shadow-floor::after {
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(4 10 34 / 0.72) 17%, rgb(4 10 34 / 0.72) 83%, transparent);
+  mask-image: linear-gradient(transparent, #000 50%, transparent);
+}
+
+/* Fără perete în spate, pe pagina albă, umbra e doar pe jos și mai slabă. */
+.vitrina .v-shadow-floor {
+  opacity: 0.6;
+}
+
+.vitrina .v-shadow-floor::before {
+  content: none;
 }
 
 .v-metal {
@@ -1558,7 +1632,14 @@ details > summary svg {
   background-size: 70% 3px;
 }
 
+@media (min-width: 1280px) {
+  .v-spare {
+    height: 4.75rem;
+  }
+}
+
 .v-spare img {
+  filter: drop-shadow(0 0.3rem 0.25rem rgb(6 14 40 / 0.35));
   transition:
     opacity 300ms,
     transform 300ms var(--v-heavy);
@@ -1688,7 +1769,7 @@ details > summary svg {
 /* Planșa albă pe care stă poza piesei, sprijinită de peretele albastru. */
 .v-board {
   position: relative;
-  border-radius: 1.25rem;
+  border-radius: var(--panel);
   background: #fff;
   box-shadow:
     0 0 0 1px rgb(13 23 48 / 0.09),
@@ -1794,7 +1875,7 @@ details > summary svg {
 }
 
 .v-bay::after {
-  background: radial-gradient(70% 120% at 50% 40%, #2b5ce6, var(--c-accent) 70%);
+  background: var(--zid);
   clip-path: inset(0 100% 0 0 round 1rem);
   transition: clip-path 420ms var(--v-heavy);
 }
@@ -2083,6 +2164,13 @@ details > summary svg {
     background: #fff;
     color: var(--c-deep);
   }
+
+  /* Al doilea buton dintr-un ecran care are deja unul albastru plin. */
+  .v-button-line {
+    background: #fff;
+    color: var(--c-accent);
+    box-shadow: inset 0 0 0 2px var(--c-accent);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2096,6 +2184,11 @@ details > summary svg {
 
   .v-button-white:hover {
     background: #dfe7fa;
+  }
+
+  .v-button-line:hover {
+    background: var(--c-accent);
+    color: #fff;
   }
 }
 

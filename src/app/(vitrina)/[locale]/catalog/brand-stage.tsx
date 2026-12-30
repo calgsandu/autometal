@@ -37,63 +37,69 @@ export function BrandStage({
   const next = wanted === shown ? null : brands[wanted].car;
   const sizes = "42vw";
 
+  /** Câte mărci din față iau două locuri, ca ultimul rând să fie plin. */
+  const wide = (columns: number) => (columns - (brands.length % columns)) % columns;
+
   return (
-    <div className={title ? "grid gap-6 lg:grid-cols-[5fr_7fr] lg:gap-14" : ""}>
+    <div className={title ? "grid lg:grid-cols-[5fr_7fr] lg:gap-x-10" : ""}>
+      {title ? <h2 className="v-display v-h2 mb-6 lg:col-span-2 lg:mb-12 lg:pl-(--side)">{title}</h2> : null}
       {title ? (
-        <div className="lg:flex lg:flex-col">
-          <h2 className="v-display v-h2">{title}</h2>
-          <div className="v-paint relative mt-8 hidden flex-1 overflow-hidden rounded-3xl text-white lg:block">
-            <p className="p-8">
-              <span className="v-display block text-5xl leading-none">{brand.name}</span>
-              <span className="mt-2 block text-xl text-white/90">{brand.note}</span>
-            </p>
-            {brand.car ? (
-              <span
-                key={brand.slug}
-                className="v-enter absolute inset-x-6 bottom-6 top-28"
-                style={{ "--face": brand.car.face } as CSSProperties}
-              >
-                <span aria-hidden className="v-shadow" />
-                <Image src={brand.car.src} alt="" fill sizes={sizes} className="object-contain object-bottom" />
-              </span>
-            ) : null}
-            {next ? (
-              <Image
-                key={next.src}
-                src={next.src}
-                alt=""
-                fill
-                sizes={sizes}
-                loading="eager"
-                className="invisible"
-                onLoad={() => setShown(wanted)}
-                onError={() => setShown(wanted)}
-              />
-            ) : null}
-          </div>
+        // O bucată din același perete: pornește din marginea ecranului, cu mașina pe podea.
+        <div className="v-blue v-painted hidden [--floor:3.6rem] lg:block">
+          <p className="pl-(--side) pt-10">
+            <span className="v-display block text-6xl leading-none">{brand.name}</span>
+            <span className="mt-3 block text-xl text-white/90">{brand.note}</span>
+          </p>
+          {brand.car ? (
+            <span
+              key={brand.slug}
+              className="v-enter absolute bottom-[1.3rem] left-(--side) right-8 aspect-[4/3]"
+              style={{ "--face": brand.car.face } as CSSProperties}
+            >
+              <span aria-hidden className="v-shadow" />
+              <Image src={brand.car.src} alt="" fill sizes={sizes} className="object-contain object-bottom" />
+            </span>
+          ) : null}
+          {next ? (
+            <Image
+              key={next.src}
+              src={next.src}
+              alt=""
+              fill
+              sizes={sizes}
+              loading="eager"
+              className="invisible"
+              onLoad={() => setShown(wanted)}
+              onError={() => setShown(wanted)}
+            />
+          ) : null}
         </div>
       ) : null}
 
-      <ul className={`grid grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-6 ${title ? "lg:grid-cols-5" : "lg:grid-cols-8"}`}>
+      <ul className={`grid grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-6 ${title ? "lg:pr-(--side)" : "lg:grid-cols-8"}`}>
         {brands.map((entry, index) => {
           const show = () => (entry.car ? setWanted(index) : undefined);
+          const big = index < wide(title ? 6 : 8);
           return (
-            <li key={entry.slug}>
+            <li
+              key={entry.slug}
+              className={`${index < wide(4) ? "max-sm:col-span-2" : ""} ${index < wide(6) ? "sm:max-lg:col-span-2" : ""} ${big ? "lg:col-span-2" : ""}`}
+            >
               <Link
                 href={entry.href}
                 onPointerEnter={(event) => event.pointerType === "mouse" && show()}
                 onFocus={show}
-                className="v-press group flex h-full flex-col items-center gap-2 rounded-lg px-1 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:gap-3 md:py-5 md:text-base md:leading-tight"
+                className="v-press group flex h-full flex-col items-center justify-end gap-2 rounded-(--corner) px-1 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:gap-3 md:py-5 md:text-base md:leading-tight"
               >
-                <span className="relative block h-9 w-full md:h-12">
+                <span className={`relative block h-9 w-full md:h-12 ${big ? "lg:h-18" : ""}`}>
                   {entry.logo ? (
-                    <Image src={entry.logo} alt="" fill sizes="112px" className="v-lift object-contain" />
+                    <Image src={entry.logo} alt="" fill sizes="(min-width: 1024px) 200px, 112px" className="v-lift object-contain" />
                   ) : entry.car ? (
                     <Image src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
                   ) : null}
                 </span>
                 <span>
-                  <span className="block transition-colors group-hover:text-(--c-accent)">{entry.name}</span>
+                  <span className={`block transition-colors group-hover:text-(--c-accent) ${big ? "lg:text-xl lg:font-semibold lg:leading-tight" : ""}`}>{entry.name}</span>
                   {noted ? <span className="mt-0.5 block text-sm font-normal text-(--c-muted) md:mt-1">{entry.note}</span> : null}
                 </span>
               </Link>

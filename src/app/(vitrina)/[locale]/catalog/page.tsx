@@ -107,30 +107,24 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
       </Form>
 
       <section id="categorii" className="scroll-mt-20 overflow-clip pb-14 pt-6 md:pb-28 md:pt-16">
-        <div className="v-side flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <h2 className="v-display v-h2">{copy.home.bodyTitle}</h2>
-          <span className="max-md:hidden">
-            <Link href={catalogHref(locale, "/categorii")} className="v-button v-button-quiet v-press">
-              {copy.common.allCategories}
-            </Link>
-          </span>
-        </div>
+        <h2 className="v-display v-h2 v-side">{copy.home.bodyTitle}</h2>
         {exploded.length > 0 ? <Exploded items={exploded} image={EXPLODED.image} label={EXPLODED.car} /> : null}
         <Strip
           locale={locale}
           label={copy.nav.categories}
-          className="mt-4 md:mt-8"
-          listClassName="gap-x-7 px-(--side) md:gap-x-10 lg:justify-between"
+          className="mt-4 md:mt-10"
+          listClassName="gap-x-7 px-(--side) lg:flex-wrap lg:items-center lg:gap-x-11 lg:gap-y-4"
         >
           {types.slice(0, 8).map((type) => (
             <li key={type.slug} className="shrink-0">
-              <Link href={typeHref(type)} className="v-link inline-flex min-h-11 items-center text-lg font-semibold hover:text-(--c-accent) md:text-xl">
-                {typeTitle(locale, type)}
+              <Link href={typeHref(type)} className="group inline-flex min-h-11 items-baseline gap-1.5 text-lg font-semibold tracking-[-0.02em] lg:text-[2rem] lg:tracking-[-0.03em]">
+                <span className="v-link transition-colors group-hover:text-(--c-accent)">{typeTitle(locale, type)}</span>
+                <span className="text-sm font-normal tracking-normal text-(--c-muted) lg:text-lg">{type.count}</span>
               </Link>
             </li>
           ))}
-          <li className="shrink-0 md:hidden">
-            <Link href={catalogHref(locale, "/categorii")} className="inline-flex min-h-11 items-center text-lg font-semibold text-(--c-accent)">
+          <li className="shrink-0">
+            <Link href={catalogHref(locale, "/categorii")} className="v-button v-button-line v-press">
               {copy.common.allCategories}
             </Link>
           </li>
@@ -143,7 +137,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
 
       <Wall locale={locale} groups={wall} />
 
-      <section id="marci" className="v-side scroll-mt-20 pb-14 md:pb-32">
+      <section id="marci" className="scroll-mt-20 pb-14 max-lg:px-(--side) md:pb-32">
         <BrandGrid locale={locale} title={copy.home.brandsTitle} />
       </section>
 

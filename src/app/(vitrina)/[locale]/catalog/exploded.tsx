@@ -92,14 +92,10 @@ export function Exploded({ items, image, label }: { items: Omit<CategoryItem, "c
   const parts = items.filter((item) => SPREAD[item.slug]);
   return (
     <div ref={stage} className="relative mx-auto aspect-[1000/1500] w-full max-w-[100rem] md:mt-4 md:aspect-[1000/560]">
-      <Image
-        src={image}
-        alt=""
-        width={1400}
-        height={631}
-        unoptimized
-        className="absolute left-1/2 top-1/2 h-auto w-[92%] -translate-x-1/2 -translate-y-1/2 md:w-1/2"
-      />
+      <div className="absolute left-1/2 top-1/2 w-[92%] -translate-x-1/2 -translate-y-1/2 md:w-1/2">
+        <div aria-hidden className="v-shadow v-shadow-floor" />
+        <Image src={image} alt="" width={1400} height={631} unoptimized className="relative h-auto w-full" />
+      </div>
       {(["narrow", "wide"] as const).map((layout) => (
         <svg
           key={layout}

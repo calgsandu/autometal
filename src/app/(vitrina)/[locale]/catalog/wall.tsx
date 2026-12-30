@@ -73,7 +73,7 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
       <div className="relative mt-5 md:mx-(--side) md:mt-10">
         <div
           ref={scroller}
-          className="relative overflow-x-auto [scrollbar-width:none] md:overflow-hidden md:rounded-3xl [&::-webkit-scrollbar]:hidden"
+          className="relative overflow-x-auto [scrollbar-width:none] md:overflow-hidden md:rounded-(--panel) [&::-webkit-scrollbar]:hidden"
         >
           <div data-photo className="relative h-[19rem] origin-[36%_24%] md:h-auto" style={{ aspectRatio: `${SHELF.width} / ${SHELF.height}` }}>
             <Image src={SHELF.src} alt={copy.story.wallAlt} fill sizes="(min-width: 768px) 94vw, 45rem" className="object-cover" />

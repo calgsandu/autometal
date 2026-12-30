@@ -244,9 +244,9 @@ export function Garage({
   return (
     <div
       ref={root}
-      className="grid overflow-x-clip [grid-template-areas:'titlu'_'scena'_'masina'_'piese'_'info'] lg:grid-cols-[1fr_auto] lg:[grid-template-areas:'titlu_info'_'scena_scena'_'piese_piese']"
+      className="grid grid-cols-1 overflow-x-clip [grid-template-areas:'titlu'_'scena'_'masina'_'piese'_'info'] xl:grid-cols-[minmax(0,1fr)_minmax(0,50rem)_minmax(0,1fr)] xl:[grid-template-areas:'titlu_titlu_titlu'_'scena_scena_scena'_'text_piese_buton']"
     >
-      <div className="v-side pb-3 pt-4 [grid-area:titlu] md:pt-7 lg:pr-0">
+      <div className="v-side pb-3 pt-4 [grid-area:titlu] md:pt-7">
         {ownHeading ?? (
           <h1>
             <span className="v-display v-h1 block max-sm:max-w-[7em] lg:text-nowrap!">{copy.title}</span>
@@ -257,7 +257,7 @@ export function Garage({
         )}
       </div>
 
-      <div className="v-wall v-wall-fresh v-stage flex items-end [grid-area:scena]">
+      <div className="v-wall v-wall-fresh v-stage flex items-end [grid-area:scena] xl:-mt-7">
         <div
           ref={car}
           key={vehicle.id}
@@ -386,7 +386,7 @@ export function Garage({
         <div
           role="group"
           aria-label={copy.chooseCar}
-          className="v-side z-20 flex items-center justify-between gap-3 [grid-area:masina] lg:pointer-events-none lg:translate-y-6 lg:self-center lg:[grid-area:scena]"
+          className="v-side z-20 flex items-center justify-between gap-3 [grid-area:masina] lg:pointer-events-none lg:translate-y-6 lg:self-center lg:[grid-area:scena] xl:-translate-y-4"
         >
           <ArrowButton side="left" label={copy.previous} onClick={() => drive(-1)} className="lg:pointer-events-auto lg:size-14" />
           <p aria-live="polite" className="text-center leading-tight lg:sr-only">
@@ -397,10 +397,12 @@ export function Garage({
         </div>
       ) : null}
 
-      {/* Fără nume sub ele: numele apare alături, la piesa aleasă. */}
-      <ul className="v-side flex justify-center gap-1 pt-2 [grid-area:piese] sm:gap-4 lg:gap-7">
+      {/* Piesele stau pe podea, în fața mașinii. Fără nume sub ele: numele apare alături,
+          la piesa aleasă. Pe ecranul lat, tot rândul de unelte stă pe podea: ce ai de
+          făcut în stânga, piesele la mijloc, butonul în dreapta. */}
+      <ul className="v-side relative z-10 flex justify-center gap-1 pt-2 [grid-area:piese] sm:gap-4 xl:-mt-(--bench) xl:px-0 xl:pt-0">
         {vehicle.parts.map((entry) => (
-          <li key={entry.code} className="min-w-0 max-w-28 flex-1">
+          <li key={entry.code} className="min-w-0 max-w-28 flex-1 xl:max-w-32">
             <button
               type="button"
               title={entry.title}
@@ -417,23 +419,28 @@ export function Garage({
         ))}
       </ul>
 
-      <div className="v-side flex min-h-[4.5rem] items-center justify-between gap-5 [grid-area:info] max-lg:pt-2 lg:items-end lg:pb-5 lg:pl-10">
-        <p aria-live="polite" className="min-w-0 leading-snug lg:max-w-[19rem]">
-          <span className="block font-semibold lg:text-xl lg:leading-tight">{done ? copy.done : part ? title(part).name : copy.hint}</span>
-          <span className={`block text-(--c-muted) lg:mt-1 ${part ? "max-lg:truncate" : ""}`}>
+      <div className="v-side flex min-h-[4.5rem] items-center justify-between gap-5 pt-2 [grid-area:info] xl:contents">
+        <p
+          aria-live="polite"
+          className="relative z-10 min-w-0 leading-snug xl:-mt-(--bench) xl:self-center xl:pl-(--side) xl:pr-6 xl:[grid-area:text]"
+        >
+          <span className="block font-semibold xl:text-xl xl:leading-tight">{done ? copy.done : part ? title(part).name : copy.hint}</span>
+          <span className={`block text-(--c-muted) xl:mt-1 ${part ? "truncate" : ""}`}>
             {part ? (done ? title(part).name : title(part).detail || copy.material) : copy.promise}
           </span>
           {invited ? null : <span className="mt-1 block text-(--c-muted) max-lg:hidden">{count}</span>}
         </p>
-        {part ? (
-          <Link href={catalogHref(locale, `/piesa/${part.id}`)} className="v-button v-button-quiet v-press shrink-0">
-            {copy.seePart}
-          </Link>
-        ) : (
-          <button type="button" onClick={() => replace(first.code)} className="v-button v-button-quiet v-press shrink-0">
-            {copy.start}
-          </button>
-        )}
+        <div className="relative z-10 shrink-0 xl:-mt-(--bench) xl:self-center xl:justify-self-end xl:pr-(--side) xl:[grid-area:buton]">
+          {part ? (
+            <Link href={catalogHref(locale, `/piesa/${part.id}`)} className="v-button v-button-line v-press">
+              {copy.seePart}
+            </Link>
+          ) : (
+            <button type="button" onClick={() => replace(first.code)} className="v-button v-button-line v-press">
+              {copy.start}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
