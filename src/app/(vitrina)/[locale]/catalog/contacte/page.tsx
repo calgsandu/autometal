@@ -46,7 +46,7 @@ export default async function ContactPage({ params }: Params) {
             <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 md:mt-7 lg:grid-cols-[auto_auto_auto_1fr] lg:gap-x-16">
               {company.map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-white/85">{label}</dt>
+                  <dt className="text-white/90">{label}</dt>
                   <dd className="font-semibold md:text-xl">{value}</dd>
                 </div>
               ))}

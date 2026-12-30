@@ -1751,7 +1751,7 @@ details > summary svg {
 
 .v-query::placeholder {
   font-weight: 500;
-  color: rgb(255 255 255 / 0.85);
+  color: rgb(255 255 255 / 0.9);
   opacity: 1;
 }
 

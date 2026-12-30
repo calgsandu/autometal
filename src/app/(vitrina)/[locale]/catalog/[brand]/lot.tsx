@@ -117,7 +117,7 @@ export function Lot({
             <p className="v-display v-h3">{copy.story.yearLabel}</p>
             <p className="text-(--c-muted) md:mt-2 md:min-h-14">
               {year == null ? (
-                copy.lot.count(models.length)
+                copy.common.models(models.length)
               ) : (
                 <>
                   <span className="block max-md:hidden">{matching > 0 ? copy.lot.match(matching) : copy.lot.none}</span>

@@ -110,7 +110,6 @@ type CatalogDictionary = {
   /** Pagina unei mărci: parcarea cu modelele ei. */
   lot: {
     anyYear: string;
-    count: (models: number) => string;
     match: (models: number) => string;
     none: string;
     reset: string;
@@ -297,7 +296,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     lot: {
       anyYear: "Orice an",
-      count: (models) => `${roCount(models, "model", "modele")} cu piese la noi`,
       match: (models) => (models === 1 ? "Un model din anul ăsta" : `${roCount(models, "model", "modele")} din anul ăsta`),
       none: "Niciun model din anul ăsta",
       reset: "Arată toți anii",
@@ -413,7 +411,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
         age === 20 ? "Нам тоже." : models > 0 ? "Есть детали и для неё." : "Для неё деталей пока нет.",
       text: "Мы 20 лет продаём кузовные детали.",
       wallAlt: "Стена с деталями в магазине: панели, пороги и арки, на каждой написана машина",
-      pick: "Выберите на стене",
+      pick: "Выберите с полки",
       all: "Смотреть все детали",
       yearLabel: "Год автомобиля",
       yearModels: (count) =>
@@ -482,7 +480,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     lot: {
       anyYear: "Любой год",
-      count: (models) => `${models} ${russianPlural(models, "модель", "модели", "моделей")} с деталями у нас`,
       match: (models) => `${models} ${russianPlural(models, "модель", "модели", "моделей")} этого года`,
       none: "Моделей этого года нет",
       reset: "Показать все годы",
