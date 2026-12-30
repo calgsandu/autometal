@@ -13,7 +13,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   Object3D,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -209,7 +209,7 @@ export type Pin = { id: string; at: [x: number, y: number, height: number] };
 export function createPlace(canvas: HTMLCanvasElement, pins: Pin[]) {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   // Soarele și clădirile stau pe loc: umbrele se calculează o singură dată.
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -259,7 +259,7 @@ export function createPlace(canvas: HTMLCanvasElement, pins: Pin[]) {
       camera.fov = width < height * 1.15 ? 46 : 36;
       camera.updateProjectionMatrix();
     },
-    render({ angle, near }: View, shift = 0) {
+    render({ angle, near }: View) {
       const distance = mix(520, 158, near);
       const tilt = mix(0.95, 0.6, near);
       target.set(mix(0, CENTRE[0] + 3, near), 0, mix(0, -CENTRE[1] - 6, near));
@@ -269,9 +269,7 @@ export function createPlace(canvas: HTMLCanvasElement, pins: Pin[]) {
         target.z + Math.cos(angle) * Math.cos(tilt) * distance,
       );
       camera.lookAt(target);
-      // Panoul cu adresa acoperă stânga: mutăm centrul imaginii în partea liberă.
       const { x: width, y: height } = renderer.getSize(size);
-      camera.setViewOffset(width, height, -shift, 0, width, height);
       fog.near = distance + 60;
       fog.far = distance + 420;
       renderer.render(scene, camera);

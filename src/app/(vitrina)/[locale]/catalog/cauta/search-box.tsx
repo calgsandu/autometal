@@ -57,20 +57,20 @@ export function SearchBox({
   return (
     <form
       role="search"
-      className="flex items-center gap-2"
+      className="flex items-center gap-3 border-b-[3px] border-(--c-accent)! pb-2 md:gap-5 md:pb-3"
       onSubmit={(event) => {
         event.preventDefault();
         search(value.trim(), live);
       }}
     >
-      <label className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-lg border-2 border-(--c-line-strong)! bg-white pl-4 pr-1.5 transition-colors focus-within:border-(--c-accent)!">
+      <label className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
         <svg
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          className={`size-5 shrink-0 ${pending ? "animate-spin text-(--c-accent)" : "text-(--c-muted-2)"}`}
+          className={`size-6 shrink-0 text-(--c-accent) md:size-10 ${pending ? "animate-spin" : ""}`}
           aria-hidden
         >
           {pending ? (
@@ -91,7 +91,7 @@ export function SearchBox({
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder={copy.placeholder}
-          className="w-full min-w-0 bg-transparent text-lg text-(--c-ink) outline-none! placeholder:text-(--c-muted-2) [&::-webkit-search-cancel-button]:hidden"
+          className="v-query outline-none!"
         />
         {value ? (
           <button
@@ -100,7 +100,7 @@ export function SearchBox({
               setValue("");
               inputRef.current?.focus();
             }}
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-(--c-muted-2) transition-colors hover:bg-(--c-hover) hover:text-(--c-ink)"
+            className="v-press grid size-11 shrink-0 place-items-center rounded-lg bg-(--c-surface-2) text-(--c-ink) hover:bg-(--c-hover)"
             aria-label={copy.clear}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4" aria-hidden>
@@ -111,7 +111,7 @@ export function SearchBox({
       </label>
       <button
         type="submit"
-        className="v-press h-14 shrink-0 rounded-lg bg-(--c-accent) px-5 font-semibold text-white hover:bg-(--c-accent-hover) sm:px-7"
+        className="v-button v-press max-md:hidden"
       >
         {copy.button}
       </button>

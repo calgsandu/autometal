@@ -27,9 +27,30 @@ export function partTitle(raw: string, locale: CatalogLocale = "ro"): string {
         .replace(/(^|\s)L\+\+?R(?=\s|$)/, `$1${side.both}`)
         .replace(/(^|\s)([LR])(?=\s|$)/, (_, space: string, letter: "L" | "R") => space + side[letter])
         .replace(/==/g, "/")
-        .replace(/(\d)(uși|ușă|buc)/g, "$1 $2"),
+        .replace(/(\d)(uși|ușă|buc)/g, "$1 $2")
+        // Mărimile, scrise ca la carte și nerupte între rânduri: „73 cm”, „73×143 cm”.
+        .replace(/(\d)\s*[xXхХ]\s*(?=\d)/g, "$1×")
+        .replace(/(\d)\s*(cm|mm|см|мм)(?=[\s/]|$)/gi, "$1\u00a0$2"),
     )
     .join(", ");
+}
+
+export type PartSize = { height: string | null; length: string | null };
+
+/**
+ * Cotele scrise în denumire: „înălțime 80cm”, „98X143cm” (înălțime × lungime), „2900mm”.
+ * „20 x 25cm” sau „5X400” nu spun care e care, deci nu se iau.
+ */
+export function partSize(raw: string, locale: CatalogLocale = "ro"): PartSize | null {
+  const [cm, mm] = locale === "ru" ? ["см", "мм"] : ["cm", "mm"];
+  const both = raw.match(/(\d{2,3})\s*X\s*(\d{3}(?:,\d+)?)/i);
+  const height = raw.match(/înălțime[a-z]*\s+(\d{1,3})\s*cm/i)?.[1] ?? both?.[1];
+  const length = raw.match(/(?:^|\D)(\d{4})\s*mm/i)?.[1];
+  if (!height && !length) return null;
+  return {
+    height: height ? `${height} ${cm}` : null,
+    length: length ? `${length} ${mm}` : both ? `${both[2]} ${cm}` : null,
+  };
 }
 
 type PairPart = { externalCode: string | null; description: string };

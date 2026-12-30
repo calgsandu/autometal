@@ -14,7 +14,7 @@ const photo = (slug: string) => `/vitrina/piese/${slug}.webp`;
 export function BigList({ items, label }: Props) {
   const [index, setIndex] = useState(0);
   return (
-    <div className="v-steel -mt-2 text-white">
+    <div className="-mt-2 bg-(--c-deep) text-white">
       <div className="mx-auto max-w-7xl grid grid-cols-[1.15fr_1fr] gap-4 px-5 py-6 sm:px-8 md:grid-cols-[1fr_1.1fr] md:gap-12 md:py-16">
         <div className="relative order-2">
           {items.map((item, at) => (

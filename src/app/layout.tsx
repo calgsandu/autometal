@@ -3,12 +3,14 @@ import { IBM_Plex_Sans, Manrope, Roboto_Mono } from "next/font/google";
 import { Toaster } from "@/app/components/action-toast";
 import "./globals.css";
 
-// Vitrina, CRM-ul și intrarea în cont: o singură familie, cu lățime variabilă.
-// Titlurile sunt varianta îngustă (`.v-display`); are și chirilice.
+// CRM-ul și intrarea în cont: o singură familie, cu lățime variabilă. Titlurile sunt
+// varianta îngustă (`.v-display`); are și chirilice. Vitrina are litera ei, în layout-ul
+// ei, deci asta nu se mai descarcă din start pe telefonul clientului.
 const plexFont = IBM_Plex_Sans({
   variable: "--font-plex",
   subsets: ["latin", "latin-ext", "cyrillic"],
   axes: ["wdth"],
+  preload: false,
 });
 
 // Doar pe paginile din afara lor și de rezervă, deci nu se descarcă din start.

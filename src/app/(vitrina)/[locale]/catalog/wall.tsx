@@ -68,14 +68,15 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
   };
 
   return (
-    <div ref={root}>
-      <div className="relative">
+    <section ref={root} className="pb-14 md:pb-32">
+      <h2 className="v-display v-h2 v-side">{copy.story.pick}</h2>
+      <div className="relative mt-5 md:mx-(--side) md:mt-10">
         <div
           ref={scroller}
-          className="relative overflow-x-auto [scrollbar-width:none] md:overflow-hidden [&::-webkit-scrollbar]:hidden"
+          className="relative overflow-x-auto [scrollbar-width:none] md:overflow-hidden md:rounded-3xl [&::-webkit-scrollbar]:hidden"
         >
           <div data-photo className="relative h-[19rem] origin-[36%_24%] md:h-auto" style={{ aspectRatio: `${SHELF.width} / ${SHELF.height}` }}>
-            <Image src={SHELF.src} alt={copy.story.wallAlt} fill sizes="(min-width: 768px) 100vw, 45rem" className="object-cover" />
+            <Image src={SHELF.src} alt={copy.story.wallAlt} fill sizes="(min-width: 768px) 94vw, 45rem" className="object-cover" />
             <svg aria-hidden viewBox={`0 0 ${SHELF.width} ${SHELF.height}`} className="absolute inset-0 size-full">
               <defs>
                 <filter id="raft-margine" x="-10%" y="-10%" width="120%" height="120%">
@@ -99,29 +100,31 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
               ))}
             </svg>
             <div role="group" aria-label={copy.story.pick}>
-              {groups.map((entry, index) => (
-                <span
-                  key={entry.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2"
-                  style={{ left: `${(entry.at[0] / SHELF.width) * 100}%`, top: `${(entry.at[1] / SHELF.height) * 100}%` }}
-                >
-                  <button
-                    type="button"
-                    data-tag
-                    aria-pressed={touched && index === chosen}
-                    onClick={() => choose(index)}
-                    onPointerEnter={(event) => event.pointerType === "mouse" && setLit(index)}
-                    onPointerLeave={() => setLit(null)}
-                    onFocus={() => setLit(index)}
-                    onBlur={() => setLit(null)}
-                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-base font-semibold md:px-4 md:py-2.5 md:text-lg shadow-[0_3px_14px_rgb(5_12_32/0.45)] transition-colors ${
-                      index === (spot ?? chosen) ? "bg-(--c-accent) text-white" : "bg-white text-(--c-ink)"
-                    }`}
-                  >
-                    {entry.name}
-                  </button>
-                </span>
-              ))}
+              {groups.map((entry, index) => {
+                const left = `${(entry.at[0] / SHELF.width) * 100}%`;
+                const top = `${(entry.at[1] / SHELF.height) * 100}%`;
+                return (
+                  // Cu cât e mai aproape de margine, cu atât eticheta alunecă spre mijloc:
+                  // nu iese din poză nici cel mai lung cuvânt.
+                  <span key={entry.id} className="absolute" style={{ left, top, translate: `-${left} -50%` }}>
+                    <button
+                      type="button"
+                      data-tag
+                      aria-pressed={touched && index === chosen}
+                      onClick={() => choose(index)}
+                      onPointerEnter={(event) => event.pointerType === "mouse" && setLit(index)}
+                      onPointerLeave={() => setLit(null)}
+                      onFocus={() => setLit(index)}
+                      onBlur={() => setLit(null)}
+                      className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-base font-semibold md:px-4 md:py-2.5 md:text-lg shadow-[0_3px_14px_rgb(5_12_32/0.3)] transition-colors ${
+                        index === (spot ?? chosen) ? "bg-(--c-accent) text-white" : "bg-white text-(--c-ink)"
+                      }`}
+                    >
+                      {entry.name}
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -133,32 +136,34 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
         ) : null}
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 pb-10 pt-6 sm:px-8 md:pb-20 md:pt-12">
-        <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <h3 className="v-display text-3xl leading-none md:text-5xl">{group.name}</h3>
-          <Link href={group.href} className="rounded-lg bg-white/12 px-4 py-2.5 font-semibold transition-colors hover:bg-white/20 md:px-5 md:py-3 md:text-lg">
+      <div className="pt-7 md:pt-12">
+        <div aria-live="polite" className="v-side flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h3 className="v-display v-h3">{group.name}</h3>
+          <Link href={group.href} className="v-link font-semibold text-(--c-accent) md:text-lg">
             {copy.story.all}
           </Link>
         </div>
         <Strip
           key={group.id}
           locale={locale}
-          className="-mx-5 mt-5 [--arrow-y:4rem] md:[--arrow-y:5rem] sm:-mx-8 lg:mx-0"
-          listClassName="gap-2.5 px-5 sm:px-8 md:gap-3 lg:grid lg:grid-cols-6 lg:px-0"
+          className="mt-4 [--arrow-y:3.6rem] md:mt-6 md:[--arrow-y:5rem]"
+          listClassName="gap-4 px-(--side) md:gap-8 lg:grid lg:grid-cols-6"
         >
           {group.parts.map((part) => (
             <li key={part.id} className="w-36 shrink-0 md:w-44 lg:w-auto">
               <Link href={catalogHref(locale, `/piesa/${part.id}`)} className="group block">
-                <span className="relative block aspect-[11/10] overflow-hidden rounded-lg bg-white transition-shadow group-hover:shadow-[0_0_0_3px_#7fa0ff]">
-                  <Image src={part.image} alt="" fill sizes="200px" className="object-contain p-3" />
+                <span className="relative block aspect-[4/3]">
+                  <Image src={part.image} alt="" fill sizes="220px" className="v-lift object-contain object-bottom" />
                 </span>
-                <span className="mt-2.5 line-clamp-2 block font-semibold leading-snug">{part.title}</span>
-                {part.car ? <span className="mt-0.5 block text-sm text-white/75 md:text-[0.9375rem]">{part.car}</span> : null}
+                <span className="mt-3 block font-semibold leading-snug transition-colors group-hover:text-(--c-accent)">
+                  {part.title}
+                </span>
+                {part.car ? <span className="mt-0.5 block text-sm text-(--c-muted) md:text-base">{part.car}</span> : null}
               </Link>
             </li>
           ))}
         </Strip>
       </div>
-    </div>
+    </section>
   );
 }

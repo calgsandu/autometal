@@ -16,7 +16,7 @@ export function LanguageSwitcher({ locale }: { locale: CatalogLocale }) {
     <a
       href={switchCatalogLocale(pathname, search, targetLocale)}
       hrefLang={targetLocale}
-      className="text-sm font-medium text-(--c-muted) transition-colors hover:text-(--c-ink)"
+      className="-m-3 p-3 text-sm font-medium text-(--c-muted) transition-colors hover:text-(--c-ink)"
       aria-label={locale === "ru" ? "Переключить на румынский" : "Schimbă în limba rusă"}
     >
       {locale === "ru" ? "RO" : "RU"}

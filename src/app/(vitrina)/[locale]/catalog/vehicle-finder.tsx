@@ -1,139 +1,132 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Suspense, useState } from "react";
+import Link from "next/link";
+import { countParts, type PartIndex } from "@/lib/vitrina/fits";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
-import type { VehicleIndexBrand } from "@/lib/vitrina/queries";
-import { SearchBox } from "./cauta/search-box";
+import { Blank } from "./blank";
 
-const selectClass =
-  "h-14 w-full min-w-0 cursor-pointer appearance-none rounded-lg border-2 border-(--c-line-strong)! bg-white pl-4 pr-10 text-lg text-(--c-ink) outline-none transition-colors hover:border-(--c-muted)! focus:border-(--c-accent)! disabled:cursor-not-allowed disabled:opacity-50";
-
-function Chevron() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className="pointer-events-none absolute right-4 top-1/2 size-3.5 -translate-y-1/2 text-(--c-muted)"
-    >
-      <path d="m4 6 4 4 4-4" />
-    </svg>
-  );
-}
+export type Choice = { brand: string; model: string; year: number | null; type: string };
 
 /**
- * Căutarea de sub scena cu mașina: întâi „Marcă → Model” (cum caută clientul o piesă de
- * caroserie), iar pe al doilea tab căutarea liberă după cod sau denumire.
+ * „Mașina mea e … din …. Îmi trebuie …”: ce ar spune clientul la tejghea. Fiecare cuvânt
+ * colorat e o listă, iar butonul numără pe loc piesele găsite. Listele arată doar ce avem.
  */
 export function VehicleFinder({
   locale,
-  brands,
+  index,
+  choice,
+  lit,
+  onChange,
 }: {
   locale: CatalogLocale;
-  brands: VehicleIndexBrand[];
+  index: PartIndex;
+  choice: Choice;
+  /** Piesa tocmai a fost aleasă de pe mașină: cuvântul ei se aprinde o clipă. */
+  lit?: string | null;
+  onChange: (choice: Choice) => void;
 }) {
-  const router = useRouter();
-  const copy = catalogCopy(locale).picker;
-  const [tab, setTab] = useState<"car" | "text">("car");
-  const [brandSlug, setBrandSlug] = useState("");
-  const [modelSlug, setModelSlug] = useState("");
-  const brand = brands.find((entry) => entry.slug === brandSlug);
+  const copy = catalogCopy(locale);
+  const brand = index.brands.find((entry) => entry.slug === choice.brand) ?? index.brands[0];
+  const model = brand.models.find((entry) => entry.slug === choice.model);
+  const parts = model?.parts ?? [];
 
-  const tabClass = (active: boolean) =>
-    `whitespace-nowrap rounded-md px-3 py-2.5 font-semibold transition-colors max-[359px]:px-2 max-[359px]:text-sm md:px-4 md:text-lg ${
-      active ? "bg-(--c-ink) text-white" : "text-(--c-muted) hover:text-(--c-ink)"
-    }`;
+  const starts = parts.flatMap(([, , from]) => (from == null ? [] : [from]));
+  const first = Math.min(...starts);
+  const last = Math.max(...parts.flatMap(([, , from, to]) => (from == null ? [] : [to ?? from])));
+  const years = starts.length > 0 ? Array.from({ length: last - first + 1 }, (_, offset) => last - offset) : [];
+
+  const types = index.types
+    .map((type, position) => ({ ...type, position, count: countParts(parts, position, choice.year) }))
+    .filter((type) => type.count > 0);
+  const type = types.find((entry) => entry.slug === choice.type);
+  const word = (name: string) => name.toLocaleLowerCase(locale);
+
+  const query = new URLSearchParams({
+    ...(type ? { tip: type.slug } : {}),
+    ...(choice.year ? { an: String(choice.year) } : {}),
+  }).toString();
+  const href = catalogHref(locale, model ? `/${brand.slug}/${model.slug}${query ? `?${query}` : ""}#piese` : `/${brand.slug}`);
 
   return (
-    <div>
-      <div role="tablist" className="inline-flex rounded-lg bg-(--c-hover) p-1">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "car"}
-          className={tabClass(tab === "car")}
-          onClick={() => setTab("car")}
+    <div className="flex flex-col gap-x-12 gap-y-5 lg:flex-row lg:items-center lg:justify-between">
+      <p className="v-say">
+        {copy.say.mine}{" "}
+        <Blank
+          label={copy.picker.chooseBrand}
+          text={brand.name}
+          empty={false}
+          value={brand.slug}
+          onChange={(slug) => onChange({ brand: slug, model: "", year: null, type: "" })}
         >
-          {copy.byCar}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "text"}
-          className={tabClass(tab === "text")}
-          onClick={() => setTab("text")}
+          {index.brands.map((entry) => (
+            <option key={entry.slug} value={entry.slug}>
+              {entry.name}
+            </option>
+          ))}
+        </Blank>{" "}
+        <Blank
+          label={copy.picker.chooseModel}
+          text={model?.name ?? copy.say.model}
+          empty={!model}
+          value={model?.slug ?? ""}
+          onChange={(slug) => onChange({ ...choice, brand: brand.slug, model: slug, year: null, type: "" })}
         >
-          {copy.byText}
-        </button>
-      </div>
-
-      {tab === "car" ? (
-        <form
-          className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!brandSlug) return;
-            router.push(
-              catalogHref(locale, modelSlug ? `/${brandSlug}/${modelSlug}` : `/${brandSlug}`),
-            );
-          }}
-        >
-          <label className="relative min-w-0">
-            <span className="sr-only">{copy.brand}</span>
-            <select
-              className={selectClass}
-              value={brandSlug}
-              onChange={(event) => {
-                setBrandSlug(event.target.value);
-                setModelSlug("");
-              }}
+          <option value="">{copy.say.anyModel}</option>
+          {brand.models.map((entry) => (
+            <option key={entry.slug} value={entry.slug}>
+              {entry.name}
+            </option>
+          ))}
+        </Blank>
+        {years.length > 0 ? (
+          <>
+            {copy.say.from}{" "}
+            <Blank
+              label={copy.story.yearLabel}
+              text={choice.year ? String(choice.year) : copy.say.year}
+              empty={!choice.year}
+              value={String(choice.year ?? "")}
+              onChange={(value) => onChange({ ...choice, year: Number(value) || null })}
             >
-              <option value="">{copy.chooseBrand}</option>
-              {brands.map((entry) => (
+              <option value="">{copy.say.anyYear}</option>
+              {years.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </Blank>
+          </>
+        ) : null}
+        .
+        {model ? (
+          <>
+            <br className="max-sm:hidden" />{" "}
+            {copy.say.need}{" "}
+            <Blank
+              key={lit ?? ""}
+              label={copy.model.categories}
+              text={type ? word(type.name) : copy.say.part}
+              empty={!type}
+              lit={Boolean(lit)}
+              value={type?.slug ?? ""}
+              onChange={(slug) => onChange({ ...choice, type: slug })}
+            >
+              <option value="">{copy.say.anyPart}</option>
+              {types.map((entry) => (
                 <option key={entry.slug} value={entry.slug}>
-                  {entry.name}
+                  {entry.name} ({entry.count})
                 </option>
               ))}
-            </select>
-            <Chevron />
-          </label>
-          <label className="relative min-w-0">
-            <span className="sr-only">{copy.model}</span>
-            <select
-              className={selectClass}
-              value={modelSlug}
-              disabled={!brand}
-              onChange={(event) => setModelSlug(event.target.value)}
-            >
-              <option value="">{brand ? copy.allModels : copy.chooseModel}</option>
-              {brand?.models.map((model) => (
-                <option key={model.slug} value={model.slug}>
-                  {model.name}
-                </option>
-              ))}
-            </select>
-            <Chevron />
-          </label>
-          <button
-            type="submit"
-            disabled={!brandSlug}
-            className="h-14 rounded-lg bg-(--c-accent) px-7 text-lg font-semibold text-white transition-colors hover:bg-(--c-accent-hover) disabled:cursor-not-allowed disabled:bg-(--c-accent)/45"
-          >
-            {copy.show}
-          </button>
-        </form>
-      ) : (
-        <div className="mt-3">
-          <Suspense>
-            <SearchBox locale={locale} autoFocus />
-          </Suspense>
-        </div>
-      )}
+            </Blank>
+            .
+          </>
+        ) : null}
+      </p>
+      <Link href={href} className="v-button v-press shrink-0 text-lg lg:min-h-16 lg:px-8 lg:text-xl">
+        <span aria-live="polite">
+          {model
+            ? copy.say.seeParts(countParts(parts, type?.position ?? null, choice.year))
+            : copy.say.seeModels(brand.models.length)}
+        </span>
+      </Link>
     </div>
   );
 }

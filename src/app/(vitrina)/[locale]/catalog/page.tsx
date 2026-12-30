@@ -1,21 +1,18 @@
+import Form from "next/form";
 import Link from "next/link";
-import {
-  getModelYears,
-  getPartsByCode,
-  getShowroomData,
-  getVehicleIndex,
-} from "@/lib/vitrina/queries";
+import { getModelYears, getPartIndex, getPartsByCode, getShowroomData } from "@/lib/vitrina/queries";
 import { modelCut, modelImage } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { Exploded, type CategoryItem } from "./exploded";
 import { BrandGrid } from "./brand-grid";
-import { Garage, type GarageVehicle } from "./garage";
+import { Front } from "./front";
+import type { GarageVehicle } from "./garage";
 import { MAIN_TYPES } from "./main-types";
 import { Place } from "./place";
 import { SHELF_GROUPS } from "./shelf";
+import { SearchIcon } from "./search-icon";
 import { Strip } from "./strip";
-import { VehicleFinder } from "./vehicle-finder";
 import { VEHICLES } from "./vehicles";
 import { Wall, type WallGroup } from "./wall";
 import { Years, type YearModel } from "./years";
@@ -33,10 +30,10 @@ const FIRST_YEAR = 1980;
 export default async function CatalogPage({ params }: { params: Promise<{ locale: string }> }) {
   const locale = await localeOf(params);
   const copy = catalogCopy(locale);
-  const [photoOf, { types }, vehicleIndex, picked, modelYears] = await Promise.all([
+  const [photoOf, { types }, index, picked, modelYears] = await Promise.all([
     getPhotoOf(),
     getShowroomData(locale),
-    getVehicleIndex(),
+    getPartIndex(locale),
     getPartsByCode(
       [
         ...VEHICLES.flatMap((vehicle) => vehicle.parts.map((part) => part.code)),
@@ -93,68 +90,65 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
 
   return (
     <>
-      <section className="v-blue v-studio">
-        {vehicles.length > 0 ? <Garage locale={locale} vehicles={vehicles} /> : null}
-      </section>
+      <Front locale={locale} vehicles={vehicles} index={index} />
 
-      <section className="bg-white">
-        <div className="mx-auto grid max-w-7xl gap-x-10 gap-y-4 px-5 py-8 sm:px-8 md:py-14 lg:grid-cols-[22rem_1fr] lg:items-center">
-          <h2 className="v-display text-3xl leading-none md:text-5xl">{copy.garage.otherCar}</h2>
-          <VehicleFinder locale={locale} brands={vehicleIndex} />
+      {/* Pe ecranul lat, căutarea după cod stă în antet. */}
+      <Form action={catalogHref(locale, "/cauta")} role="search" className="v-side -mt-7 pb-12 md:hidden">
+        <label className="flex h-13 items-center gap-3 rounded-lg bg-(--c-surface-2) px-4 focus-within:shadow-[inset_0_0_0_2px_var(--c-accent)]">
+          <SearchIcon className="size-5 shrink-0 text-(--c-muted-2)" />
+          <span className="sr-only">{copy.search.button}</span>
+          <input
+            type="search"
+            name="q"
+            enterKeyHint="search"
+            placeholder={copy.search.placeholder}
+            className="w-full min-w-0 text-ellipsis bg-transparent outline-none! placeholder:text-(--c-muted-2)"
+          />
+        </label>
+      </Form>
+
+      <section id="categorii" className="scroll-mt-20 overflow-clip pt-6 md:pt-16">
+        <div className="v-side flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <h2 className="v-display v-h2">{copy.home.bodyTitle}</h2>
+          <span className="max-md:hidden">
+            <Link href={catalogHref(locale, "/cauta?toate")} className="v-button v-button-quiet v-press">
+              {copy.common.allCategories}
+            </Link>
+          </span>
         </div>
-      </section>
-
-      <section id="categorii" className="scroll-mt-16 overflow-clip pt-10 md:pt-24">
         <Exploded items={categories} label={copy.nav.categories} />
         <Strip
           locale={locale}
           label={copy.nav.categories}
-          className="mx-auto max-w-7xl pb-11 pt-5 [--arrow-y:calc(1.25rem+max(1.375rem,19px))] md:pb-24 md:pt-8 md:[--arrow-y:calc(2rem+1.375rem)]"
-          listClassName="gap-2 px-5 sm:px-8 xl:justify-center"
+          className="pb-14 pt-4 md:pb-28 md:pt-8"
+          listClassName="gap-x-7 px-(--side) md:gap-x-10 lg:justify-between"
         >
           {otherTypes.map((type) => (
             <li key={type.slug} className="shrink-0">
-              <Link href={searchHref(type.name)} className="v-chip">
+              <Link href={searchHref(type.name)} className="v-link inline-flex min-h-11 items-center text-lg font-semibold hover:text-(--c-accent) md:text-xl">
                 {type.name}
               </Link>
             </li>
           ))}
-          <li className="shrink-0">
-            <Link href={catalogHref(locale, "/cauta?toate")} className="v-chip v-chip-dark">
+          <li className="shrink-0 md:hidden">
+            <Link href={catalogHref(locale, "/cauta?toate")} className="inline-flex min-h-11 items-center text-lg font-semibold text-(--c-accent)">
               {copy.common.allCategories}
             </Link>
           </li>
         </Strip>
       </section>
 
-      <section id="despre" className="v-steel scroll-mt-16 text-white">
-        <div aria-hidden className="v-rib" />
-        <div className="mx-auto max-w-7xl px-5 pb-7 pt-11 sm:px-8 md:pb-16 md:pt-28">
-          <h2 className="v-display text-[clamp(2.2rem,8.2vw,7rem)] leading-none">
-            {copy.story.title.map((line) => (
-              <span key={line} className="v-write block">
-                {line}{" "}
-              </span>
-            ))}
-          </h2>
-          <p className="mt-3 max-w-2xl text-lg leading-snug text-white/90 md:mt-6 md:text-3xl">{copy.story.text}</p>
-        </div>
-        <Wall locale={locale} groups={wall} />
-        <div aria-hidden className="v-rib" />
-        <div className="mx-auto max-w-7xl px-5 pb-12 pt-10 sm:px-8 md:pb-28 md:pt-20">
-          <Years locale={locale} models={years} first={FIRST_YEAR} last={thisYear} initial={thisYear - 20} />
-        </div>
-        <div aria-hidden className="v-rib" />
+      <section id="despre" className="scroll-mt-20">
+        <Years locale={locale} models={years} first={FIRST_YEAR} last={thisYear} initial={thisYear - 20} />
       </section>
 
-      <section id="marci" className="mx-auto max-w-7xl scroll-mt-16 px-5 py-11 sm:px-8 md:py-24">
-        <h2 className="v-display text-3xl leading-none md:text-6xl">{copy.home.brandsTitle}</h2>
-        <div className="mt-5 md:mt-12">
-          <BrandGrid locale={locale} />
-        </div>
+      <Wall locale={locale} groups={wall} />
+
+      <section id="marci" className="v-side scroll-mt-20 pb-14 md:pb-32">
+        <BrandGrid locale={locale} title={copy.home.brandsTitle} />
       </section>
 
-      <section id="magazin" className="scroll-mt-16">
+      <section id="magazin" className="scroll-mt-20 pb-14 md:pb-32">
         <Place locale={locale} />
       </section>
     </>

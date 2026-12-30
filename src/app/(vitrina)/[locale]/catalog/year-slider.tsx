@@ -2,7 +2,7 @@
 
 /**
  * Cursorul „Anul mașinii”: fiecare bară e un an, cât de multe modele din el au piese.
- * Stă pe fond închis, pe prima pagină și în pagina unei mărci.
+ * Anul ales merge cu degetul. Stă pe prima pagină și în pagina unei mărci.
  */
 export function YearSlider({
   counts,
@@ -26,14 +26,22 @@ export function YearSlider({
   lit?: boolean;
 }) {
   const highest = Math.max(1, ...counts);
+  const at = (year - first) / Math.max(1, counts.length - 1);
   return (
     <div>
       <div className={`relative ${className}`}>
-        <div aria-hidden className="absolute inset-x-[11px] bottom-6 top-0 flex items-end gap-px md:gap-[3px]">
+        <output
+          htmlFor="an"
+          className={`v-display absolute top-0 -translate-x-1/2 text-3xl leading-none tabular-nums transition-opacity md:text-4xl ${lit ? "" : "opacity-0"}`}
+          style={{ left: `clamp(2.2rem, calc(11px + (100% - 22px) * ${at.toFixed(4)}), calc(100% - 2.2rem))` }}
+        >
+          {year}
+        </output>
+        <div aria-hidden className="absolute inset-x-[11px] bottom-6 top-11 flex items-end gap-px md:top-14 md:gap-[3px]">
           {counts.map((count, offset) => (
             <span
               key={first + offset}
-              className={`flex-1 transition-[background-color] duration-150 ${lit && first + offset === year ? "bg-white" : "bg-white/25"}`}
+              className={`flex-1 rounded-t-[2px] transition-[background-color] duration-150 ${lit && first + offset === year ? "bg-(--c-accent)" : "bg-[#cbd6ee]"}`}
               style={{ height: `${Math.max(3, (count / highest) * 100)}%` }}
             />
           ))}
@@ -49,7 +57,7 @@ export function YearSlider({
           className="v-range absolute inset-x-0 bottom-0 h-full w-full"
         />
       </div>
-      <div className="mt-2 flex justify-between px-1 text-white/75">
+      <div className="mt-2 flex justify-between px-1 text-(--c-muted)">
         <span>{first}</span>
         <span>{hint}</span>
         <span>{first + counts.length - 1}</span>

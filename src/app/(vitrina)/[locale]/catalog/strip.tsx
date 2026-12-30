@@ -44,9 +44,9 @@ export function ArrowButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`grid size-[max(2.75rem,38px)] place-items-center rounded-lg bg-white text-(--c-deep) shadow-[0_2px_10px_rgb(5_12_32/0.35)] transition-[background-color,scale] hover:bg-[#dbe3f5] active:scale-95 ${className}`}
+      className={`grid size-[max(2.75rem,40px)] shrink-0 place-items-center rounded-lg bg-white text-(--c-ink) shadow-[0_0_0_1px_rgb(13_23_48/0.1),0_4px_14px_rgb(13_23_48/0.16)] transition-[color,scale] hover:text-(--c-accent) active:scale-95 ${className}`}
     >
-      <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+      <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
         <path d={side === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
       </svg>
     </button>

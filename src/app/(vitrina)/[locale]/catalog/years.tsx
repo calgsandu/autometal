@@ -16,7 +16,10 @@ export type YearModel = CarPicture & {
 
 const SHOWN = 6;
 
-/** Anul mașinii: cursorul arată câte modele din acel an au piese la noi și care sunt. */
+/**
+ * „Mașina ta are 20 de ani? Și noi.”: vârsta de pe perete se schimbă odată cu anul ales,
+ * iar în față parchează mașinile din anul acela pentru care avem piese.
+ */
 export function Years({
   locale,
   models,
@@ -41,18 +44,43 @@ export function Years({
     [models, first, last],
   );
   const matching = models.filter((model) => model.from <= year && model.to >= year);
-  const shown = matching.filter((model) => model.cut || model.photo).slice(0, SHOWN);
+  const shown = matching.filter((model) => model.cut).slice(0, SHOWN);
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-        <output htmlFor="an" className="v-display block text-[clamp(4rem,15vw,11rem)] leading-[0.8] tabular-nums">
-          {year}
-        </output>
-        <p className="max-w-md text-lg text-white/90 md:pb-1 md:text-2xl">{copy.yearModels(matching.length)}</p>
+    <>
+      <div className="v-blue v-painted [--floor:6.5rem] md:[--floor:7.5rem]">
+        <div className="v-side pt-10 md:pt-20">
+          <h2 className="v-display v-h1">
+            <span className="block">{copy.question(last - year)}</span>
+            <span className="block">{copy.answer(last - year, matching.length)}</span>
+          </h2>
+          <p className="mt-4 text-lg md:mt-6 md:text-2xl">{copy.text}</p>
+        </div>
+        {/* Mașinile stau pe podea, în fața peretelui; numele e scris jos, în fața lor. */}
+        <ul className="v-side mt-6 grid grid-cols-3 gap-x-3 md:mt-8 md:gap-x-6 lg:grid-cols-6">
+          {shown.map((model, position) => (
+            <li key={model.path} className={`v-swap ${position > 2 ? "max-lg:hidden" : ""}`}>
+              <Link href={catalogHref(locale, model.path)} className="group block text-(--c-ink)">
+                <span className="relative block">
+                  <span aria-hidden className="v-shadow" />
+                  <CarCutout
+                    id={model.path.slice(1).replace("/", "-")}
+                    picture={model}
+                    sizes="(min-width: 1024px) 220px, 33vw"
+                    className="aspect-[4/3]"
+                  />
+                </span>
+                <span className="block h-[5.5rem] pt-4 leading-tight md:h-[6.5rem] md:pt-6 md:text-lg md:leading-tight">
+                  <span className="block text-(--c-muted)">{model.brand}</span>
+                  <span className="font-semibold group-hover:text-(--c-accent)">{model.name}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
 
-      <div className="mt-6 md:mt-8">
+      <div className="v-side pb-14 pt-3 md:pb-28 md:pt-6">
         <YearSlider
           counts={counts}
           first={first}
@@ -60,30 +88,12 @@ export function Years({
           onChange={setYear}
           label={copy.yearLabel}
           hint={copy.drag}
-          className="h-24 md:h-40"
+          className="h-36 md:h-56"
         />
+        <p aria-live="polite" className="mt-4 text-lg md:mt-6 md:text-xl">
+          {copy.yearModels(matching.length)}
+        </p>
       </div>
-
-      {/* Mașinile stau chiar pe podeaua secțiunii, nu în rame. */}
-      <ul className="mt-8 grid grid-cols-3 gap-x-3 gap-y-6 md:mt-12 md:gap-x-6 lg:grid-cols-6">
-        {shown.map((model) => (
-          <li key={model.path} className="v-swap">
-            <Link href={catalogHref(locale, model.path)} className="group block">
-              <CarCutout
-                id={model.path.slice(1).replace("/", "-")}
-                picture={model}
-                sizes="(min-width: 1024px) 200px, 33vw"
-                className="aspect-[4/3]"
-              />
-              <span className="mt-2 block font-semibold leading-tight max-md:text-sm">
-                <span className="v-link group-hover:bg-[length:100%_2px]">
-                  {model.brand} {model.name}
-                </span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </>
   );
 }

@@ -1,38 +1,44 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { fits, type YearRange } from "@/lib/vitrina/fits";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { Blank } from "../../blank";
 import { SheetFrame } from "../../sheet-frame";
 import { Strip } from "../../strip";
 import { TabThumb } from "../../tab-thumb";
 
-type Cell = { from: number | null; to: number | null; photo: boolean; node: ReactNode };
+type Cell = YearRange & { photo: boolean; node: ReactNode };
 
 export type PartGroup = {
   slug: string;
   type: string;
   thumb: string | null;
-  /** Prima piesă, în varianta mare; null = poza ei nu e destul de bună. */
-  lead: ReactNode;
   cells: Cell[];
 };
 
-/** De la câte piese cu poză prima se arată mare: atunci rândurile de lângă ea ies pline. */
-const BIG_FROM = 5;
-
-/** Piesa fără ani rămâne mereu în listă: s-ar putea să fie cea căutată. */
-const fits = ({ from, to }: Cell, year: number | null) =>
-  year == null || from == null || (from <= year && (to ?? from) >= year);
-
 /**
- * Taburile pe tipuri, anul mașinii și piesele de sub ele. Pagina vine gata făcută, cu
+ * Tipurile de piese, anul mașinii și piesele. Pe calculator, meniul stă în stânga și
+ * rămâne pe ecran cât derulezi; pe telefon e o bandă sub antet. Pagina vine gata făcută, cu
  * toate piesele; `?tip=` și `?an=` se citesc aici, în browser, deci filtrul nu
  * așteaptă serverul.
  */
-export function PartsByType({ locale, base, groups }: { locale: CatalogLocale; base: string; groups: PartGroup[] }) {
+export function PartsByType({
+  locale,
+  base,
+  car,
+  groups,
+}: {
+  locale: CatalogLocale;
+  base: string;
+  /** Numele mașinii: rămâne în meniu după ce titlul paginii a urcat. */
+  car: ReactNode;
+  groups: PartGroup[];
+}) {
   const copy = catalogCopy(locale);
   const list = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLElement>(null);
   const [chosen, setChosen] = useState<Chosen>({ tip: null, an: null });
 
   const cells = groups.flatMap((group) => group.cells);
@@ -61,7 +67,14 @@ export function PartsByType({ locale, base, groups }: { locale: CatalogLocale; b
     list.current?.scrollIntoView({ block: "start" });
   };
 
-  const tab = (slug: string | null, label: string, thumb: string | null = null) => {
+  // Pe telefon, tipul ales de pe prima pagină poate fi dincolo de marginea benzii.
+  useEffect(() => {
+    const strip = menu.current!.querySelector("ul")!;
+    const item = strip.querySelector("[aria-current]")!.parentElement!;
+    strip.scrollLeft = item.offsetLeft - (strip.clientWidth - item.clientWidth) / 2;
+  }, [active]);
+
+  const tab = (slug: string | null, label: string, count: number, thumb: string | null = null) => {
     const href = hrefTo(slug, year);
     return (
       <li key={slug ?? ""} className="shrink-0">
@@ -73,10 +86,12 @@ export function PartsByType({ locale, base, groups }: { locale: CatalogLocale; b
             event.preventDefault();
             go(href);
           }}
-          className="v-tab"
+          className="v-tab lg:min-h-10"
         >
-          <TabThumb src={thumb} />
+          {/* În meniul din stânga ar strica alinierea: piesele se văd oricum alături. */}
+          <TabThumb src={thumb} className="lg:hidden" />
           {label}
+          <span className="font-normal text-(--c-muted-2) lg:ml-auto">{count}</span>
         </a>
       </li>
     );
@@ -89,53 +104,59 @@ export function PartsByType({ locale, base, groups }: { locale: CatalogLocale; b
         <FromUrl onChange={setChosen} />
       </Suspense>
 
-      <div className="v-blue sticky top-16 z-30 bg-(--c-deep) text-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 sm:px-8 md:gap-6">
-          <nav aria-label={copy.model.categories} className="min-w-0 flex-1">
-            <Strip locale={locale} listClassName="gap-6">
-              {tab(null, copy.common.all)}
-              {shown.map((group) => tab(group.slug, group.type, group.thumb))}
+      <div id="piese" className="scroll-mt-16 lg:px-(--side) lg:grid lg:scroll-mt-20 lg:grid-cols-[17rem_1fr] lg:items-start lg:gap-16 lg:pt-16">
+        <div className="sticky top-[4.25rem] z-30 flex items-center gap-4 border-b border-(--c-line-2)! bg-white pr-(--side) lg:top-[5.5rem] lg:max-h-[calc(100svh-5.5rem)] lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-y-auto lg:border-0 lg:pb-12 lg:pr-0 lg:[mask-image:linear-gradient(#000_calc(100%-3rem),transparent)] lg:[scrollbar-width:none]">
+          <nav ref={menu} aria-label={copy.model.categories} className="min-w-0 flex-1 lg:order-last lg:mt-5 lg:flex-none">
+            <Strip locale={locale} listClassName="gap-7 pl-(--side) lg:flex-col lg:gap-0 lg:overflow-visible lg:pl-0">
+              {tab(null, copy.common.all, shown.reduce((sum, group) => sum + group.cells.length, 0))}
+              {shown.map((group) => tab(group.slug, group.type, group.cells.length, group.thumb))}
             </Strip>
           </nav>
-          {years.length > 0 ? (
-            <select
-              aria-label={copy.story.yearLabel}
-              value={year ?? ""}
-              onChange={(event) => go(hrefTo(active, Number(event.target.value) || null))}
-              className={`v-year shrink-0 font-semibold tabular-nums ${year == null ? "" : "v-year-on"}`}
-            >
-              <option value="">{copy.lot.anyYear}</option>
-              {years.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          ) : null}
+          <div className="shrink-0">
+            <p className="v-display v-h3 max-lg:hidden">{car}</p>
+            {years.length > 0 ? (
+              <p className="lg:mt-2">
+                <span className="text-(--c-muted) max-lg:hidden">{copy.story.yearLabel}: </span>
+                <Blank
+                  label={copy.story.yearLabel}
+                  text={year == null ? copy.lot.anyYear.toLocaleLowerCase(locale) : String(year)}
+                  empty={year == null}
+                  value={String(year ?? "")}
+                  onChange={(value) => go(hrefTo(active, Number(value) || null))}
+                >
+                  <option value="">{copy.lot.anyYear}</option>
+                  {years.map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </Blank>
+              </p>
+            ) : null}
+          </div>
         </div>
-      </div>
 
-      <section ref={list} className="mx-auto max-w-7xl scroll-mt-28 px-5 pb-12 pt-7 sm:px-8 md:scroll-mt-32 md:pb-28 md:pt-14">
-        <div className="flex flex-col gap-9 md:gap-20">
-          {shown.map((group) => {
-            const photos = group.cells.filter((cell) => cell.photo);
-            const whole = photos[0] === groups.find((entry) => entry.slug === group.slug)!.cells[0];
-            const big = group.lead != null && whole && photos.length >= BIG_FROM;
-            return (
-              <div key={group.slug} id={group.slug} hidden={active !== null && active !== group.slug} className="scroll-mt-36">
-                <div className="flex items-baseline justify-between gap-6">
-                  <h2 className="v-display text-[2rem] leading-none md:text-6xl">{group.type}</h2>
-                  <p className="whitespace-nowrap text-(--c-muted) md:text-lg">{copy.common.parts(group.cells.length)}</p>
-                </div>
-                <div className="mt-3 md:mt-6">
-                  <SheetFrame
-                    shown={photos.map((cell, index) => (big && index === 0 ? group.lead : cell.node))}
-                    plain={group.cells.filter((cell) => !cell.photo).map((cell) => cell.node)}
-                  />
-                </div>
+        <section
+          ref={list}
+          className="flex min-w-0 scroll-mt-32 flex-col gap-10 pb-14 pt-6 max-lg:px-(--side) md:gap-20 md:pb-28 lg:scroll-mt-20 lg:pt-0"
+        >
+          {shown.map((group) => (
+            <div
+              key={group.slug}
+              id={group.slug}
+              hidden={active !== null && active !== group.slug}
+              className="v-swap scroll-mt-36 [--from:1.5rem]"
+            >
+              <h2 className="v-display v-h2">{group.type}</h2>
+              <div className="mt-4 md:mt-7">
+                <SheetFrame
+                  wide={false}
+                  shown={group.cells.filter((cell) => cell.photo).map((cell) => cell.node)}
+                  plain={group.cells.filter((cell) => !cell.photo).map((cell) => cell.node)}
+                />
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+          ))}
+        </section>
+      </div>
     </>
   );
 }

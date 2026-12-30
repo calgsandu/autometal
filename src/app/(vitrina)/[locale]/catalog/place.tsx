@@ -50,8 +50,7 @@ export function Place({ locale }: { locale: CatalogLocale }) {
     const draw = () => {
       frame = 0;
       if (!place) return;
-      const wide = window.innerWidth >= 1024;
-      for (const pin of place.render(view, wide ? element.clientWidth * 0.15 : 0)) {
+      for (const pin of place.render(view)) {
         const label = element.querySelector<HTMLElement>(`[data-pin="${pin.id}"]`)!;
         const inside = pin.visible && pin.x > 40 && pin.x < element.clientWidth - 40 && pin.y > 30 && pin.y < element.clientHeight;
         label.style.transform = `translate(${pin.x.toFixed(1)}px, ${pin.y.toFixed(1)}px)`;
@@ -135,71 +134,64 @@ export function Place({ locale }: { locale: CatalogLocale }) {
   }, []);
 
   return (
-    <div className="relative">
-      <div
-        ref={stage}
-        role="img"
-        aria-label={copy.mapLabel}
-        className="group relative h-[27rem] overflow-hidden bg-[#dfe5ec] md:h-[42rem] lg:h-[min(52rem,92svh)]"
-      >
-        {flat ? <Image src="/vitrina/zona.webp" alt="" fill sizes="100vw" className="object-cover object-[72%_50%]" /> : null}
-        <canvas className="absolute inset-0 size-full cursor-grab touch-pan-y opacity-0 transition-opacity duration-500 active:cursor-grabbing group-data-ready:opacity-100" />
-        {pins.map((pin) => (
-          <span key={pin.id} data-pin={pin.id} className="pointer-events-none absolute left-0 top-0 opacity-0">
-            {pin.id.startsWith("shop") ? (
-              <span className="absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center">
-                <span className="v-display whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1.5 text-base text-white md:px-4 md:py-2 md:text-3xl">
+    <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:items-center">
+      <div className="relative lg:order-last">
+        <div
+          ref={stage}
+          role="img"
+          aria-label={copy.mapLabel}
+          className="group relative h-[27rem] overflow-hidden bg-[#dfe5ec] md:h-[42rem] lg:h-[min(46rem,84svh)] lg:rounded-l-3xl"
+        >
+          {flat ? <Image src="/vitrina/zona.webp" alt="" fill sizes="(min-width: 1024px) 62vw, 100vw" className="object-cover object-[72%_50%]" /> : null}
+          <canvas className="absolute inset-0 size-full cursor-grab touch-pan-y opacity-0 transition-opacity duration-500 active:cursor-grabbing group-data-ready:opacity-100" />
+          {pins.map((pin) => (
+            <span key={pin.id} data-pin={pin.id} className="pointer-events-none absolute left-0 top-0 opacity-0">
+              {pin.id.startsWith("shop") ? (
+                <span className="absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center">
+                  <span className="whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1.5 text-base font-semibold tracking-[-0.02em] text-white shadow-[0_0_0_2px_#fff] md:px-4 md:py-2 md:text-2xl">
+                    {pin.name}
+                  </span>
+                  <span className="h-9 w-[2px] bg-(--c-accent) md:h-16 md:w-[3px]" />
+                </span>
+              ) : (
+                <span className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-white/90 px-2 py-0.5 text-sm font-semibold md:px-2.5 md:py-1 md:text-base">
                   {pin.name}
                 </span>
-                <span className="h-9 w-[2px] bg-(--c-accent) md:h-16 md:w-[3px]" />
-              </span>
-            ) : (
-              <span className="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-white/90 px-2 py-0.5 text-sm font-semibold md:px-2.5 md:py-1 md:text-[1.0625rem]">
-                {pin.name}
-              </span>
-            )}
-          </span>
-        ))}
+              )}
+            </span>
+          ))}
+        </div>
+        <div className={`absolute right-3 top-3 flex gap-2 md:right-6 md:top-6 ${flat ? "hidden" : ""}`}>
+          <ArrowButton side="left" label={copy.turnLeft} onClick={() => turn.current(0.7)} />
+          <ArrowButton side="right" label={copy.turnRight} onClick={() => turn.current(-0.7)} />
+        </div>
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener"
+          className="absolute bottom-0 right-0 bg-white/80 px-1.5 text-xs text-(--c-muted)"
+        >
+          © OpenStreetMap
+        </a>
       </div>
 
-      <div className={`absolute right-3 top-3 flex gap-2 sm:right-8 sm:top-8 ${flat ? "hidden" : ""}`}>
-        <ArrowButton side="left" label={copy.turnLeft} onClick={() => turn.current(0.7)} />
-        <ArrowButton side="right" label={copy.turnRight} onClick={() => turn.current(-0.7)} />
-      </div>
-
-      <div className="relative bg-white px-5 py-8 sm:px-8 lg:absolute lg:bottom-10 lg:left-[max(2rem,calc(50vw-38rem))] lg:w-[27rem] lg:rounded-lg lg:p-8">
-        <h2 className="v-display text-3xl leading-none md:text-5xl">{copy.title}</h2>
-        <p className="mt-3 text-lg leading-snug md:mt-5 md:text-xl">
+      <div className="pt-7 max-lg:pr-(--side) pl-(--side) lg:py-10 lg:pr-12">
+        <h2 className="v-display v-h2">{copy.title}</h2>
+        <p className="mt-4 text-lg leading-snug md:mt-7 md:text-2xl md:leading-snug">
           {copy.address}
           <br />
           {copy.city}
         </p>
-        <p className="mt-2 text-(--c-muted) md:mt-3">{copy.place}</p>
-        <div className="mt-5 flex flex-wrap gap-2.5 md:mt-7 md:gap-3">
-          <a
-            href={DIRECTIONS}
-            target="_blank"
-            rel="noopener"
-            className="rounded-lg bg-(--c-accent) px-5 py-3 font-semibold md:px-6 md:py-3.5 text-white transition-colors hover:bg-(--c-accent-hover)"
-          >
+        <p className="mt-3 max-w-[34ch] text-(--c-muted) md:mt-4 md:text-lg">{copy.place}</p>
+        <div className="mt-6 flex flex-wrap gap-2.5 md:mt-9 md:gap-3">
+          <a href={DIRECTIONS} target="_blank" rel="noopener" className="v-button v-press">
             {copy.directions}
           </a>
-          <a
-            href={STORE.phoneHref}
-            className="rounded-lg border border-(--c-line-strong)! px-5 py-3 font-semibold md:px-6 md:py-3.5 transition-colors hover:bg-(--c-hover)"
-          >
+          <a href={STORE.phoneHref} className="v-button v-button-quiet v-press">
             {STORE.phone}
           </a>
         </div>
       </div>
-      <a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noopener"
-        className="absolute left-2 top-2 bg-white/80 px-1.5 text-xs text-(--c-muted) lg:bottom-2 lg:left-auto lg:right-2 lg:top-auto"
-      >
-        © OpenStreetMap
-      </a>
     </div>
   );
 }

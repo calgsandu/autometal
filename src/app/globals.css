@@ -4,7 +4,7 @@
   --background: #e9edf2;
   --foreground: #131a26;
   --accent: #1c49c8;
-  /* Raza colțurilor (`rounded-md`, `rounded-lg`…); vitrina o are mai mică. */
+  /* Raza colțurilor (`rounded-md`, `rounded-lg`…); vitrina o are pe a ei. */
   --corner: 0.375rem;
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -1195,8 +1195,10 @@ details > summary svg {
 }
 
 /*
- * Vitrina publică: tablă, oțel și albastru închis. Paleta rescrie variabilele
- * comune doar în interiorul ei, deci CRM-ul rămâne neatins.
+ * Vitrina publică: peretele alb al atelierului, vopsit jos în albastrul Autometal, cu
+ * mașinile parcate în fața lui. Paleta rescrie variabilele comune doar în interiorul ei,
+ * deci CRM-ul rămâne neatins. Din CRM se folosesc de aici doar `.v-display` și mașina
+ * care merge (`.v-drive`, `.v-rim`, `.v-shadow`).
  */
 /* Tot site-ul crește și scade din rădăcina în rem: ~13px pe telefon, 16px pe
    laptop, mai mult pe monitoarele mari. În procente, ca să respecte mărimea de
@@ -1222,23 +1224,27 @@ details > summary svg {
   /* Textul mic nu coboară sub cât se citește ușor pe telefon. */
   --text-xs: max(0.75rem, 11px);
   --text-sm: max(0.875rem, 12px);
-  --c-bg: #e8ebee;
+  --c-bg: #ffffff;
   --c-surface: #ffffff;
-  --c-surface-2: #f3f5f7;
-  --c-hover: #edf0f3;
-  --c-line-2: #e0e5ea;
-  --c-line: #d2d9e0;
-  --c-line-strong: #aeb8c3;
-  --c-ink: #131a26;
-  --c-ink-2: #2a3346;
-  --c-muted: #4a5565;
-  --c-muted-2: #5d6877;
-  --c-faint: #8c97a5;
+  --c-surface-2: #f1f4f9;
+  --c-hover: #e8edf5;
+  --c-line-2: #e5eaf2;
+  --c-line: #d6dde8;
+  --c-line-strong: #a9b5c7;
+  --c-ink: #0d1730;
+  --c-ink-2: #26324f;
+  --c-muted: #4b5871;
+  --c-muted-2: #586580;
+  --c-faint: #8793a8;
   --c-accent: #1c49c8;
-  --c-accent-hover: #153a9f;
+  --c-accent-hover: #163ba6;
   --c-deep: #0c1c45;
-  --corner: 0.25rem;
-  font-family: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --corner: 0.625rem;
+  /* Marginea paginii: tot ce nu e perete sau poză stă între ele. */
+  --side: max(1.25rem, calc((100vw - 84rem) / 2));
+  /* Tabla e grea: pornește repede și se oprește lung, fără să sară înapoi. */
+  --v-heavy: cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   font-size: 1.0625rem;
 }
 
@@ -1247,59 +1253,162 @@ details > summary svg {
   outline-offset: 3px;
 }
 
-.v-blue :focus-visible,
-.v-steel :focus-visible {
+.v-blue :focus-visible {
   outline-color: #fff;
 }
 
-/* Titlurile fără clasă proprie (ecranele 404 și eroare) iau tot stilul vitrinei. */
-.v-display,
-:where(.vitrina h1, .vitrina h2) {
+/* În stratul de componente: o clasă Tailwind pusă pe același element câștigă. */
+@layer components {
+  .v-side {
+    padding-inline: var(--side);
+  }
+}
+
+/* Titlurile CRM-ului. */
+.v-display {
   font-stretch: 82%;
   font-weight: 600;
   letter-spacing: -0.022em;
 }
 
-.vitrina :is(.button-primary, .button-secondary) {
-  border-radius: 0.25rem;
+/* Titlurile vitrinei; cele fără clasă proprie (404, eroare) iau tot stilul ăsta. */
+.vitrina .v-display,
+:where(.vitrina h1, .vitrina h2) {
+  font-stretch: 100%;
+  font-weight: 640;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
 }
 
-/* Categoriile secundare: plăcuțe albe, ca mărcile. */
-.v-chip {
-  display: grid;
-  min-height: max(2.75rem, 38px);
-  align-items: center;
-  padding: 0 1rem;
-  border-radius: 0.25rem;
-  background: #fff;
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background-color 150ms,
-    color 150ms;
+.v-h1 {
+  font-size: clamp(3.1rem, 6.1vw, 6rem);
+  line-height: 0.98;
 }
 
-.v-chip-dark {
-  background: var(--c-ink);
-  color: #fff;
+.v-h2 {
+  font-size: clamp(2.3rem, 4.3vw, 4rem);
+  line-height: 1.02;
 }
 
-.v-chip:hover {
+.vitrina .v-h3 {
+  font-size: clamp(1.45rem, 2vw, 1.875rem);
+  line-height: 1.12;
+  letter-spacing: -0.024em;
+}
+
+/* ---------- Peretele ---------- */
+
+/* Sus alb, jos vopsit, cu o dungă subțire deasupra vopselei, ca soclul din atelierele
+   de la noi. `--wide` e lățimea celei mai lungi mașini, `--paint` cât urcă vopseaua,
+   `--floor` podeaua din fața peretelui. */
+@layer components {
+  .v-wall {
+    --wide: 97vw;
+    --paint: calc(var(--wide) * 0.335);
+    --floor: 1.5rem;
+    position: relative;
+    background: linear-gradient(#bfcbe0, #e9edf5 42%, #fff) 0 100% / 100% var(--floor) no-repeat;
+  }
+}
+
+.v-wall::before,
+.v-wall::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--floor);
+}
+
+.v-wall::before,
+.v-painted::before,
+.v-paint {
+  background: radial-gradient(60% 120% at 50% 40%, #2b5ce6, var(--c-accent) 62%, #1a43b8);
+}
+
+.v-wall::before {
+  height: var(--paint);
+}
+
+.v-wall::after {
+  bottom: calc(var(--floor) + var(--paint) + 0.6rem);
+  height: 0.3rem;
   background: var(--c-accent);
+}
+
+/* Peretele pe care se scrie: vopseaua ține tot textul, dunga trece pe deasupra ei, iar
+   jos e podeaua. Se vopsește de la stânga la dreapta pe măsură ce ajungi la el, și odată
+   cu vopseaua apare și textul alb. */
+.v-painted {
+  position: relative;
+  isolation: isolate;
+  margin-top: 0.9rem;
+  background: linear-gradient(#bfcbe0, #e9edf5 42%, #fff) 0 100% / 100% var(--floor, 2.1rem) no-repeat;
   color: #fff;
 }
 
-/* Studioul foto din spatele mașinii: lumină pe perete, podea mai închisă. */
-.v-studio {
-  background: radial-gradient(75% 85% at 50% 58%, #2c509e 0%, #18346f 50%, var(--c-deep) 100%);
+.v-painted::before,
+.v-painted::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
 }
 
-/* Scena cu mașina: aceeași înălțime pentru toate, fiecare mașină la scara ei. */
+.v-painted::before {
+  top: 0;
+  bottom: var(--floor, 2.1rem);
+}
+
+.v-painted::after {
+  top: -0.9rem;
+  height: 0.3rem;
+  background: var(--c-accent);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .v-painted:not(.v-wall-fresh) {
+      view-timeline: --perete block;
+    }
+
+    .v-painted:not(.v-wall-fresh)::before,
+    .v-painted:not(.v-wall-fresh)::after {
+      animation: v-roll linear both;
+      animation-timeline: --perete;
+      animation-range: entry 5% entry 60%;
+    }
+  }
+}
+
+@keyframes v-roll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+/* La deschiderea paginii, peretele se vopsește dinspre partea din care vine mașina. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-mers]) .v-wall-fresh::before {
+    animation: v-paint 1s cubic-bezier(0.65, 0, 0.15, 1) both;
+  }
+
+  :root:not([data-mers]) .v-wall-fresh::after {
+    animation: v-paint 1s 0.12s cubic-bezier(0.65, 0, 0.15, 1) both;
+  }
+}
+
+@keyframes v-paint {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* ---------- Scena „Ți-a ruginit mașina?” ---------- */
+
+/* Aceeași scenă pentru toate mașinile, fiecare la scara ei. */
 .v-stage {
-  --wide: 97vw;
-  height: calc(var(--wide) * 0.46 + 1.75rem);
-  padding-bottom: 1rem;
-  background: linear-gradient(180deg, transparent 86%, rgb(5 12 32 / 0.5) 86.5%, rgb(5 12 32 / 0.15) 100%);
+  height: calc(var(--wide) * 0.4505 + 0.6rem);
+  padding-bottom: 0.6rem;
 }
 
 .v-car {
@@ -1314,9 +1423,12 @@ details > summary svg {
   }
 }
 
+/* Pe calculator, mașina crește cât lasă înălțimea ecranului, ca propoziția de sub ea
+   să se vadă fără derulare. */
 @media (min-width: 768px) {
   .v-stage {
-    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 30.5rem) * 2.2), 72rem);
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 28.5rem) * 2.2), 74rem);
+    --floor: 2.1rem;
   }
 }
 
@@ -1327,6 +1439,11 @@ details > summary svg {
   border-radius: 50%;
   background: rgb(3 8 24 / 0.75);
   filter: blur(10px);
+}
+
+.vitrina .v-shadow {
+  inset-inline: 3%;
+  background: rgb(6 14 40 / 0.6);
 }
 
 .v-metal {
@@ -1426,6 +1543,134 @@ details > summary svg {
   mask-size: 100% 100%;
 }
 
+/* Piesele de sub mașină stau direct pe podea. Cea aleasă are linia albastră dedesubt,
+   ca filtrele; cea pusă pe mașină lasă locul gol. */
+.v-spare {
+  position: relative;
+  display: block;
+  height: max(3.25rem, 44px);
+  width: 100%;
+  background: linear-gradient(var(--c-accent), var(--c-accent)) no-repeat 50% 100% / 0 3px;
+  transition: background-size 320ms var(--v-heavy);
+}
+
+.v-spare[aria-pressed="true"] {
+  background-size: 70% 3px;
+}
+
+.v-spare img {
+  transition:
+    opacity 300ms,
+    transform 300ms var(--v-heavy);
+}
+
+.v-spare[data-taken] img {
+  opacity: 0.22;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-spare:hover img {
+    transform: translateY(-0.3rem);
+  }
+}
+
+/* ---------- Propoziția „Mașina mea e …” ---------- */
+
+.v-say {
+  font-size: clamp(1.8rem, 2.7vw, 2.6rem);
+  line-height: 1.32;
+  font-weight: 500;
+  letter-spacing: -0.026em;
+}
+
+/* Un cuvânt care se alege. Se vede textul, iar lista adevărată a telefonului sau a
+   browserului stă nevăzută peste el: așa cuvântul e exact cât îi trebuie. */
+.v-blank {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.12;
+  font-weight: 640;
+  color: var(--c-accent);
+  border-bottom: 2px solid currentColor;
+  transition: color 150ms;
+}
+
+/* Încă nealeasă: linie întreruptă, ca un loc de completat. */
+.v-blank[data-empty] {
+  font-weight: 500;
+  border-bottom-style: dashed;
+}
+
+.v-blank svg {
+  display: inline-block;
+  width: 0.42em;
+  margin-left: 0.18em;
+  vertical-align: 0.12em;
+}
+
+.v-blank select {
+  position: absolute;
+  inset: -0.3rem -0.35rem;
+  width: calc(100% + 0.7rem);
+  height: calc(100% + 0.6rem);
+  cursor: pointer;
+  opacity: 0;
+  letter-spacing: 0;
+}
+
+.v-blank:has(select:focus-visible) {
+  outline: 3px solid var(--c-accent);
+  outline-offset: 0.3rem;
+  border-radius: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-blank:hover {
+    color: var(--c-accent-hover);
+  }
+}
+
+/* Cuvântul completat de pe mașină se aprinde o clipă, ca să se vadă legătura. */
+.v-blank[data-lit] {
+  animation: v-lit 1.4s ease-out;
+}
+
+@keyframes v-lit {
+  from {
+    background: rgb(28 73 200 / 0.24);
+    box-shadow: 0 0 0 0.35rem rgb(28 73 200 / 0.24);
+  }
+}
+
+/* Căutarea: ce scrii e titlul paginii, mare, cu aceeași linie albastră dedesubt. */
+.vitrina .v-query {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  font-size: clamp(1.7rem, 4.4vw, 4rem);
+  font-weight: 640;
+  letter-spacing: -0.034em;
+  line-height: 1.15;
+  color: var(--c-accent);
+  caret-color: var(--c-accent);
+}
+
+.v-query,
+.v-query::placeholder {
+  text-overflow: ellipsis;
+}
+
+.v-query::placeholder {
+  font-weight: 500;
+  color: #66748f;
+  opacity: 1;
+}
+
+.v-query::-webkit-search-cancel-button {
+  display: none;
+}
+
 /* Pe pagina piesei: tabla grea alunecă la locul ei și se oprește fără să sară. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-mers]) .v-part {
@@ -1439,12 +1684,54 @@ details > summary svg {
   }
 }
 
-/* ---------- Mașinile decupate ---------- */
-
-/* Tabla e grea: pornește repede și se oprește lung, fără să sară înapoi. */
-.vitrina {
-  --v-heavy: cubic-bezier(0.16, 1, 0.3, 1);
+/* Planșa albă pe care stă poza piesei, sprijinită de peretele albastru. */
+.v-board {
+  position: relative;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(13 23 48 / 0.09),
+    0 1.4rem 3.2rem -0.8rem rgb(13 23 48 / 0.28);
 }
+
+/* Cotele pieselor se trag de la mijloc spre margini, după ce piesa s-a așezat. */
+.v-measure {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v-measure {
+    animation: v-measure 700ms 500ms var(--v-heavy) both;
+  }
+}
+
+.v-measure-text {
+  fill: var(--c-accent);
+  font-size: 4.6px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  text-anchor: middle;
+  dominant-baseline: central;
+  animation: v-measure-text 300ms 900ms both;
+}
+
+@keyframes v-measure {
+  from {
+    scale: var(--mic);
+  }
+}
+
+@keyframes v-measure-text {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Mașinile decupate ---------- */
 
 /* Mașina vine din partea opusă botului (`--face`: -1 = privește spre stânga) și se
    apropie de privitor. Doar la deschiderea directă a paginii: când vii din altă
@@ -1465,7 +1752,6 @@ details > summary svg {
   }
 }
 
-/* Parcarea unei mărci: mașinile stau pe podeaua studioului. */
 .v-car-cut {
   transform-origin: 50% 90%;
   transition: transform 600ms var(--v-heavy);
@@ -1477,57 +1763,6 @@ details > summary svg {
   }
 }
 
-/* Plăcuța unei mărci: emblema se dă la o parte și intră mașina. Doar cu mouse. */
-.v-brand-car {
-  display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .v-brand-car {
-    display: block;
-    opacity: 0;
-    transform: translateX(calc(var(--face, -1) * -70%)) scale(0.86);
-  }
-
-  .v-brand-car,
-  .v-brand-logo {
-    transition: transform 520ms var(--v-heavy), opacity 220ms ease;
-  }
-
-  .v-brand:hover .v-brand-car {
-    opacity: 1;
-    transform: none;
-  }
-
-  .v-brand:hover .v-brand-logo {
-    opacity: 0;
-    transform: translateY(-60%);
-  }
-
-  .v-brand:hover {
-    background: var(--c-accent);
-    color: #fff;
-  }
-}
-
-/* Lumina se aprinde pe rând deasupra fiecărui rând de mașini, odată cu derularea. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .v-lights {
-      animation: v-lights linear both;
-      animation-timeline: view();
-      animation-range: entry 10% entry 95%;
-    }
-  }
-}
-
-@keyframes v-lights {
-  from {
-    opacity: 0.12;
-    transform: translateX(calc(var(--face, -1) * -9%));
-  }
-}
-
 /* Lista se schimbă după an: mașina nouă trage în locul celei vechi. */
 @media (prefers-reduced-motion: no-preference) {
   .v-swap {
@@ -1535,21 +1770,57 @@ details > summary svg {
 
     @starting-style {
       opacity: 0;
-      transform: translateX(16%);
+      transform: translateX(var(--from, 16%));
     }
   }
 }
 
-/* Podeaua de sub mașină: o pată de lumină, ca în studioul foto. Se stinge înainte de
-   marginea cutiei, altfel s-ar vedea un dreptunghi. */
-.v-floor {
-  background: radial-gradient(ellipse closest-side at 50% 80%, rgb(126 163 240 / 0.42), rgb(126 163 240 / 0.16) 55%, transparent);
+/* Locul de parcare al unui model: peretele din spatele mașinii e grunduit și se
+   vopsește în albastru când mouse-ul ajunge la ea. */
+.v-bay {
+  position: relative;
+  isolation: isolate;
 }
 
-/* Podeaua pe care merge o mașină din profil: o dungă mai închisă, ca în scena mare. */
-.v-ground {
-  padding-bottom: 1rem;
-  background: linear-gradient(180deg, transparent calc(100% - 2.2rem), rgb(5 12 32 / 0.55) calc(100% - 2.2rem + 1px), rgb(5 12 32 / 0.2) 100%);
+.v-bay::before,
+.v-bay::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 26% 0 9%;
+  border-radius: 1rem;
+  background: #e6ecf6;
+}
+
+.v-bay::after {
+  background: radial-gradient(70% 120% at 50% 40%, #2b5ce6, var(--c-accent) 70%);
+  clip-path: inset(0 100% 0 0 round 1rem);
+  transition: clip-path 420ms var(--v-heavy);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .v-bay::after {
+    clip-path: inset(0 round 1rem);
+  }
+}
+
+.group:focus-visible .v-bay::after,
+.v-bay[data-painted]::after {
+  clip-path: inset(0 round 1rem);
+}
+
+/* Altă marcă sub mouse: mașina ei intră pe perete din partea opusă botului. */
+@media (prefers-reduced-motion: no-preference) {
+  .v-enter {
+    animation: v-enter 620ms var(--v-heavy) both;
+  }
+}
+
+@keyframes v-enter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--face, -1) * -14%));
+  }
 }
 
 /* Mașina din profil care merge: roțile fac atâtea ture cât drumul parcurs.
@@ -1656,21 +1927,26 @@ details > summary svg {
   }
 }
 
-/* ---------- Foaia de piese ---------- */
-
-/* Piesele stau pe o singură foaie albă, despărțite de linii subțiri, ca în catalogul
-   tipărit. Linia e umbra celulei, deci rândul neterminat rămâne alb până la capăt. */
-.v-sheet {
-  overflow: hidden;
-  border-radius: 0.25rem;
-  background: #fff;
+/* Linia de sub antet apare abia când pagina trece pe sub el. */
+.v-top {
+  box-shadow: 0 1px 0 var(--c-line);
 }
 
-.v-sheet > ul > li {
-  box-shadow:
-    1px 0 0 var(--c-line-2),
-    0 1px 0 var(--c-line-2);
+@supports (animation-timeline: scroll()) {
+  .v-top {
+    animation: v-top linear both;
+    animation-timeline: scroll();
+    animation-range: 0 5rem;
+  }
 }
+
+@keyframes v-top {
+  from {
+    box-shadow: 0 1px 0 transparent;
+  }
+}
+
+/* ---------- Liste și filtre ---------- */
 
 .v-lift {
   transition: transform 450ms var(--v-heavy);
@@ -1682,64 +1958,30 @@ details > summary svg {
   }
 }
 
-/* Filtrele stau pe bara albastră: text cu o linie sub cel ales, nu pastile. */
-.v-tab {
-  display: flex;
-  height: 3.5rem;
-  align-items: center;
-  gap: 0.625rem;
-  white-space: nowrap;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.75);
-  background: linear-gradient(#fff, #fff) no-repeat 0 100% / 0 4px;
-  transition: background-size 320ms var(--v-heavy), color 150ms;
+/* Filtrele sunt text cu o linie sub cel ales, nu pastile. */
+@layer components {
+  .v-tab {
+    display: flex;
+    min-height: max(2.75rem, 40px);
+    align-items: center;
+    gap: 0.625rem;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--c-muted);
+    background: linear-gradient(var(--c-accent), var(--c-accent)) no-repeat 0 100% / 0 3px;
+    transition: background-size 320ms var(--v-heavy), color 150ms;
+  }
 }
 
-.v-tab[aria-current] {
-  color: #fff;
-  background-size: 100% 4px;
+.v-tab:is([aria-current], [aria-pressed="true"]) {
+  color: var(--c-ink);
+  background-size: 100% 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .v-tab:hover {
-    color: #fff;
+    color: var(--c-accent);
   }
-}
-
-@media (min-width: 48rem) {
-  .v-tab {
-    height: 4rem;
-  }
-}
-
-/* Anul mașinii, lângă taburi: lista e cea a telefonului sau a browserului. */
-.v-year {
-  appearance: none;
-  height: 2.5rem;
-  border-radius: 0.25rem;
-  background: rgb(255 255 255 / 0.12)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
-    no-repeat right 0.6rem center / 0.85rem;
-  padding: 0 1.9rem 0 0.8rem;
-  color: #fff;
-  cursor: pointer;
-  transition: background-color 150ms;
-}
-
-.v-year option {
-  color: #0c1c45;
-}
-
-.v-year:hover {
-  background-color: rgb(255 255 255 / 0.2);
-}
-
-.v-year-on {
-  background-color: var(--c-accent);
-}
-
-.v-year-on:hover {
-  background-color: var(--c-accent-hover);
 }
 
 /* Linia de sub legături crește din stânga. */
@@ -1749,13 +1991,26 @@ details > summary svg {
   transition: background-size 320ms var(--v-heavy), color 150ms;
 }
 
+/* Pentru deget, legătura din text se prinde și de lângă literele ei. */
+@media (pointer: coarse) {
+  .v-link {
+    position: relative;
+  }
+
+  .v-link::after {
+    content: "";
+    position: absolute;
+    inset: -0.7rem -0.35rem;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .v-link:hover {
     background-size: 100% 2px;
   }
 }
 
-/* Butoanele se apasă, nu doar își schimbă culoarea. */
+/* Butoanele. Se apasă, nu doar își schimbă culoarea. */
 .v-press {
   transition: transform 140ms ease-out, background-color 150ms, color 150ms, box-shadow 150ms;
 }
@@ -1764,44 +2019,48 @@ details > summary svg {
   transform: scale(0.97);
 }
 
-/* Panou grafit, cu o nervură presată la margini. */
-.v-steel {
-  background: linear-gradient(180deg, #232b38, #181e29);
-}
+@layer components {
+  .v-button {
+    display: inline-flex;
+    min-height: max(3rem, 44px);
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1.4rem;
+    border-radius: var(--corner);
+    background: var(--c-accent);
+    color: #fff;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
 
-.v-rib {
-  height: 6px;
-  background: linear-gradient(180deg, #0e131b, #0e131b 2px, #465163 3px, #2b3443);
-}
+  .v-button-quiet {
+    background: var(--c-surface-2);
+    color: var(--c-ink);
+  }
 
-/* Titlul se luminează odată cu derularea, rând cu rând; fără suport, e deja alb. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .v-write {
-      /* Fundalul cuprinde și virgulele de sub ș și ț. */
-      margin-bottom: -0.25em;
-      padding-bottom: 0.25em;
-      background: linear-gradient(90deg, #fff 48%, rgb(255 255 255 / 0.2) 52%) 0 0 / 210% 100%;
-      background-clip: text;
-      color: transparent;
-      animation: v-write linear both;
-      animation-timeline: view();
-      animation-range: entry 70% cover 36%;
-    }
-    .v-write + .v-write {
-      animation-range: entry 130% cover 46%;
-    }
+  .v-button-white {
+    background: #fff;
+    color: var(--c-deep);
   }
 }
 
-@keyframes v-write {
-  from {
-    background-position-x: 100%;
+@media (hover: hover) and (pointer: fine) {
+  .v-button:hover {
+    background: var(--c-accent-hover);
   }
-  to {
-    background-position-x: 0;
+
+  .v-button-quiet:hover {
+    background: var(--c-hover);
+  }
+
+  .v-button-white:hover {
+    background: #dfe7fa;
   }
 }
+
+/* ---------- Anul mașinii ---------- */
 
 .v-range {
   appearance: none;
@@ -1812,26 +2071,27 @@ details > summary svg {
 
 .v-range::-webkit-slider-runnable-track {
   height: 100%;
-  background: linear-gradient(#fff, #fff) no-repeat 0 calc(100% - 10px) / 100% 2px;
+  background: linear-gradient(var(--c-ink), var(--c-ink)) no-repeat 0 calc(100% - 10px) / 100% 2px;
 }
 
 .v-range::-moz-range-track {
   height: 100%;
-  background: linear-gradient(#fff, #fff) no-repeat 0 calc(100% - 10px) / 100% 2px;
+  background: linear-gradient(var(--c-ink), var(--c-ink)) no-repeat 0 calc(100% - 10px) / 100% 2px;
 }
 
 .v-range::-webkit-slider-thumb {
   appearance: none;
   width: 22px;
   height: 100%;
-  background: linear-gradient(#fff, #fff) no-repeat 50% 100% / 4px 21px;
+  background: radial-gradient(circle closest-side, var(--c-accent) 92%, transparent) no-repeat 50% 100% / 22px 22px;
 }
 
 .v-range::-moz-range-thumb {
   width: 22px;
   height: 100%;
   border: 0;
-  background: linear-gradient(#fff, #fff) no-repeat 50% 100% / 4px 21px;
+  border-radius: 0;
+  background: radial-gradient(circle closest-side, var(--c-accent) 92%, transparent) no-repeat 50% 100% / 22px 22px;
 }
 
 /* Listă compactă în rând de tabel (casă, plată): arată ca eticheta, cu săgeată. */

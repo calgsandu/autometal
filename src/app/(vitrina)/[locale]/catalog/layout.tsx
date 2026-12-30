@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Form from "next/form";
+import { Onest } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -8,8 +10,12 @@ import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { DriveCar } from "./drive-car";
 import { LanguageSwitcher } from "./language-switcher";
 import { PhoneIcon } from "./phone-icon";
+import { SearchIcon } from "./search-icon";
 import { SoftNav } from "./soft-nav";
 import { VEHICLES } from "./vehicles";
+
+/** Litera vitrinei: desenată la Chișinău (Simpals), cu ș, ț și chirilice la ele acasă. */
+const onest = Onest({ variable: "--font-onest", subsets: ["latin", "latin-ext", "cyrillic"] });
 
 type Params = { params: Promise<{ locale: string }> };
 
@@ -32,134 +38,137 @@ export default async function VitrinaLayout({
 }: Readonly<{ children: React.ReactNode }> & Params) {
   const locale = await localeOf(params);
   const copy = catalogCopy(locale);
+  const search = catalogHref(locale, "/cauta");
   return (
     <div
       lang={locale}
-      className={`vitrina min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
+      className={`vitrina ${onest.variable} min-h-screen bg-(--c-bg) text-(--c-ink) selection:bg-(--c-accent) selection:text-white`}
     >
       {/* Layoutul rădăcină e comun și gata făcut, deci scrie mereu `lang="ro"`. */}
       {locale === "ru" ? (
         <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.lang="ru"' }} />
       ) : null}
       <SoftNav />
-      <header className="fixed inset-x-0 top-0 z-50 bg-white" style={{ viewTransitionName: "antet" }}>
-        <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-8">
-          <Link href={catalogHref(locale)} className="flex items-center gap-2.5">
+      <header className="v-top sticky top-0 z-50 bg-white" style={{ viewTransitionName: "antet" }}>
+        <nav className="v-side flex h-[4.25rem] items-center gap-3 sm:gap-5">
+          <Link href={catalogHref(locale)} className="flex h-11 shrink-0 items-center gap-2.5 lg:mr-4">
             <Image
               src="/logo.png"
-              alt="Autometal"
+              alt=""
               width={48}
               height={32}
               loading="eager"
               decoding="sync"
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
-            <span className="v-display whitespace-nowrap text-[1.55rem] leading-none">Autometal</span>
+            <span className="v-display whitespace-nowrap text-2xl leading-none">Autometal</span>
           </Link>
-          <div className="hidden items-center gap-6 font-medium text-(--c-muted) md:flex">
-            <Link
-              href={catalogHref(locale, "#marci")}
-              className="v-link hover:text-(--c-ink)"
-            >
-              {copy.nav.brands}
-            </Link>
-            <Link
-              href={catalogHref(locale, "#categorii")}
-              className="v-link hover:text-(--c-ink)"
-            >
-              {copy.nav.categories}
-            </Link>
-            <Link
-              href={catalogHref(locale, "#magazin")}
-              className="v-link hover:text-(--c-ink)"
-            >
-              {copy.nav.shop}
-            </Link>
+          <div className="hidden items-center gap-7 font-medium text-(--c-muted) lg:flex">
+            {(
+              [
+                ["#categorii", copy.nav.categories],
+                ["#marci", copy.nav.brands],
+                ["#magazin", copy.nav.shop],
+              ] as const
+            ).map(([anchor, label]) => (
+              <Link key={anchor} href={catalogHref(locale, anchor)} className="v-link hover:text-(--c-ink)">
+                {label}
+              </Link>
+            ))}
           </div>
-          <div className="flex items-center gap-3 sm:gap-4">
+          {/* Pe pagina de căutare rămâne doar câmpul ei, cel mare. */}
+          <Form
+            action={search}
+            role="search"
+            className="ml-auto hidden w-full max-w-sm in-[:has([data-cautare])]:invisible md:block"
+          >
+            <label className="flex h-11 items-center gap-2.5 rounded-lg bg-(--c-surface-2) px-3.5 transition-shadow focus-within:shadow-[inset_0_0_0_2px_var(--c-accent)]">
+              <SearchIcon className="size-5 shrink-0 text-(--c-muted-2)" />
+              <span className="sr-only">{copy.search.button}</span>
+              <input
+                type="search"
+                name="q"
+                enterKeyHint="search"
+                placeholder={copy.search.placeholder}
+                className="w-full min-w-0 text-ellipsis bg-transparent text-(--c-ink) outline-none! placeholder:text-(--c-muted-2)"
+              />
+            </label>
+          </Form>
+          <div className="flex shrink-0 items-center gap-2 max-md:ml-auto md:gap-5">
+            <Link
+              href={search}
+              aria-label={copy.nav.search}
+              className="grid size-11 place-items-center rounded-lg bg-(--c-surface-2) md:hidden"
+            >
+              <SearchIcon className="size-5" />
+            </Link>
             <a
               href={STORE.phoneHref}
               aria-label={`${copy.common.call} ${STORE.phone}`}
-              className="flex items-center gap-2 whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) max-lg:grid max-lg:size-11 max-lg:place-items-center max-lg:rounded-lg max-lg:bg-(--c-surface-2)"
+              className="flex items-center gap-2 whitespace-nowrap font-semibold transition-colors hover:text-(--c-accent) max-lg:grid max-lg:size-11 max-lg:place-items-center max-lg:rounded-lg max-lg:bg-(--c-accent) max-lg:text-white"
             >
-              <PhoneIcon className="size-5 text-(--c-accent)" />
+              <PhoneIcon className="size-5 lg:text-(--c-accent)" />
               <span className="max-lg:hidden">{STORE.phone}</span>
             </a>
             <Suspense fallback={null}>
               <LanguageSwitcher locale={locale} />
             </Suspense>
-            <Link
-              href={catalogHref(locale, "/cauta")}
-              className="v-press whitespace-nowrap rounded-lg bg-(--c-accent) px-4 py-2.5 text-base font-semibold text-white hover:bg-(--c-accent-hover)"
-            >
-              {copy.nav.search}
-            </Link>
           </div>
         </nav>
       </header>
 
       <main className="w-full max-w-full overflow-x-clip">{children}</main>
 
-      {/* Povestea se închide aici: mașina ruginită de pe prima pagină pleacă reparată. */}
-      <footer className="v-blue overflow-hidden bg-(--c-deep) text-white">
-        <div className="v-road relative">
-          <div className="relative z-10 mx-auto max-w-7xl px-5 pt-12 sm:px-8 md:pt-24">
-            <p className="v-display text-[clamp(2.2rem,5.6vw,4.75rem)] leading-none">{copy.footer.question}</p>
-            <p className="mt-3 text-lg text-white/85 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
-              <a
-                href={STORE.phoneHref}
-                className="v-display v-press flex items-center gap-3 whitespace-nowrap rounded-lg bg-white px-5 py-3.5 text-2xl leading-none text-(--c-deep) hover:bg-[#dbe3f5] md:px-6 md:py-4 md:text-4xl"
-              >
-                <PhoneIcon className="size-[0.8em] text-(--c-accent)" />
+      {/* Povestea se închide la același perete: mașina ruginită de pe prima pagină pleacă reparată. */}
+      <footer className="overflow-hidden">
+        <div className="v-blue v-road v-painted">
+          <div className="v-side relative z-10 pt-12 md:pt-20">
+            <p className="v-display v-h2">{copy.footer.question}</p>
+            <p className="mt-3 text-lg md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+            <div className="mt-6 flex flex-wrap items-center gap-3 md:mt-9">
+              <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
+                <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
                 {STORE.phone}
               </a>
               <Link
-                href={catalogHref(locale, "/cauta")}
-                className="text-lg font-semibold underline decoration-white/50 md:text-xl decoration-2 underline-offset-4 transition-colors hover:decoration-white"
+                href={search}
+                className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
               >
                 {copy.footer.search}
               </Link>
             </div>
           </div>
-          <div className="v-ground mt-7 md:-mt-16 lg:-mt-32">
-            <DriveCar
-              vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
-              body="t4-curat"
-              className="v-drive-scroll ml-auto mr-[4vw] w-[72vw] [--drum:0.55] md:w-[46vw] md:max-w-[52rem]"
-            />
-          </div>
+          <DriveCar
+            vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
+            body="t4-curat"
+            className="v-drive-scroll ml-auto mr-[4vw] mt-4 w-[78vw] [--drum:0.55] md:-mt-40 md:w-[46vw] md:max-w-[52rem]"
+          />
         </div>
-        <div className="mx-auto max-w-7xl px-5 pb-8 sm:px-8">
-          <div className="flex flex-col gap-2 pt-6 text-base text-white/80 md:flex-row md:items-center md:justify-between">
-            <p>
-              © {new Date().getFullYear()} {COMPANY.legalName}
-            </p>
-            <p>{COMPANY.address}</p>
-            {/* Creditul studioului. Sta doar in layout-ul catalogului, deci nu apare
-                in CRM sau pe fluxul de autentificare. */}
-            <a
-              href="https://tasta.dev"
-              className="group inline-flex items-center gap-1.5 transition-colors hover:text-white"
+        <div className="v-side flex flex-col gap-2 pb-8 pt-4 text-(--c-muted) md:flex-row md:items-center md:justify-between">
+          <p>
+            © {new Date().getFullYear()} {COMPANY.legalName}
+          </p>
+          <p>{COMPANY.address}</p>
+          {/* Creditul studioului. Sta doar in layout-ul catalogului, deci nu apare
+              in CRM sau pe fluxul de autentificare. */}
+          <a href="https://tasta.dev" className="group inline-flex items-center gap-1.5 transition-colors hover:text-(--c-ink)">
+            <span>Aplicație de</span>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+              className="transition-transform duration-150 group-hover:translate-y-[2px]"
             >
-              <span>Aplicație de</span>
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 100 100"
-                aria-hidden="true"
-                className="transition-transform duration-150 group-hover:translate-y-[2px]"
-              >
-                <mask id="tasta-keycap" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-                  <rect x="2" y="2" width="96" height="96" rx="18" fill="#fff" />
-                  <rect x="20" y="20" width="60" height="60" rx="10" stroke="#000" strokeWidth="5" fill="none" />
-                  <path d="M36 34 H64 V42 H54 V66 H46 V42 H36 Z" fill="#000" />
-                </mask>
-                <rect x="2" y="2" width="96" height="96" rx="18" fill="currentColor" mask="url(#tasta-keycap)" />
-              </svg>
-              <span className="border-b border-current pb-px font-semibold">Tasta</span>
-            </a>
-          </div>
+              <mask id="tasta-keycap" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                <rect x="2" y="2" width="96" height="96" rx="18" fill="#fff" />
+                <rect x="20" y="20" width="60" height="60" rx="10" stroke="#000" strokeWidth="5" fill="none" />
+                <path d="M36 34 H64 V42 H54 V66 H46 V42 H36 Z" fill="#000" />
+              </mask>
+              <rect x="2" y="2" width="96" height="96" rx="18" fill="currentColor" mask="url(#tasta-keycap)" />
+            </svg>
+            <span className="border-b border-current pb-px font-semibold">Tasta</span>
+          </a>
         </div>
       </footer>
     </div>

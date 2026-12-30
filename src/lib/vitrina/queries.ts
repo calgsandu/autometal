@@ -4,7 +4,8 @@ import { slugify } from "@/lib/vitrina/slug";
 import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
-import { isOtherSide, partTitle } from "@/lib/vitrina/part-title";
+import { isOtherSide, partTitle, partSize, type PartSize } from "@/lib/vitrina/part-title";
+import type { PartCount, PartIndex } from "@/lib/vitrina/fits";
 import { buildMatcher, fold, searchEntry, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 import {
   catalogCopy,
@@ -94,6 +95,7 @@ export const getPartsByCode = cache(async (codes: string[], locale: CatalogLocal
       externalCode: true,
       description: true,
       descriptionRu: true,
+      type: { select: { name: true } },
       fitment: { select: { carModel: { select: { name: true, brand: { select: { name: true } } } } } },
     },
   });
@@ -103,6 +105,7 @@ export const getPartsByCode = cache(async (codes: string[], locale: CatalogLocal
       {
         id: row.id,
         title: partTitle(localizedValue(locale, row.description, row.descriptionRu), locale),
+        type: slugify(row.type.name),
         car: `${displayName(row.fitment.carModel.brand.name)} ${displayName(row.fitment.carModel.name)}`,
       },
     ]),
@@ -136,34 +139,65 @@ export const getModelYears = cache(async () => {
   }));
 });
 
-export type VehicleIndexBrand = {
-  name: string;
-  slug: string;
-  models: { name: string; slug: string }[];
-};
+/** Mărcile, modelele și câte piese are fiecare, pe tipuri și ani: propoziția de pe prima pagină. */
+export const getPartIndex = cache(async (locale: CatalogLocale = "ro"): Promise<PartIndex> => {
+  const fitment = {
+    select: {
+      yearStart: true,
+      yearEnd: true,
+      yearOpenEnded: true,
+      carModel: { select: { name: true, brand: { select: { name: true } } } },
+    },
+  } as const;
+  const [types, products] = await Promise.all([
+    prisma.productType.findMany({
+      select: { id: true, name: true, nameRu: true },
+      orderBy: { products: { _count: "desc" } },
+    }),
+    prisma.product.findMany({
+      select: { typeId: true, fitment, productFitments: { select: { fitment } } },
+    }),
+  ]);
 
-/** Mărcile și modelele care au piese, pentru selectorul „Marcă → Model” din hero. */
-export const getVehicleIndex = cache(async (): Promise<VehicleIndexBrand[]> => {
-  const rows = await prisma.$queryRaw<{ brand: string; model: string }[]>`
-    SELECT DISTINCT b.name AS brand, cm.name AS model
-    FROM "CarModel" cm
-    JOIN "Brand" b ON b.id = cm."brandId"
-    JOIN "VehicleFitment" vf ON vf."carModelId" = cm.id
-    JOIN "ProductFitment" pf ON pf."fitmentId" = vf.id
-  `;
-  const brands = new Map<string, VehicleIndexBrand>();
-  for (const row of rows) {
-    const slug = slugify(row.brand);
-    if (!brands.has(slug)) brands.set(slug, { name: displayName(row.brand), slug, models: [] });
-    brands.get(slug)!.models.push({ name: displayName(row.model), slug: slugify(row.model) });
+  const order = new Map(types.map((type, index) => [type.id, index]));
+  const thisYear = new Date().getFullYear();
+  const brands = new Map<string, { slug: string; name: string; models: Map<string, { slug: string; name: string; parts: Map<string, PartCount> }> }>();
+  for (const product of products) {
+    // O piesă se numără o dată la fiecare model, cu primii ei ani de acolo, ca în pagina modelului.
+    const seen = new Set<string>();
+    for (const { carModel, yearStart, yearEnd, yearOpenEnded } of [
+      ...product.productFitments.map((entry) => entry.fitment),
+      product.fitment,
+    ]) {
+      const brandSlug = slugify(carModel.brand.name);
+      const slug = slugify(carModel.name);
+      if (seen.has(`${brandSlug}/${slug}`)) continue;
+      seen.add(`${brandSlug}/${slug}`);
+
+      const brand = brands.get(brandSlug) ?? { slug: brandSlug, name: displayName(carModel.brand.name), models: new Map() };
+      brands.set(brandSlug, brand);
+      const model = brand.models.get(slug) ?? { slug, name: displayName(carModel.name), parts: new Map() };
+      brand.models.set(slug, model);
+      const row: PartCount = [order.get(product.typeId)!, 0, yearStart, yearOpenEnded ? thisYear : (yearEnd ?? yearStart)];
+      const key = `${row[0]}/${row[2]}/${row[3]}`;
+      const known = model.parts.get(key) ?? row;
+      known[1] += 1;
+      model.parts.set(key, known);
+    }
   }
+
   const collator = new Intl.Collator("ro", { numeric: true, sensitivity: "base" });
-  return [...brands.values()]
-    .map((brand) => ({
-      ...brand,
-      models: brand.models.sort((a, b) => collator.compare(a.name, b.name)),
-    }))
-    .sort((a, b) => collator.compare(a.name, b.name));
+  const byName = (a: { name: string }, b: { name: string }) => collator.compare(a.name, b.name);
+  return {
+    types: types.map((type) => ({ slug: slugify(type.name), name: localizedValue(locale, type.name, type.nameRu) })),
+    brands: [...brands.values()]
+      .map(({ slug, name, models }) => ({
+        slug,
+        name,
+        models: [...models.values()].map((model) => ({ ...model, parts: [...model.parts.values()] })).sort(byName),
+      }))
+      .sort(byName),
+  };
 });
 
 export type BrandModel = {
@@ -348,6 +382,8 @@ export type ProductDetails = {
   code: string | null;
   description: string;
   notes: string | null;
+  /** Cotele din denumire, de desenat lângă poză. */
+  size: PartSize | null;
   isLocal: boolean;
   type: string;
   typeSource: string;
@@ -361,7 +397,8 @@ export type ProductDetails = {
   years: string | null;
   brand: { name: string; slug: string };
   model: { name: string; slug: string };
-  related: (PublicProduct & { type: string })[];
+  /** `years`: anii pentru mașina asta; null când piesa e trecută întâi la altă mașină. */
+  related: (PublicProduct & { years: string | null })[];
 };
 
 export const getProductDetails = cache(
@@ -420,7 +457,7 @@ export const getProductDetails = cache(
         ],
         typeId: product.typeId,
       },
-      include: { type: true, fitment: true },
+      include: { fitment: true },
       orderBy: { description: "asc" },
       take: 6,
     });
@@ -434,7 +471,7 @@ export const getProductDetails = cache(
                 { productFitments: { some: { fitment: { carModelId: carModel.id } } } },
               ],
             },
-            include: { type: true, fitment: true },
+            include: { fitment: true },
             orderBy: { description: "asc" },
             take: 6 - sameType.length,
           })
@@ -445,6 +482,7 @@ export const getProductDetails = cache(
       id: product.id,
       code: product.externalCode,
       description,
+      size: partSize(product.description, locale),
       notes: notes && !words(description).includes(words(notes)) ? notes : null,
       priceLei,
       pairPriceLei: priceLei != null && otherPrice != null ? priceLei + otherPrice : null,
@@ -460,7 +498,7 @@ export const getProductDetails = cache(
       model: { name: displayName(carModel.name), slug: slugify(carModel.name) },
       related: related.map((entry) => ({
         ...localizePublicProduct(entry, locale),
-        type: localizedValue(locale, entry.type.name, entry.type.nameRu),
+        years: entry.fitment.carModelId === carModel.id ? yearsLabel(entry.fitment, locale) : null,
       })),
     };
   },

@@ -14,8 +14,8 @@ export type CardPart = {
 };
 
 /**
- * O celulă din foaia de piese (model, căutare, „alte piese”). Piesa cu poză are zona
- * ei de imagine; cea fără poză e doar text, mai scundă, în loc de un pătrat gri gol.
+ * O piesă din listă (model, căutare, „alte piese”). Cea cu poză stă pe un fond deschis
+ * în care se pierde albul pozei; cea fără poză e doar text, nu un pătrat gri gol.
  */
 export function PartCell({
   locale,
@@ -23,7 +23,6 @@ export function PartCell({
   image,
   meta,
   eager = false,
-  big = false,
 }: {
   locale: CatalogLocale;
   part: CardPart;
@@ -32,20 +31,20 @@ export function PartCell({
   meta?: string;
   /** Celulele din primul ecran: poza pornește odată cu pagina. */
   eager?: boolean;
-  /** Prima piesă dintr-un grup mare ocupă patru celule. */
-  big?: boolean;
 }) {
   const subtitle = meta ?? part.fitLabel;
   const copy = catalogCopy(locale).common;
 
   return (
-    <li className={big ? "col-span-2 row-span-2" : ""}>
+    <li>
       <Link
         href={catalogHref(locale, `/piesa/${part.id}`)}
-        className={`group flex h-full flex-col outline-offset-[-3px]! ${image ? "" : "transition-colors hover:bg-(--c-surface-2)"}`}
+        className={`group flex h-full flex-col ${
+          image ? "" : "rounded-xl bg-(--c-surface-2) px-3.5 py-3 transition-colors hover:bg-(--c-hover) md:px-5 md:py-4"
+        }`}
       >
         {image ? (
-          <div className={`relative ${big ? "min-h-44 flex-1 sm:min-h-0 max-sm:aspect-[8/5]" : "aspect-[3/2] md:aspect-[4/3]"}`}>
+          <span className="relative mb-2.5 block aspect-[4/3] overflow-hidden rounded-xl bg-(--c-surface-2) transition-colors group-hover:bg-[#dfe7f7] md:mb-3.5 md:rounded-2xl">
             {/* Aceeași poză e și pe pagina piesei: la apăsare, crește până la locul ei. */}
             <ViewTransition name={`piesa-${part.id}`} share="drum" default="none">
               <Image
@@ -54,33 +53,23 @@ export function PartCell({
                 fill
                 loading={eager ? "eager" : "lazy"}
                 decoding={eager ? "sync" : "async"}
-                sizes={
-                  big
-                    ? "(min-width: 1024px) 50vw, 100vw"
-                    : "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-                }
-                className={`v-lift object-contain ${big ? "p-4 md:p-8" : "p-2.5 md:p-4"}`}
+                sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                className="v-lift object-contain p-3 mix-blend-multiply md:p-5"
               />
             </ViewTransition>
-          </div>
+          </span>
         ) : null}
-        <div className={`flex flex-col px-3 pb-3 md:px-5 md:pb-5 ${image ? "pt-1" : "flex-1 pt-3 md:pt-4"}`}>
-          <p
-            className={`line-clamp-2 font-semibold text-(--c-ink) transition-colors group-hover:text-(--c-accent) ${
-              big ? "v-display text-2xl leading-[1.05] md:text-4xl" : "text-base leading-snug md:text-lg md:leading-snug"
-            }`}
-          >
-            {part.description}
-          </p>
-          <div className={`mt-auto text-(--c-muted) ${big ? "pt-2 md:text-lg" : "pt-1 text-sm md:pt-1.5 md:text-[0.9375rem]"}`}>
-            {part.code ? <p className="truncate">{part.code}</p> : null}
-            {subtitle ? <p className="line-clamp-1">{subtitle}</p> : null}
-            {part.isLocal ? <p>{copy.local}</p> : null}
-            {part.priceLei != null ? (
-              <p className="mt-2 text-lg font-bold tabular-nums text-(--c-ink)">{copy.price(part.priceLei)}</p>
-            ) : null}
-          </div>
-        </div>
+        <span className="font-semibold leading-snug transition-colors group-hover:text-(--c-accent) md:text-lg md:leading-snug">
+          {part.description}
+        </span>
+        <span className="mt-1 block text-sm text-(--c-muted) md:text-base">
+          {part.code ? <span className="block truncate">{part.code}</span> : null}
+          {subtitle ? <span className="line-clamp-1">{subtitle}</span> : null}
+          {part.isLocal ? <span className="block">{copy.local}</span> : null}
+          {part.priceLei != null ? (
+            <span className="mt-2 block text-lg font-bold tabular-nums text-(--c-ink)">{copy.price(part.priceLei)}</span>
+          ) : null}
+        </span>
       </Link>
     </li>
   );

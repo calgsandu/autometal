@@ -19,10 +19,26 @@ type CatalogDictionary = {
     done: string;
     next: string;
     previous: string;
-    otherCar: string;
+  };
+  /** Propoziția de sub mașină: clientul alege cuvintele și află câte piese avem. */
+  say: {
+    mine: string;
+    from: string;
+    need: string;
+    brand: string;
+    model: string;
+    year: string;
+    part: string;
+    anyModel: string;
+    anyYear: string;
+    anyPart: string;
+    seeParts: (count: number) => string;
+    seeModels: (count: number) => string;
   };
   story: {
-    title: string[];
+    /** Întrebarea cu vârsta mașinii și răspunsul nostru. */
+    question: (age: number) => string;
+    answer: (age: number, models: number) => string;
     text: string;
     wallAlt: string;
     pick: string;
@@ -79,16 +95,13 @@ type CatalogDictionary = {
     categories: string;
   };
   picker: {
-    byCar: string;
-    byText: string;
     brand: string;
     model: string;
     chooseBrand: string;
     chooseModel: string;
-    allModels: string;
     show: string;
   };
-  home: { brandsTitle: string };
+  home: { bodyTitle: string; brandsTitle: string };
   search: {
     title: string;
     description: string;
@@ -115,7 +128,6 @@ type CatalogDictionary = {
     car: string;
     years: string;
     referenceImage: string;
-    allPartsFor: (model: string) => string;
     pairPrice: (price: string) => string;
     otherPartsFor: string;
     part: string;
@@ -167,10 +179,25 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       done: "Gata de drum.",
       next: "Următoarea mașină",
       previous: "Mașina dinainte",
-      otherCar: "Ai altă mașină?",
+    },
+    say: {
+      mine: "Mașina mea e",
+      from: " din",
+      need: "Îmi trebuie",
+      brand: "marca",
+      model: "modelul",
+      year: "anul",
+      part: "piesa",
+      anyModel: "Toate modelele",
+      anyYear: "Orice an",
+      anyPart: "Orice piesă",
+      seeParts: (count) => `Vezi ${roCount(count, "piesă", "piese")}`,
+      seeModels: (count) => `Vezi ${roCount(count, "model", "modele")}`,
     },
     story: {
-      title: ["Mașina ta are", "20 de ani? Și noi."],
+      question: (age) => (age === 0 ? "Mașina ta e de anul ăsta?" : `Mașina ta are ${roCount(age, "an", "ani")}?`),
+      answer: (age, models) =>
+        age === 20 ? "Și noi." : models > 0 ? "Avem piese și pentru ea." : "Pentru ea încă n-avem piese.",
       text: "De 20 de ani vindem piese de caroserie.",
       wallAlt: "Peretele cu piese din magazin: panouri, praguri și arce, cu mașina scrisă pe fiecare",
       pick: "Alege de pe raft",
@@ -229,16 +256,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       categories: "Categorii de piese",
     },
     picker: {
-      byCar: "După mașină",
-      byText: "După cod sau denumire",
       brand: "Marca",
       model: "Modelul",
       chooseBrand: "Alege marca",
       chooseModel: "Alege modelul",
-      allModels: "Toate modelele",
       show: "Vezi piesele",
     },
-    home: { brandsTitle: "Alege marca mașinii" },
+    home: { bodyTitle: "Toată caroseria, bucată cu bucată", brandsTitle: "Alege marca mașinii" },
     search: {
       title: "Caută piesa potrivită.",
       description: "Scrie codul, denumirea piesei, marca sau modelul mașinii.",
@@ -266,7 +290,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       car: "Mașina",
       years: "Ani de fabricație",
       referenceImage: "Imagine de referință a categoriei",
-      allPartsFor: (model) => `Toate piesele pentru ${model}`,
       pairPrice: (price) => `Perechea, stânga + dreapta: ${price}`,
       otherPartsFor: "Alte piese pentru",
       part: "piesă",
@@ -318,10 +341,26 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       done: "Можно ехать.",
       next: "Следующая машина",
       previous: "Предыдущая машина",
-      otherCar: "У вас другая машина?",
+    },
+    say: {
+      mine: "Моя машина:",
+      from: ", год:",
+      need: "Нужна деталь:",
+      brand: "марка",
+      model: "модель",
+      year: "любой",
+      part: "любая",
+      anyModel: "Все модели",
+      anyYear: "Любой год",
+      anyPart: "Любая деталь",
+      seeParts: (count) => `Смотреть ${count} ${russianPlural(count, "деталь", "детали", "деталей")}`,
+      seeModels: (count) => `Смотреть ${count} ${russianPlural(count, "модель", "модели", "моделей")}`,
     },
     story: {
-      title: ["Вашей машине", "20 лет? Нам тоже."],
+      question: (age) =>
+        age === 0 ? "Машина этого года?" : `Вашей машине ${age} ${russianPlural(age, "год", "года", "лет")}?`,
+      answer: (age, models) =>
+        age === 20 ? "Нам тоже." : models > 0 ? "Есть детали и для неё." : "Для неё деталей пока нет.",
       text: "Мы 20 лет продаём кузовные детали.",
       wallAlt: "Стена с деталями в магазине: панели, пороги и арки, на каждой написана машина",
       pick: "Выберите на стене",
@@ -355,7 +394,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allCategories: "Все категории",
       allYears: "все годы",
       fromYear: (year) => `с ${year} г.`,
-      present: "по настоящее время",
+      present: "н.\u00a0в.",
       parts: (count) => `${count} ${russianPlural(count, "деталь", "детали", "деталей")}`,
       models: (count) => `${count} ${russianPlural(count, "модель", "модели", "моделей")}`,
       brands: (count) => `${count} ${russianPlural(count, "марка", "марки", "марок")}`,
@@ -378,16 +417,13 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       categories: "Категории деталей",
     },
     picker: {
-      byCar: "По автомобилю",
-      byText: "По коду или названию",
       brand: "Марка",
       model: "Модель",
       chooseBrand: "Выберите марку",
       chooseModel: "Выберите модель",
-      allModels: "Все модели",
       show: "Показать детали",
     },
-    home: { brandsTitle: "Выберите марку автомобиля" },
+    home: { bodyTitle: "Весь кузов, деталь за деталью", brandsTitle: "Выберите марку автомобиля" },
     search: {
       title: "Найдите подходящую деталь.",
       description: "Введите код, название детали, марку или модель автомобиля.",
@@ -416,7 +452,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       car: "Автомобиль",
       years: "Годы выпуска",
       referenceImage: "Изображение категории",
-      allPartsFor: (model) => `Все детали для ${model}`,
       pairPrice: (price) => `Пара, левая + правая: ${price}`,
       otherPartsFor: "Другие детали для",
       part: "деталь",
