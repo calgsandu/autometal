@@ -1,9 +1,9 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ViewTransition } from "react";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { listEntries, type ListEntry } from "@/lib/vitrina/part-title";
 import { matchesCode } from "@/lib/vitrina/search";
+import { Photo } from "./photo";
 import { SheetFrame } from "./sheet-frame";
 
 export type CardPart = {
@@ -23,12 +23,9 @@ export type CardPart = {
 export function PartCell({
   locale,
   entry: { name, meta, cells, exact },
-  eager = false,
 }: {
   locale: CatalogLocale;
   entry: ListEntry<CardPart>;
-  /** Celulele din primul ecran: poza pornește odată cu pagina. */
-  eager?: boolean;
 }) {
   const copy = catalogCopy(locale);
   const [first, second] = cells;
@@ -49,15 +46,13 @@ export function PartCell({
   return (
     <li className={`group/part relative text-sm text-(--c-muted) md:text-base ${pictured ? "" : "py-2.5 sm:py-0"}`}>
       {pictured ? (
-        <span className="relative mb-2.5 block aspect-[4/3] overflow-hidden rounded-(--panel) bg-(--c-surface-2) transition-colors group-hover/part:bg-[#dfe7f7] md:mb-3.5">
+        <span className="v-schelet relative mb-2.5 block aspect-[4/3] overflow-hidden rounded-(--panel) bg-(--c-surface-2) transition-colors group-hover/part:bg-[#dfe7f7] md:mb-3.5">
           {/* Aceeași poză e și pe pagina piesei: la apăsare, crește până la locul ei. */}
           <ViewTransition name={`piesa-${pictured.id}`} share="drum" default="none">
-            <Image
+            <Photo
               src={pictured.image!}
               alt={pictured.description}
               fill
-              loading={eager ? "eager" : "lazy"}
-              decoding={eager ? "sync" : "async"}
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
               className="object-contain p-3 mix-blend-multiply md:p-5"
             />
@@ -90,7 +85,6 @@ export function PartSheet({
   locale,
   parts,
   query = "",
-  eager = 0,
   limit,
 }: {
   locale: CatalogLocale;
@@ -98,8 +92,6 @@ export function PartSheet({
   parts: (CardPart & { meta?: string | null; years?: string | null; fitmentId?: string })[];
   /** Ce s-a căutat: piesa găsită după cod își arată codul. */
   query?: string;
-  /** Câte poze din primul ecran pornesc odată cu pagina. */
-  eager?: number;
   /** Câte carduri se văd cel mult; o pereche e un singur card. */
   limit?: number;
 }) {
@@ -108,8 +100,6 @@ export function PartSheet({
     exact: entry.exact || entry.cells.some(({ part }) => matchesCode(query, part.code)),
   }));
   const pictured = ({ cells }: (typeof entries)[number]) => cells.some(({ part }) => part.image);
-  const cell = (entry: (typeof entries)[number], index: number) => (
-    <PartCell key={entry.cells[0].part.id} locale={locale} entry={entry} eager={index < eager} />
-  );
+  const cell = (entry: (typeof entries)[number]) => <PartCell key={entry.cells[0].part.id} locale={locale} entry={entry} />;
   return <SheetFrame shown={entries.filter(pictured).map(cell)} plain={entries.filter((entry) => !pictured(entry)).map(cell)} />;
 }

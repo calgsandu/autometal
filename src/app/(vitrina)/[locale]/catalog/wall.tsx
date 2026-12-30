@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { Photo } from "./photo";
 import { SHELF, type ShelfGroup } from "./shelf";
 import { ArrowButton, useOverflow } from "./strip";
 
@@ -34,6 +34,8 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
       element.scrollLeft = (start.at[0] / SHELF.width) * element.scrollWidth - element.clientWidth / 2;
       const media = gsap.matchMedia();
       media.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
+        // Ce se vede deja rămâne pe loc: nu se ascunde ca să apară iar.
+        if (element.getBoundingClientRect().top < window.innerHeight) return;
         gsap
           .timeline({
             defaults: { ease: "none" },
@@ -60,8 +62,8 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
           ref={scroller}
           className="relative overflow-x-auto [scrollbar-width:none] md:overflow-hidden md:rounded-(--panel) [&::-webkit-scrollbar]:hidden"
         >
-          <div data-photo className="relative h-[19rem] origin-[36%_24%] md:h-auto" style={{ aspectRatio: `${SHELF.width} / ${SHELF.height}` }}>
-            <Image src={SHELF.src} alt={copy.story.wallAlt} fill sizes="(min-width: 768px) 94vw, 45rem" className="object-cover" />
+          <div data-photo className="v-schelet relative h-[19rem] origin-[36%_24%] md:h-auto" style={{ aspectRatio: `${SHELF.width} / ${SHELF.height}` }}>
+            <Photo src={SHELF.src} alt={copy.story.wallAlt} fill sizes="(min-width: 768px) 94vw, 45rem" className="object-cover" />
             <svg aria-hidden viewBox={`0 0 ${SHELF.width} ${SHELF.height}`} className="absolute inset-0 size-full">
               <defs>
                 <filter id="raft-margine" x="-10%" y="-10%" width="120%" height="120%">

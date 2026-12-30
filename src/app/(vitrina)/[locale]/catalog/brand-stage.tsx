@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { CarCut } from "@/lib/vitrina/images";
+import { Photo } from "./photo";
 
 export type BrandItem = {
   slug: string;
@@ -39,11 +40,11 @@ export function BrandStage({ brands, title }: { brands: BrandItem[]; title?: str
           {brand.car ? (
             <span
               key={brand.slug}
-              className="v-enter absolute bottom-[1.3rem] left-(--side) right-8 aspect-[4/3]"
+              className="v-enter v-schelet v-schelet-masina absolute bottom-[1.3rem] left-(--side) right-8 aspect-[4/3]"
               style={{ "--face": brand.car.face } as CSSProperties}
             >
               <span aria-hidden className="v-shadow" />
-              <Image src={brand.car.src} alt="" fill sizes={sizes} className="object-contain object-bottom" />
+              <Photo src={brand.car.src} alt="" fill sizes={sizes} className="object-contain object-bottom" />
             </span>
           ) : null}
           {next ? (
@@ -77,11 +78,11 @@ export function BrandStage({ brands, title }: { brands: BrandItem[]; title?: str
                 onFocus={show}
                 className="v-press group flex h-full flex-col items-center justify-center gap-1 rounded-(--corner) px-2 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:py-5 md:text-base md:leading-tight"
               >
-                <span className={`relative block w-full ${entry.logo ? "h-10 md:h-14" : "h-7 md:h-9"} ${big ? "lg:h-20" : ""}`}>
+                <span className={`v-schelet v-schelet-sigla relative block w-full ${entry.logo ? "h-10 md:h-14" : "h-7 md:h-9"} ${big ? "lg:h-20" : ""}`}>
                   {entry.logo ? (
-                    <Image src={entry.logo} alt="" fill sizes="(min-width: 1024px) 200px, 112px" className="v-lift object-contain" />
+                    <Photo src={entry.logo} alt="" fill sizes="(min-width: 1024px) 200px, 112px" className="v-lift object-contain" />
                   ) : entry.car ? (
-                    <Image src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
+                    <Photo src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
                   ) : null}
                 </span>
                 <span className={entry.logo ? "sr-only" : "transition-colors group-hover:text-(--c-accent)"}>{entry.name}</span>

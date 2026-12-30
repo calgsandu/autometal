@@ -34,16 +34,15 @@ export function TypeGrid({ items }: { items: TypeItem[] }) {
                 item={item}
                 place={index === 0 ? "lead" : "wall"}
                 sizes={index === 0 ? "(min-width: 768px) 40vw, 44vw" : "(min-width: 768px) 24vw, 28vw"}
-                eager
               />
             </li>
           ))}
         </ul>
       </div>
       <ul className="v-side v-lot grid grid-cols-3 gap-x-3 gap-y-6 pt-5 [--loc:0.75rem] md:gap-x-8 md:gap-y-12 md:pt-9 md:[--loc:2rem] lg:grid-cols-4">
-        {parked.map(({ item, small, large }, index) => (
+        {parked.map(({ item, small, large }) => (
           <li key={item.href} className={only(small, large)}>
-            <Tile item={item} sizes="(min-width: 1024px) 300px, 32vw" eager={index < 4} />
+            <Tile item={item} sizes="(min-width: 1024px) 300px, 32vw" />
           </li>
         ))}
       </ul>

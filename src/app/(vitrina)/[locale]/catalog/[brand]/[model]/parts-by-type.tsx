@@ -124,7 +124,7 @@ export function PartsByType({
           className="flex min-w-0 scroll-mt-32 flex-col gap-10 pb-14 pt-6 max-lg:px-(--side) md:gap-16 md:pb-28 lg:scroll-mt-20 lg:pt-0"
         >
           {shown.map((group) => (
-            <div key={group.slug} className="v-swap [--from:1.5rem]">
+            <div key={group.slug}>
               {/* Pe pagina unei categorii, numele ei e deja titlul paginii. */}
               {selected == null ? <h2 className="v-display v-h3 mb-4 md:mb-6">{group.title}</h2> : null}
               <SheetFrame

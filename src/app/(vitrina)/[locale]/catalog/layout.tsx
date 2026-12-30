@@ -4,6 +4,7 @@ import { Onest } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
+import { preload } from "react-dom";
 import { COMPANY } from "@/lib/company";
 import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
@@ -12,7 +13,7 @@ import { storeNode, websiteNode } from "@/lib/vitrina/structured-data";
 import { Closing } from "./closing";
 import { DriveCar } from "./drive-car";
 import { JsonLd } from "./json-ld";
-import { LanguageSwitcher } from "./language-switcher";
+import { LanguageLink, LanguageSwitcher } from "./language-switcher";
 import { PhoneIcon } from "./phone-icon";
 import { SearchIcon } from "./search-icon";
 import { SoftNav } from "./soft-nav";
@@ -20,6 +21,13 @@ import { VEHICLES } from "./vehicles";
 
 /** Litera vitrinei: desenată la Chișinău (Simpals), cu ș, ț și chirilice la ele acasă. */
 const onest = Onest({ variable: "--font-onest", subsets: ["latin", "latin-ext", "cyrillic"] });
+
+/**
+ * Semnul pozelor sosite (`photo.tsx`), pus din capul paginii: unele poze vin înaintea scripturilor.
+ * Cele sosite înainte să se vadă ceva pe ecran sunt acolo de la început, nu mai apar lin.
+ */
+const PHOTO_WATCH =
+  '["load","error"].forEach(e=>document.addEventListener(e,({target:t})=>{if(!t.matches?.(".v-photo"))return;const s=performance.getEntriesByName("first-contentful-paint")[0]?"":"deja";t.decode().catch(()=>{}).then(()=>t.hasAttribute("data-gata")||t.setAttribute("data-gata",s))},!0))';
 
 const SOCIAL_ICONS = {
   tiktok: "M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z",
@@ -43,6 +51,8 @@ export default async function VitrinaLayout({
   const locale = await localeOf(params);
   const copy = catalogCopy(locale);
   const search = catalogHref(locale, "/cauta");
+  // Peretele și podeaua sunt pe fiecare pagină: fără asta, tencuiala s-ar vedea abia după vopsea.
+  for (const surface of ["perete", "podea"]) preload(`/vitrina/${surface}.webp`, { as: "image", fetchPriority: "high" });
   const pages = [
     { name: copy.nav.categories, suffix: "/categorii" },
     { name: copy.info.faq, suffix: "/intrebari" },
@@ -65,20 +75,25 @@ export default async function VitrinaLayout({
       {locale === "ru" ? (
         <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.lang="ru"' }} />
       ) : null}
+      <script dangerouslySetInnerHTML={{ __html: PHOTO_WATCH }} />
       <JsonLd nodes={[storeNode(locale), websiteNode(locale)]} />
       <a href="#continut" className="v-button fixed left-3 top-3 z-[60] -translate-y-24 focus:translate-y-0">
         {copy.nav.skip}
       </a>
-      <SoftNav />
+      <Suspense>
+        <SoftNav />
+      </Suspense>
       <header className="v-top sticky top-0 z-50 bg-white" style={{ viewTransitionName: "antet" }}>
         <nav className="v-side flex h-[4.25rem] items-center gap-3 sm:gap-5">
           <Link href={catalogHref(locale)} className="flex h-11 shrink-0 items-center gap-2.5 lg:mr-4">
             <Image
-              src="/logo.png"
+              src="/vitrina/logo.webp"
               alt=""
               width={48}
               height={32}
-              loading="eager"
+              unoptimized
+              preload
+              fetchPriority="high"
               decoding="sync"
               className="h-7 w-10 shrink-0 object-contain sm:h-8 sm:w-12"
             />
@@ -131,7 +146,7 @@ export default async function VitrinaLayout({
               <PhoneIcon className="size-5 lg:text-(--c-accent)" />
               <span className="max-lg:hidden">{STORE.phone}</span>
             </a>
-            <Suspense fallback={null}>
+            <Suspense fallback={<LanguageLink locale={locale} />}>
               <LanguageSwitcher locale={locale} />
             </Suspense>
           </div>

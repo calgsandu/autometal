@@ -1,6 +1,5 @@
 import { ViewTransition } from "react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { coverPhoto, photosFirst } from "@/lib/vitrina/images";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
@@ -14,6 +13,7 @@ import { JsonLd } from "../../json-ld";
 import { typeCutout } from "../../main-types";
 import { PageHead } from "../../page-head";
 import { PartSheet } from "../../part-card";
+import { Photo } from "../../photo";
 
 export const revalidate = 3600;
 
@@ -97,19 +97,20 @@ export default async function CategoryPage({ params }: Params) {
                   <span className="relative block aspect-[2/1]">
                     {/* Piesa poate fi mai îngustă decât cadrul ei; umbra nu iese pe lângă ea. */}
                     <span aria-hidden className="v-shadow inset-x-[14%]!" />
-                    <Image
+                    <Photo
                       src={cut}
                       alt=""
                       fill
-                      priority
+                      preload
+                      fetchPriority="high"
                       decoding="sync"
                       sizes="(min-width: 1024px) 760px, 86vw"
-                      className="v-arrive v-spare-cut object-contain object-bottom"
+                      className="v-spare-cut object-contain object-bottom"
                     />
                   </span>
                 ) : (
-                  <span className="v-board mb-3 block aspect-[2/1] md:mb-5">
-                    <Image src={photo!} alt="" fill priority decoding="sync" sizes="(min-width: 1024px) 760px, 86vw" className="object-contain p-5 md:p-9" />
+                  <span className="v-board v-schelet mb-3 block aspect-[2/1] md:mb-5">
+                    <Photo src={photo!} alt="" fill preload fetchPriority="high" decoding="sync" sizes="(min-width: 1024px) 760px, 86vw" className="object-contain p-5 md:p-9" />
                   </span>
                 )}
               </ViewTransition>
@@ -127,7 +128,6 @@ export default async function CategoryPage({ params }: Params) {
               image: photoOf(part),
               meta: carName({ name: part.brand, slug: part.brandSlug }, { name: part.model }),
             }))}
-            eager={4}
           />
         ) : (
           <>

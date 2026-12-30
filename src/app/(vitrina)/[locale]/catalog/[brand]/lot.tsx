@@ -83,7 +83,6 @@ export function Lot({
                 picture={model}
                 alt={`${brand.name} ${model.name}`}
                 arrive={lead}
-                eager={index < 7}
                 sizes={lead ? "(min-width: 768px) 44vw, 46vw" : inFront ? "(min-width: 768px) 26vw, 30vw" : "(min-width: 1024px) 300px, 32vw"}
                 className={lead ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[6%] aspect-[4/3]"}
               />

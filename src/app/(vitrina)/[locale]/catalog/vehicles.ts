@@ -33,6 +33,9 @@ export type Vehicle = {
   parts: VehiclePart[];
 };
 
+/** Cât se învârte roata pe o lungime de mașină: cauciucul e de vreo 1,6 ori mai mare decât janta. */
+export const turnOf = ({ rims }: Pick<Vehicle, "rims">) => `${Math.round((360 * 1000) / (2 * Math.PI * rims[0].r * 1.6))}deg`;
+
 export const VEHICLES: Vehicle[] = [
   {
     id: "sprinter",

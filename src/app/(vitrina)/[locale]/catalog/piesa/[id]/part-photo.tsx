@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, ViewTransition, type CSSProperties, type PointerEvent } from "react";
-import Image from "next/image";
 import type { PartSize } from "@/lib/vitrina/part-title";
+import { Photo } from "../../photo";
 
 /** Unde e tabla în poză, în unități de 1/120 din lățimea ei. */
 type Bounds = { height: number; left: number; top: number; right: number; bottom: number };
@@ -95,18 +95,19 @@ export function PartPhoto({
     >
       <span
         ref={photo}
-        className={`absolute inset-[7%] block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${zoomed ? "scale-[2.4]" : ""}`}
+        className={`v-schelet absolute inset-[7%] block transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${zoomed ? "scale-[2.4]" : ""}`}
       >
         <ViewTransition name={`piesa-${id}`} share="drum" enter="asezare" default="none">
-          <Image
+          <Photo
             src={src}
             alt={alt}
             fill
-            priority
+            preload
+            fetchPriority="high"
             decoding="sync"
             sizes="(min-width: 1024px) 50vw, 94vw"
             onLoad={(event) => size && setBounds(boundsOf(event.currentTarget))}
-            className="v-part object-contain"
+            className="object-contain"
           />
         </ViewTransition>
         {/* Aceeași încadrare ca poza: liniile cad exact pe marginile tablei. */}

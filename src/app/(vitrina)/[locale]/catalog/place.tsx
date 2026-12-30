@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { STORE } from "@/lib/store";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { SHOPS } from "./place-data";
+import { Photo } from "./photo";
 import type { createPlace, Pin } from "./place-scene";
 import { ArrowButton } from "./strip";
 
@@ -150,9 +150,9 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
           ref={stage}
           role="img"
           aria-label={copy.mapLabel}
-          className="group relative h-[27rem] overflow-hidden bg-[#dfe5ec] md:h-[42rem] lg:h-[min(46rem,84svh)] lg:rounded-l-(--panel)"
+          className="v-schelet group relative h-[27rem] overflow-hidden bg-[#dfe5ec] md:h-[42rem] lg:h-[min(46rem,84svh)] lg:rounded-l-(--panel)"
         >
-          {flat ? <Image src="/vitrina/zona.webp" alt="" fill sizes="(min-width: 1024px) 62vw, 100vw" className="object-cover object-[72%_50%]" /> : null}
+          {flat ? <Photo src="/vitrina/zona.webp" alt="" fill sizes="(min-width: 1024px) 62vw, 100vw" className="object-cover object-[72%_50%]" /> : null}
           <canvas className="absolute inset-0 size-full cursor-grab touch-pan-y opacity-0 transition-opacity duration-500 active:cursor-grabbing group-data-ready:opacity-100" />
           {pins.map((pin) => (
             <span key={pin.id} data-pin={pin.id} className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-300">

@@ -1,7 +1,7 @@
 import { ViewTransition } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { breakable } from "./name";
+import { Photo } from "./photo";
 
 export type TypeItem = {
   slug: string;
@@ -18,33 +18,25 @@ export function Tile({
   item,
   place = "bay",
   sizes,
-  eager = false,
 }: {
   item: TypeItem;
   /** „wall” = în fața peretelui mare, „lead” = cea din mijloc, „bay” = pe locul ei de parcare. */
   place?: "lead" | "wall" | "bay";
   sizes: string;
-  /** Piesele din primul ecran: poza pornește odată cu pagina. */
-  eager?: boolean;
 }) {
   const { cut, photo } = item;
   const inFront = place !== "bay";
-  const image = {
-    fill: true,
-    sizes,
-    loading: eager ? "eager" : "lazy",
-    decoding: eager ? "sync" : "async",
-  } as const;
+  const image = { fill: true, sizes } as const;
   return (
     <Link href={item.href} className="group block">
       <span className={`block ${inFront ? "relative" : "v-bay"}`}>
         <ViewTransition name={`categorie-${item.slug}`} share="drum" default="none">
-          <span className={`relative block ${place === "lead" ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[11%] aspect-[4/3]"}`}>
+          <span className={`v-schelet v-schelet-tabla relative block [--jos:0] ${place === "lead" ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[11%] aspect-[4/3]"}`}>
             {cut ? (
-              <Image {...image} src={cut} alt="" className="v-lift v-spare-cut object-contain object-bottom" />
+              <Photo {...image} src={cut} alt="" className="v-lift v-spare-cut object-contain object-bottom" />
             ) : photo ? (
-              <span className="absolute -inset-x-[14%] -bottom-[4%] top-[12%] block mix-blend-multiply">
-                <Image {...image} src={photo} alt="" className="object-contain" />
+              <span className="v-schelet absolute -inset-x-[14%] -bottom-[4%] top-[12%] block mix-blend-multiply [--gol:24%_18%]">
+                <Photo {...image} src={photo} alt="" className="object-contain" />
               </span>
             ) : null}
           </span>

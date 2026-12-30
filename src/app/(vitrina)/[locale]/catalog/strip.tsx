@@ -108,10 +108,10 @@ export function Strip({
         {children}
       </ul>
       {hidden.left ? (
-        <ArrowButton side="left" label={copy.back} onClick={() => move(-1)} className="absolute left-2 top-(--arrow-y,50%) -translate-y-1/2" />
+        <ArrowButton side="left" label={copy.back} onClick={() => move(-1)} className="absolute left-2 top-(--arrow-y,50%) -translate-y-1/2 animate-[v-apare_200ms_ease-out]" />
       ) : null}
       {hidden.right ? (
-        <ArrowButton side="right" label={copy.forward} onClick={() => move(1)} className="absolute right-2 top-(--arrow-y,50%) -translate-y-1/2" />
+        <ArrowButton side="right" label={copy.forward} onClick={() => move(1)} className="absolute right-2 top-(--arrow-y,50%) -translate-y-1/2 animate-[v-apare_200ms_ease-out]" />
       ) : null}
     </div>
   );

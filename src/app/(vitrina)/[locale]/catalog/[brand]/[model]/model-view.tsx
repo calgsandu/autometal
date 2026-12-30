@@ -179,7 +179,7 @@ export async function ModelView({ params }: { params: Params }) {
           href: catalogHref(locale, group.suffix),
           ranges: group.products.map(({ from, to }) => ({ from, to })),
         }))}
-        groups={listed.map((group, groupIndex) => ({
+        groups={listed.map((group) => ({
           slug: group.slug,
           title: group.title,
           cells: listEntries(
@@ -187,13 +187,13 @@ export async function ModelView({ params }: { params: Params }) {
             group.products.map((product) => ({ ...product, image: photoOf(product), meta: product.years })),
             locale,
             ({ from, to }) => `${from}-${to}`,
-          ).map((entry, index) => {
+          ).map((entry) => {
             const [{ part }] = entry.cells;
             return {
               from: part.from,
               to: part.to,
               photo: entry.cells.some((cell) => cell.part.image),
-              node: <PartCell key={part.id} locale={locale} entry={entry} eager={groupIndex === 0 && index < 6} />,
+              node: <PartCell key={part.id} locale={locale} entry={entry} />,
             };
           }),
         }))}

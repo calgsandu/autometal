@@ -127,7 +127,6 @@ export default async function SearchPage({ params, searchParams }: Props) {
               locale={locale}
               query={query}
               parts={onlyCar ? parts.map((part) => ({ ...part, meta: null })) : parts}
-              eager={4}
             />
             {total > hits.length ? (
               <p className="mt-8 text-center md:mt-14">
@@ -154,7 +153,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
               {main.map((item, index) => (
                 // Pe telefon, trei rânduri întregi.
                 <li key={item.slug} className={index > 8 ? "max-sm:hidden" : undefined}>
-                  <Tile item={item} sizes="(min-width: 640px) 18vw, 32vw" eager={index < 5} />
+                  <Tile item={item} sizes="(min-width: 640px) 18vw, 32vw" />
                 </li>
               ))}
             </ul>

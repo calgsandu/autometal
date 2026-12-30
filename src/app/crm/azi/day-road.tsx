@@ -36,7 +36,7 @@ export function DayRoad({
           </div>
         ) : null}
         <div className="crm-road-van" style={{ left: `max(var(--van), ${share(today)}%)` }}>
-          <DriveCar vehicle={van} body="t4-curat" sizes="180px" eager />
+          <DriveCar vehicle={van} body="t4-curat" sizes="180px" />
         </div>
         <ol className="crm-road-lane" aria-label="Vânzările de azi, în ordine">
           {sales.map((sale, index) => (

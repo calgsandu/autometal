@@ -29,7 +29,6 @@ export function Lost({
       {/* Se oprește cu o parte din ea ieșită din cadru. */}
       <DriveCar
         vehicle={golf}
-        eager
         className="mb-1.5 mt-auto -ml-[30vw] w-[104vw] pt-10 [--drum:1.5] md:mb-2 md:-ml-[9vw] md:w-[min(56vw,88svh)]"
       />
     </section>

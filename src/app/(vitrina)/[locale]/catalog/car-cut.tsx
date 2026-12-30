@@ -1,6 +1,6 @@
 import { ViewTransition, type CSSProperties } from "react";
-import Image from "next/image";
 import type { CarCut } from "@/lib/vitrina/images";
+import { Photo } from "./photo";
 
 /** O singură poză de model, sub trei forme: decupată, întreagă (fără decupaj) sau deloc. */
 export type CarPicture = { cut: CarCut | null; photo: string | null; logo: string | null };
@@ -14,7 +14,6 @@ export function CarCutout({
   picture,
   alt = "",
   sizes,
-  eager = false,
   arrive = false,
   className = "",
 }: {
@@ -23,36 +22,31 @@ export function CarCutout({
   picture: CarPicture;
   alt?: string;
   sizes: string;
-  /** Mașinile din primul ecran pornesc odată cu pagina. */
-  eager?: boolean;
-  /** Intră în cadru la deschiderea paginii. */
+  /** Mașina paginii: se încarcă întâi, iar când vii din altă parte a site-ului, intră în cadru. */
   arrive?: boolean;
   className?: string;
 }) {
   const { cut, photo, logo } = picture;
   const image = cut ? (
-    <span
-      className={`absolute inset-0 block ${arrive ? "v-arrive" : ""}`}
-      style={{ "--face": cut.face } as CSSProperties}
-    >
-      <Image
+    <span className="v-schelet v-schelet-masina absolute inset-0 block" style={{ "--face": cut.face } as CSSProperties}>
+      <Photo
         src={cut.src}
         alt={alt}
         fill
-        priority={arrive}
-        loading={arrive ? undefined : eager ? "eager" : "lazy"}
-        decoding={eager || arrive ? "sync" : "async"}
+        preload={arrive}
+        fetchPriority={arrive ? "high" : undefined}
+        decoding={arrive ? "sync" : "async"}
         sizes={sizes}
         className="v-car-cut object-contain object-bottom"
       />
     </span>
   ) : photo ? (
-    <span className="absolute inset-0 block overflow-hidden rounded-lg">
-      <Image src={photo} alt={alt} fill sizes={sizes} className="object-cover" />
+    <span className="v-schelet absolute inset-0 block overflow-hidden rounded-lg">
+      <Photo src={photo} alt={alt} fill sizes={sizes} className="object-cover" />
     </span>
   ) : logo ? (
     <span className="v-sign">
-      <Image src={logo} alt="" width={160} height={100} className="size-full object-contain" />
+      <Photo src={logo} alt="" width={160} height={100} className="size-full object-contain" />
     </span>
   ) : null;
 

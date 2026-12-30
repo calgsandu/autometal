@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState, type CSSProperties } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { Photo } from "./photo";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -68,7 +68,8 @@ export function Exploded({ items, image, label }: { items: Omit<CategoryItem, "c
           box.querySelectorAll<HTMLElement>("[data-part]").forEach((part, index) => {
             const spot = SPREAD[part.dataset.part!];
             const out = spot[layout]?.out;
-            if (!out) return;
+            // Ce se vede deja rămâne pe loc: nu se ascunde ca să iasă iar din mașină.
+            if (!out || part.querySelector("img")!.getBoundingClientRect().top < window.innerHeight) return;
             const from = onVan(spot.on, layout);
             timeline.from(
               part,
@@ -80,8 +81,8 @@ export function Exploded({ items, image, label }: { items: Omit<CategoryItem, "c
               },
               index * 0.03,
             );
+            timeline.from(part.querySelector("[data-name]"), { autoAlpha: 0, duration: 0.25 }, 1.1);
           });
-          timeline.from(box.querySelectorAll("[data-name]"), { autoAlpha: 0, duration: 0.25 }, 1.1);
           timeline.from(box.querySelectorAll("line"), { opacity: 0, duration: 0.25 }, 1.1);
         },
       );
@@ -92,9 +93,9 @@ export function Exploded({ items, image, label }: { items: Omit<CategoryItem, "c
   const parts = items.filter((item) => SPREAD[item.slug]);
   return (
     <div ref={stage} className="relative mx-auto aspect-[1000/1500] w-full max-w-[100rem] md:mt-4 md:aspect-[1000/560]">
-      <div className="absolute left-1/2 top-1/2 w-[92%] -translate-x-1/2 -translate-y-1/2 md:w-1/2">
+      <div className="v-schelet v-schelet-duba absolute left-1/2 top-1/2 w-[92%] -translate-x-1/2 -translate-y-1/2 md:w-1/2">
         <div aria-hidden className="v-shadow v-shadow-floor" />
-        <Image src={image} alt="" width={1400} height={631} unoptimized className="relative h-auto w-full" />
+        <Photo src={image} alt="" width={1400} height={631} unoptimized className="relative h-auto w-full" />
       </div>
       {(["narrow", "wide"] as const).map((layout) => (
         <svg
@@ -147,14 +148,16 @@ export function Exploded({ items, image, label }: { items: Omit<CategoryItem, "c
                 onBlur={() => setHot(null)}
                 className="group flex -translate-y-1/2 flex-col items-center gap-1.5 text-center md:gap-2"
               >
-                <Image
-                  src={`/vitrina/piese/${item.slug}.webp`}
-                  alt=""
-                  width={720}
-                  height={400}
-                  unoptimized
-                  className="w-full object-contain drop-shadow-[0_6px_5px_rgba(18,26,43,0.28)] transition-transform duration-300 group-hover:scale-108 max-md:h-[14vw] md:max-h-[7.8vw] 2xl:max-h-28 md:drop-shadow-[0_12px_10px_rgba(18,26,43,0.28)]"
-                />
+                <span className="v-schelet v-schelet-tabla relative block w-full">
+                  <Photo
+                    src={`/vitrina/piese/${item.slug}.webp`}
+                    alt=""
+                    width={720}
+                    height={400}
+                    sizes="(min-width: 768px) 14vw, 28vw"
+                    className="w-full object-contain drop-shadow-[0_6px_5px_rgba(18,26,43,0.28)] transition-transform duration-300 group-hover:scale-108 max-md:h-[14vw] md:max-h-[7.8vw] 2xl:max-h-28 md:drop-shadow-[0_12px_10px_rgba(18,26,43,0.28)]"
+                  />
+                </span>
                 <span data-name className="text-balance text-sm font-semibold leading-tight tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) max-md:min-h-[2lh] lg:text-lg lg:leading-tight">
                   {item.name}
                 </span>

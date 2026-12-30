@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import Image from "next/image";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import Image, { type ImageLoaderProps } from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { Photo } from "./photo";
 import { ArrowButton } from "./strip";
-import type { Box, Vehicle, VehiclePart } from "./vehicles";
+import { turnOf, type Box, type Vehicle, type VehiclePart } from "./vehicles";
 
 gsap.registerPlugin(useGSAP);
 
@@ -15,6 +16,20 @@ export type GaragePart = VehiclePart & { id: string; title: string; type: string
 export type GarageVehicle = Omit<Vehicle, "parts"> & { parts: GaragePart[] };
 
 const layer = (name: string) => `/vitrina/masini/${name}.webp`;
+
+/** Caroseria are și o variantă de 1200 px, de două ori mai ușoară: ajunge pe telefon și pe un ecran obișnuit. */
+const bodyOf = (id: string) =>
+  ({
+    src: layer(id),
+    loader: ({ src, width }: ImageLoaderProps) => (width > 1200 ? src : src.replace(".webp", "-mic.webp")),
+    sizes: "(min-width: 768px) 74vw, 97vw",
+    fill: true,
+    loading: "eager",
+    decoding: "sync",
+  }) as const;
+
+const rimOf = (id: string, position: number) =>
+  ({ src: layer(`${id}-janta-${position + 1}`), fill: true, unoptimized: true, loading: "eager", decoding: "sync" }) as const;
 
 /** „Prag ușă față stânga, lung” → „Prag ușă față”. */
 const shortName = (part: GaragePart) => part.title.split(", ")[0].replace(/ (stânga|левая сторона)$/, "");
@@ -60,7 +75,7 @@ function Tag({ part, height, text, detail }: { part: GaragePart; height: number;
  * „Ți-a ruginit mașina?”: mașina clientului intră în cadru, iar o mână arată unde se
  * apasă. Nimic nu se schimbă singur: la apăsare, tabla veche cade, iar panoul real din
  * catalog pleacă de pe podea și se așază în locul ei. Când toate sunt schimbate, tabla
- * nouă se vopsește.
+ * nouă se vopsește. Intrarea e în CSS (`.v-car`): nu așteaptă să pornească React.
  */
 export function Garage({
   locale,
@@ -80,14 +95,16 @@ export function Garage({
   const copy = catalogCopy(locale).garage;
   const root = useRef<HTMLDivElement>(null);
   const car = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
+  /** Mașina din cadru, partea din care intră și a câta e: fiecare schimbare o aduce din nou. */
+  const [{ index, side, round }, setScene] = useState({ index: 0, side: 1, round: 0 });
   // Numele de lângă săgeți se schimbă la apăsare, înainte să ajungă mașina în cadru.
   const [heading, setHeading] = useState(0);
-  const [round, setRound] = useState(0);
   const goal = useRef(0);
-  const side = useRef<1 | -1>(1);
   const leaving = useRef(false);
-  const intro = useRef<gsap.core.Timeline>(null);
+  /** Mașina are toate pozele: abia acum vin straturile jocului, apoi celelalte mașini. */
+  const [ready, setReady] = useState(false);
+  /** Piesa apăsată înainte de ele: se schimbă de cum au venit. */
+  const early = useRef<string | null>(null);
   const [fixed, setFixed] = useState<string[]>([]);
   // Piesele noi deja așezate pe caroserie, după animație.
   const [landed, setLanded] = useState<string[]>([]);
@@ -111,36 +128,18 @@ export function Garage({
     height: `${(height / vehicle.height) * 100}%`,
   });
 
-  const { contextSafe } = useGSAP(
-    () => {
-      if (reducedMotion()) return;
-      const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
-      // Cauciucul e de vreo 1,6 ori mai mare decât janta.
-      const tyre = (vehicle.rims[0].r * 1.6 * car.current!.clientWidth) / 1000;
-      const from = distance * side.current;
-      gsap.set(car.current, { visibility: "visible" });
-      const timeline = gsap
-        .timeline({ paused: true })
-        .fromTo(car.current, { x: from }, { x: 0, duration: 1.9, ease: "power3.out" })
-        .fromTo("[data-rim]", { rotation: (from / tyre) * (180 / Math.PI) }, { rotation: 0, duration: 1.9, ease: "power3.out" }, 0)
-        .fromTo("[data-guide]", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.6)
-        .call(
-          () =>
-            vehicles
-              .flatMap(({ id, rims }) => [id, ...rims.map((_, position) => `${id}-janta-${position + 1}`)])
-              .forEach((name) => (new window.Image().src = layer(name))),
-          undefined,
-          1.9,
-        );
-      intro.current = timeline;
-      // Pleacă întreagă: fără caroseria încărcată, roțile ar veni singure.
-      const layers = car.current!.querySelectorAll<HTMLImageElement>(":scope > img, [data-rim] img");
-      Promise.all([...layers].map((image) => image.decode().catch(() => {}))).then(() => {
-        if (intro.current === timeline) timeline.play();
-      });
-    },
-    { scope: root, dependencies: [round], revertOnUpdate: true },
-  );
+  useEffect(() => {
+    let gone = false;
+    const photos = [...car.current!.querySelectorAll<HTMLImageElement>(".v-photo")];
+    void Promise.all(photos.map((photo) => photo.decode().catch(() => {}))).then(() => {
+      if (!gone) setReady(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [round]);
+
+  const { contextSafe } = useGSAP({ scope: root, dependencies: [round], revertOnUpdate: true });
 
   // Toate piesele sunt puse: vopseaua trece peste tabla gri, din față spre spate.
   useGSAP(
@@ -197,7 +196,12 @@ export function Garage({
       .call(settle, undefined, 1.1);
   })();
 
-  function fix(code: string) {
+  async function fix(code: string) {
+    // Pe o linie slabă, apăsarea poate veni înaintea pozelor piesei: tabla nu cade până nu are ce veni în loc.
+    const from = car.current!;
+    const sheets = from.querySelectorAll<HTMLImageElement>(`[data-old="${code}"] img, [data-fresh="${code}"] img`);
+    await Promise.all([...sheets].map((sheet) => sheet.decode().catch(() => {})));
+    if (car.current !== from || leaving.current) return;
     setFixed((codes) => (codes.includes(code) ? codes : [...codes, code]));
     swap(vehicle.parts.find((entry) => entry.code === code)!);
   }
@@ -211,15 +215,24 @@ export function Garage({
     pick(code);
     onPart?.(vehicle, vehicle.parts.find((entry) => entry.code === code)!);
     // Apăsată din nou, piesa se schimbă încă o dată, cât timp mașina nu e vopsită.
-    if (!done) fix(code);
+    if (!ready) early.current = code;
+    else if (!done) void fix(code);
   }
+
+  const fixEarly = useEffectEvent(() => {
+    if (early.current) void fix(early.current);
+    early.current = null;
+  });
+  useEffect(() => {
+    if (ready) fixEarly();
+  }, [ready]);
 
   /** Săgețile: mașina iese din cadru, iar din partea săgeții intră vecina ei. */
   const drive = (direction: 1 | -1) => contextSafe(() => {
     goal.current = (goal.current + direction + vehicles.length) % vehicles.length;
-    side.current = direction;
     setHeading(goal.current);
     pick(null);
+    early.current = null;
     onCar?.(vehicles[goal.current]);
     // Apăsată de mai multe ori la rând, săgeata mută doar ținta.
     if (leaving.current) return;
@@ -228,14 +241,15 @@ export function Garage({
       setFixed([]);
       setLanded([]);
       pick(null);
-      setIndex(goal.current);
-      setRound((count) => count + 1);
+      setReady(false);
+      setScene((old) => ({ index: goal.current, side: direction, round: old.round + 1 }));
     };
-    if (reducedMotion()) return change();
+    if (!ready || reducedMotion()) return change();
     leaving.current = true;
-    intro.current?.kill();
-    intro.current = null;
     const distance = (root.current!.clientWidth + car.current!.clientWidth) / 2 + 40;
+    // Dacă încă intra în cadru, pleacă de unde a ajuns.
+    gsap.set(car.current, { x: gsap.getProperty(car.current, "x"), animation: "none" });
+    gsap.set("[data-rim]", { animation: "none" });
     gsap
       .timeline({ onComplete: change })
       .to(car.current, { x: -distance * direction, duration: 0.8, ease: "power2.in" })
@@ -261,55 +275,59 @@ export function Garage({
       <div className="v-wall v-wall-fresh v-stage flex items-end [grid-area:scena] xl:-mt-7">
         <div
           ref={car}
-          key={vehicle.id}
+          key={round}
           className="v-car relative z-10 mx-auto shrink-0 will-change-transform"
-          style={{ aspectRatio: `1000 / ${vehicle.height}`, ["--w" as string]: vehicle.scale }}
+          style={{ aspectRatio: `1000 / ${vehicle.height}`, "--w": vehicle.scale, "--sens": side, "--tura": turnOf(vehicle) } as CSSProperties}
         >
           <div aria-hidden className="v-shadow" />
-          <Image src={layer(vehicle.id)} alt="" fill unoptimized priority={index === 0} loading="eager" decoding="sync" />
+          <Photo {...bodyOf(vehicle.id)} alt="" preload={round === 0} fetchPriority="high" />
           {vehicle.rims.map((rim, position) => (
-            <span key={rim.x} data-rim aria-hidden className="absolute" style={place([rim.x - rim.r, rim.y - rim.r, rim.r * 2, rim.r * 2])}>
-              <Image src={layer(`${vehicle.id}-janta-${position + 1}`)} alt="" fill unoptimized loading="eager" decoding="sync" />
+            <span key={rim.x} data-rim aria-hidden className="v-rim absolute" style={place([rim.x - rim.r, rim.y - rim.r, rim.r * 2, rim.r * 2])}>
+              <Photo {...rimOf(vehicle.id, position)} alt="" fetchPriority="high" />
             </span>
           ))}
 
-          {/* Zonele deja reparate, fără rugină. */}
-          {vehicle.parts.map((entry) => (
-            <span
-              key={entry.code}
-              aria-hidden
-              className="absolute transition-opacity delay-200 duration-500"
-              style={{ ...place(entry.clean), opacity: fixed.includes(entry.code) ? 1 : 0 }}
-            >
-              <Image src={layer(`${vehicle.id}-${entry.slug}-curat`)} alt="" fill unoptimized />
-            </span>
-          ))}
-          {vehicle.parts.map((entry) => (
-            <span key={entry.code} data-hole={entry.code} aria-hidden className="absolute opacity-0" style={place(entry.box)}>
-              <Image src={layer(`${vehicle.id}-${entry.slug}-nou`)} alt="" fill unoptimized className="brightness-[0.12]" />
-            </span>
-          ))}
-          <div data-metal aria-hidden className="absolute inset-0">
-            {vehicle.parts.map((entry) => {
-              const source = layer(`${vehicle.id}-${entry.slug}-nou`);
-              return (
+          {ready ? (
+            <>
+              {/* Zonele deja reparate, fără rugină. */}
+              {vehicle.parts.map((entry) => (
                 <span
                   key={entry.code}
-                  data-fresh={entry.code}
-                  className="v-metal absolute"
-                  style={{ ...place(entry.box), visibility: fixed.includes(entry.code) ? "visible" : "hidden" }}
+                  aria-hidden
+                  className="absolute transition-opacity delay-200 duration-500"
+                  style={{ ...place(entry.clean), opacity: fixed.includes(entry.code) ? 1 : 0 }}
                 >
-                  <Image src={source} alt="" fill unoptimized />
-                  <span data-sheen={entry.code} className="v-sheen" style={{ maskImage: `url("${source}")` }} />
+                  <Image src={layer(`${vehicle.id}-${entry.slug}-curat`)} alt="" fill unoptimized />
                 </span>
-              );
-            })}
-          </div>
-          {vehicle.parts.map((entry) => (
-            <span key={entry.code} data-old={entry.code} aria-hidden className="absolute opacity-0" style={place(entry.box)}>
-              <Image src={layer(`${vehicle.id}-${entry.slug}-vechi`)} alt="" fill unoptimized />
-            </span>
-          ))}
+              ))}
+              {vehicle.parts.map((entry) => (
+                <span key={entry.code} data-hole={entry.code} aria-hidden className="absolute opacity-0" style={place(entry.box)}>
+                  <Image src={layer(`${vehicle.id}-${entry.slug}-nou`)} alt="" fill unoptimized className="brightness-[0.12]" />
+                </span>
+              ))}
+              <div data-metal aria-hidden className="absolute inset-0">
+                {vehicle.parts.map((entry) => {
+                  const source = layer(`${vehicle.id}-${entry.slug}-nou`);
+                  return (
+                    <span
+                      key={entry.code}
+                      data-fresh={entry.code}
+                      className="v-metal absolute"
+                      style={{ ...place(entry.box), visibility: fixed.includes(entry.code) ? "visible" : "hidden" }}
+                    >
+                      <Image src={source} alt="" fill unoptimized />
+                      <span data-sheen={entry.code} className="v-sheen" style={{ maskImage: `url("${source}")` }} />
+                    </span>
+                  );
+                })}
+              </div>
+              {vehicle.parts.map((entry) => (
+                <span key={entry.code} data-old={entry.code} aria-hidden className="absolute opacity-0" style={place(entry.box)}>
+                  <Image src={layer(`${vehicle.id}-${entry.slug}-vechi`)} alt="" fill unoptimized />
+                </span>
+              ))}
+            </>
+          ) : null}
 
           {vehicle.parts.map((entry) => {
             const points = outline(entry);
@@ -357,8 +375,9 @@ export function Garage({
               detail={landed.includes(tagged.code) ? copy.material : undefined}
             />
           ) : null}
-          {invited && !tagged ? (
-            <div data-guide aria-hidden className="pointer-events-none absolute inset-0">
+          {/* Sub eticheta altei piese doar se ascunde: scoasă din pagină, ar apărea iar cu întârzierea de la intrare. */}
+          {invited ? (
+            <div data-guide aria-hidden className={`pointer-events-none absolute inset-0 ${tagged ? "invisible" : ""}`}>
               <Tag part={first} height={vehicle.height} text={copy.tap} />
               <span
                 className="absolute"
@@ -380,6 +399,19 @@ export function Garage({
             </div>
           ) : null}
         </div>
+        {/* Celelalte mașini, ca săgeata să le aducă imediat. */}
+        {ready
+          ? vehicles
+              .filter((other) => other !== vehicle)
+              .map((other) => (
+                <span key={other.id} aria-hidden className="invisible absolute inset-0">
+                  <Image {...bodyOf(other.id)} alt="" loading="lazy" fetchPriority="low" />
+                  {other.rims.map((rim, position) => (
+                    <Image key={rim.x} {...rimOf(other.id, position)} alt="" loading="lazy" fetchPriority="low" />
+                  ))}
+                </span>
+              ))
+          : null}
       </div>
 
       {/* Pe telefon stau sub mașină; pe ecranul lat, pe perete. */}
@@ -407,9 +439,9 @@ export function Garage({
               data-spare={entry.code}
               data-taken={fixed.includes(entry.code) ? "" : undefined}
               onClick={() => replace(entry.code)}
-              className="v-spare"
+              className="v-spare v-schelet v-schelet-tabla"
             >
-              <Image src={`/vitrina/piese/${entry.slug}.webp`} alt="" fill unoptimized loading="eager" className="object-contain px-1 pb-2 pt-0.5" />
+              <Photo src={`/vitrina/piese/${entry.slug}.webp`} alt="" fill sizes="(min-width: 1280px) 8rem, 14vw" className="object-contain px-1 pb-2 pt-0.5" />
             </button>
           </li>
         ))}
