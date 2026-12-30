@@ -316,7 +316,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     home: { bodyTitle: "Toată caroseria, bucată cu bucată", brandsTitle: "Alege marca mașinii" },
     search: {
       title: "Caută piesa potrivită.",
-      placeholder: "ex. prag Golf 4, aripă Logan, 506584",
+      placeholder: "ex. prag Golf 4 sau 506584",
       button: "Caută",
       results: (count) => `${count} rezultate`,
       emptyQuery: "Introdu cel puțin două caractere pentru a începe căutarea.",
@@ -501,7 +501,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     home: { bodyTitle: "Весь кузов, деталь за деталью", brandsTitle: "Выберите марку автомобиля" },
     search: {
       title: "Найдите подходящую деталь.",
-      placeholder: "например: порог Golf 4, крыло Logan, 506584",
+      placeholder: "напр. порог Golf 4 или 506584",
       button: "Найти",
       results: (count) => `${count} ${russianPlural(count, "результат", "результата", "результатов")}`,
       emptyQuery: "Введите не менее двух символов, чтобы начать поиск.",

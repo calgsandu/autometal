@@ -9,6 +9,9 @@ import { unstable_cache } from "next/cache";
  */
 export const CATALOG_TAG = "catalog-public";
 
+/** Se schimbă odată cu forma datelor: o versiune nouă a site-ului nu citește ce a ținut minte cea veche. */
+const SHAPE = "2";
+
 class Missing extends Error {}
 
 /**
@@ -26,7 +29,7 @@ export function catalogQuery<Args extends unknown[], Result>(
       if (result === null) throw new Missing(name);
       return result;
     },
-    [CATALOG_TAG, name],
+    [CATALOG_TAG, SHAPE, name],
     { tags: [CATALOG_TAG], revalidate: 3600 },
   );
   return cache(async (...args: Args): Promise<Result> => {

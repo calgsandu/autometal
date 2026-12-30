@@ -105,7 +105,7 @@ export function Lot({
   return (
     <>
       {/* Pe perete, dunga trece pe la mijlocul mașinii mari. */}
-      <div className="v-wall v-wall-fresh mt-5 [--floor:5.2rem] [--paint:52%] md:mt-2 md:[--floor:7.4rem]">
+      <div className="v-wall v-wall-fresh mt-5 [--floor:5.2rem] [--halou:-600%] [--paint:52%] md:mt-2 md:[--floor:7.4rem]">
         <ul className={`v-side relative z-10 grid items-end gap-x-3 md:gap-x-10 ${ROWS[front.length - 1]}`}>
           {front.map(car)}
         </ul>

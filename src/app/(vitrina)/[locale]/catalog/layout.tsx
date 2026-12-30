@@ -154,7 +154,7 @@ export default async function VitrinaLayout({
       <footer className="overflow-hidden">
         <Closing
           home={
-            <div className="v-blue v-road v-painted">
+            <div className="v-blue v-road v-painted in-[:has([data-capat])]:hidden">
               <div className="v-side relative z-10 pt-12 md:pt-20">
                 <p className="v-display v-h2">{copy.footer.question}</p>
                 <p className="mb-6 mt-3 text-lg md:mb-9 md:mt-4 md:text-2xl">{copy.footer.answer}</p>

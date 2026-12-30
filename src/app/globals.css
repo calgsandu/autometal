@@ -1731,7 +1731,7 @@ details > summary svg {
   }
 }
 
-/* Căutarea: ce scrii e titlul paginii, mare, cu aceeași linie albastră dedesubt. */
+/* Căutarea: ce scrii stă pe perete, mare, ca un titlu. */
 .vitrina .v-query {
   width: 100%;
   min-width: 0;
@@ -1751,7 +1751,7 @@ details > summary svg {
 
 .v-query::placeholder {
   font-weight: 500;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(255 255 255 / 0.85);
   opacity: 1;
 }
 

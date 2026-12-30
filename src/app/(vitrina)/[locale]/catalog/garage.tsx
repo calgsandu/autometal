@@ -419,7 +419,8 @@ export function Garage({
         ))}
       </ul>
 
-      <div className="v-side flex min-h-[4.5rem] items-center justify-between gap-5 pt-2 [grid-area:info] xl:contents">
+      {/* Pe pagina unui model urmează chiar lista pieselor, cu filtrele ei. */}
+      <div className={`v-side flex min-h-[4.5rem] items-center justify-between gap-5 pt-2 [grid-area:info] xl:contents ${ownHeading ? "max-lg:mb-4" : ""}`}>
         <p
           aria-live="polite"
           className="relative z-10 min-w-0 leading-snug xl:-mt-(--bench) xl:self-center xl:pl-(--side) xl:pr-6 xl:[grid-area:text]"
