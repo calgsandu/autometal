@@ -107,7 +107,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
         </label>
       </Form>
 
-      <section id="categorii" className="scroll-mt-20 overflow-clip pt-6 md:pt-16">
+      <section id="categorii" className="scroll-mt-20 overflow-clip pb-14 pt-6 md:pb-28 md:pt-16">
         <div className="v-side flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <h2 className="v-display v-h2">{copy.home.bodyTitle}</h2>
           <span className="max-md:hidden">
@@ -120,7 +120,7 @@ export default async function CatalogPage({ params }: { params: Promise<{ locale
         <Strip
           locale={locale}
           label={copy.nav.categories}
-          className="mb-14 mt-4 md:mb-28 md:mt-8"
+          className="mt-4 md:mt-8"
           listClassName="gap-x-7 px-(--side) md:gap-x-10 lg:justify-between"
         >
           {otherTypes.map((type) => (
