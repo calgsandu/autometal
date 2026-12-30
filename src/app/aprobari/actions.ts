@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { actionErrorMessage } from "@/lib/action-error";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import {
   approvePendingOperation,
@@ -12,7 +13,7 @@ export type ApprovalActionState = { ok: boolean; message: string };
 function toState(error: unknown): ApprovalActionState {
   return {
     ok: false,
-    message: error instanceof Error ? error.message : "A apărut o eroare.",
+    message: actionErrorMessage(error, "A apărut o eroare."),
   };
 }
 

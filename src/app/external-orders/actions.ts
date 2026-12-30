@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { logAudit, logAuditRequired, type AuditActor } from "@/lib/audit";
@@ -407,8 +408,5 @@ function readString(formData: FormData, key: string) {
 }
 
 function toActionError(error: unknown): ExternalOrderActionState {
-  if (error instanceof Error) {
-    return { ok: false, message: error.message };
-  }
-  return { ok: false, message: "Comanda nu a putut fi salvată." };
+  return { ok: false, message: actionErrorMessage(error, "Comanda nu a putut fi salvată.") };
 }

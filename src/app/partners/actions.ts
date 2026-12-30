@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { parsePartnerForm } from "@/lib/partners/validate";
 import { logAudit } from "@/lib/audit";
@@ -337,8 +338,5 @@ function toActionError(error: unknown): PartnerActionState {
   if (isDuplicateKeyError(error)) {
     return { ok: true, message: "Încasarea era deja înregistrată." };
   }
-  if (error instanceof Error) {
-    return { ok: false, message: error.message };
-  }
-  return INITIAL_ERROR;
+  return { ok: false, message: actionErrorMessage(error, INITIAL_ERROR.message) };
 }

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { PHOTOS_TAG, removePhoto, savePhoto } from "@/lib/vitrina/photos";
 import { revalidateVitrina } from "@/lib/vitrina/revalidate";
@@ -160,6 +161,10 @@ export async function updateProductAction(
     const type = await findOrCreateType(input.typeId, input.newTypeName);
 
     await prisma.$transaction(async (tx) => {
+      // Stocul din formular se scrie peste cel din bază: o vânzare care intră în
+      // același moment așteaptă, altfel ar dispărea.
+      await tx.$queryRaw`
+        SELECT id FROM "WarehouseStock" WHERE "productId" = ${productId} ORDER BY id FOR UPDATE`;
       const before = await tx.product.findUnique({
         where: { id: productId },
         include: { warehouseStocks: { include: { warehouse: { select: { name: true } } } } },
@@ -768,9 +773,5 @@ function normalizeCatalogName(value: string) {
 }
 
 function toActionError(error: unknown): CatalogActionState {
-  if (error instanceof Error && error.message) {
-    return { ok: false, message: error.message };
-  }
-
-  return INITIAL_ERROR;
+  return { ok: false, message: actionErrorMessage(error, INITIAL_ERROR.message) };
 }

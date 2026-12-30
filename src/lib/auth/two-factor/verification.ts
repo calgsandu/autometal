@@ -3,10 +3,9 @@ import { readTwoFactorConfig } from "./config";
 import { decryptTotpSecret } from "./crypto";
 import { InvalidTotpCodeError } from "./enrollment";
 import {
-  assertTwoFactorAttemptAllowed,
   buildRateLimitKeys,
-  clearUserSessionRateLimit,
-  recordTwoFactorFailure,
+  consumeAttempt,
+  refundAttempt,
 } from "./rate-limit";
 import { issueSessionProof, issueTrustedDevice } from "./session";
 import { matchTotpStep } from "./totp";
@@ -49,7 +48,7 @@ export async function verifyActiveTotp(input: {
     input.ip,
     config.rateLimitPepper,
   );
-  await assertTwoFactorAttemptAllowed(rateLimitKeys, now);
+  await consumeAttempt(rateLimitKeys, now);
 
   const credential = await prisma.twoFactorCredential.findFirst({
     where: {
@@ -63,7 +62,6 @@ export async function verifyActiveTotp(input: {
   const secret = decryptTotpSecret(credential.encryptedSecret, config.encryptionKey);
   const step = matchTotpStep(secret, currentUser.username, input.code, now.getTime());
   if (step === null || !canConsumeTotpStep(credential.lastAcceptedStep, step)) {
-    await recordTwoFactorFailure(rateLimitKeys, now);
     throw new InvalidTotpCodeError();
   }
 
@@ -82,7 +80,6 @@ export async function verifyActiveTotp(input: {
     }),
   );
   if (consumed.count !== 1) {
-    await recordTwoFactorFailure(rateLimitKeys, now);
     throw new InvalidTotpCodeError();
   }
 
@@ -100,8 +97,7 @@ export async function verifyActiveTotp(input: {
         now,
       })
     : null;
-  const userSessionKey = rateLimitKeys.find(({ scope }) => scope === "USER_SESSION");
-  if (userSessionKey) await clearUserSessionRateLimit(userSessionKey);
+  await refundAttempt(rateLimitKeys);
 
   return {
     proofToken: proof.rawToken,

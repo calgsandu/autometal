@@ -8,11 +8,9 @@ import { smallButtonCls } from "@/app/crm/_components/ui";
 
 /** „Restaurează" pe intrările de ștergere din jurnal — recreează documentul. */
 export function RestoreButton({ auditId, title }: { auditId: string; title: string }) {
-  const formAction = rowAction(restoreDocumentAction);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(restoreDocumentAction)}
       className="grid justify-items-end gap-1"
       onSubmit={(e) => {
         if (!window.confirm(`Restaurezi documentul șters (${title})? Stocul va fi re-aplicat.`)) {

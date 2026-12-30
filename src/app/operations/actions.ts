@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import type { RestockTaskStatus } from "@/generated/prisma/enums";
 import { logAuditRequired } from "@/lib/audit";
@@ -92,6 +93,7 @@ export async function createReceiptAction(
     }
 
     await prisma.$transaction(async (tx) => {
+      await assertActiveWarehouse(tx, warehouseId);
       const partner = selectedPartnerId
         ? await tx.partner.findUnique({
             where: { id: selectedPartnerId },
@@ -189,6 +191,8 @@ export async function createTransferAction(
     let restockDelivered = 0;
 
     await prisma.$transaction(async (tx) => {
+      // Doar destinația: dintr-un depozit dezactivat marfa trebuie să poată pleca.
+      await assertActiveWarehouse(tx, destinationWarehouseId);
       for (const line of lines) {
         const sourceStock = await ensureWarehouseStockRow(
           tx,
@@ -796,6 +800,11 @@ async function requireSalesWrite() {
   return appUser;
 }
 
+async function assertActiveWarehouse(tx: TransactionClient, id: string) {
+  const warehouse = await tx.warehouse.findFirst({ where: { id, active: true }, select: { id: true } });
+  if (!warehouse) throw new Error("Locația aleasă nu există sau este dezactivată.");
+}
+
 type StockDocumentKind = "RECEIPT" | "ADJUSTMENT" | "SALE" | "RETURN";
 
 async function updateWarehouseStock(
@@ -865,11 +874,7 @@ function toActionError(error: unknown): OperationActionState {
   if (isDuplicateKeyError(error)) {
     return { ok: true, message: "Documentul era deja salvat." };
   }
-  if (error instanceof Error) {
-    return { ok: false, message: error.message };
-  }
-
-  return initialError;
+  return { ok: false, message: actionErrorMessage(error, initialError.message) };
 }
 
 type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];

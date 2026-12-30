@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildLoginRateLimitKeys,
   buildRateLimitKeys,
   IP_POLICY,
   nextFailureState,
   rateLimitDecision,
   trustedClientIp,
+  USER_POLICY,
   USER_SESSION_POLICY,
 } from "@/lib/auth/two-factor/rate-limit";
 
@@ -49,11 +51,33 @@ test("builds domain-separated user-session and optional IP keys", () => {
   const withoutIp = buildRateLimitKeys("user_1", "session_1", null, pepper);
   const withIp = buildRateLimitKeys("user_1", "session_1", "203.0.113.8", pepper);
 
-  assert.equal(withoutIp.length, 1);
+  assert.equal(withoutIp.length, 2);
   assert.equal(withoutIp[0]?.scope, "USER_SESSION");
-  assert.equal(withIp.length, 2);
-  assert.equal(withIp[1]?.scope, "IP");
-  assert.notEqual(withIp[0]?.keyHash, withIp[1]?.keyHash);
+  assert.equal(withIp.length, 3);
+  assert.equal(withIp[2]?.scope, "IP");
+  assert.equal(new Set(withIp.map((key) => key.keyHash)).size, 3);
+});
+
+test("a new session does not reset the per-account TOTP limit", () => {
+  const pepper = Buffer.alloc(32, 5);
+  const first = buildRateLimitKeys("user_1", "session_1", null, pepper);
+  const second = buildRateLimitKeys("user_1", "session_2", null, pepper);
+
+  assert.notEqual(first[0]?.keyHash, second[0]?.keyHash);
+  assert.equal(first[1]?.keyHash, second[1]?.keyHash);
+  assert.equal(first[1]?.policy, USER_POLICY);
+});
+
+test("password attempts are limited per username and IP, never per username alone", () => {
+  const pepper = Buffer.alloc(32, 5);
+  const [own, ip] = buildLoginRateLimitKeys("ion", "203.0.113.8", pepper);
+  const [stranger, strangerIp] = buildLoginRateLimitKeys("ion", "203.0.113.9", pepper);
+  const [colleague, sameIp] = buildLoginRateLimitKeys("ana", "203.0.113.8", pepper);
+
+  assert.notEqual(own.keyHash, stranger.keyHash);
+  assert.notEqual(own.keyHash, colleague.keyHash);
+  assert.notEqual(ip.keyHash, strangerIp.keyHash);
+  assert.equal(ip.keyHash, sameIp.keyHash);
 });
 
 test("trusts forwarded IP headers only in their approved environments", () => {

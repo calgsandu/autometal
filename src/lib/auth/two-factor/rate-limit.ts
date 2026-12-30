@@ -19,6 +19,8 @@ export type RateLimitState = {
 export type RateLimitKey = {
   scope: TwoFactorRateLimitScope;
   keyHash: string;
+  /** Implicit, limita scope-ului. */
+  policy?: RateLimitPolicy;
 };
 
 export const USER_SESSION_POLICY = {
@@ -31,6 +33,16 @@ export const IP_POLICY = {
   maximum: 25,
   windowMs: 10 * 60_000,
   blockMs: 15 * 60_000,
+} as const;
+
+/**
+ * Pe cont, indiferent de sesiune și de IP. Fără ea, cine are parola deschide o
+ * sesiune nouă după fiecare 5 coduri greșite și încearcă la nesfârșit.
+ */
+export const USER_POLICY = {
+  maximum: 20,
+  windowMs: 24 * 60 * 60_000,
+  blockMs: 60 * 60_000,
 } as const;
 
 export class TwoFactorLockedError extends Error {
@@ -83,6 +95,11 @@ export function buildRateLimitKeys(
         `rate:user-session:${userId}:${hashNeonSessionId(sessionId)}`,
       ),
     },
+    {
+      scope: "USER_SESSION",
+      keyHash: hashToken(`rate:user:${userId}`),
+      policy: USER_POLICY,
+    },
   ];
   if (ip) {
     keys.push({ scope: "IP", keyHash: hashRateLimitIp(ip, pepper) });
@@ -90,8 +107,20 @@ export function buildRateLimitKeys(
   return keys;
 }
 
-function policyFor(scope: TwoFactorRateLimitScope) {
-  return scope === "IP" ? IP_POLICY : USER_SESSION_POLICY;
+/** Parola: pe utilizator + IP (ca un străin să nu poată bloca contul altcuiva) și pe IP. */
+export function buildLoginRateLimitKeys(username: string, ip: string | null, pepper: Buffer) {
+  const client = ip ?? "unknown";
+  return [
+    {
+      scope: "USER_SESSION",
+      keyHash: hashRateLimitIp(`login:${username}:${client}`, pepper),
+    },
+    { scope: "IP", keyHash: hashRateLimitIp(`login:${client}`, pepper) },
+  ] satisfies RateLimitKey[];
+}
+
+function policyFor(key: RateLimitKey) {
+  return key.policy ?? (key.scope === "IP" ? IP_POLICY : USER_SESSION_POLICY);
 }
 
 function latestDate(dates: Array<Date | null>) {
@@ -99,23 +128,6 @@ function latestDate(dates: Array<Date | null>) {
     if (!date) return latest;
     return !latest || date > latest ? date : latest;
   }, null);
-}
-
-export async function assertTwoFactorAttemptAllowed(
-  keys: RateLimitKey[],
-  now = new Date(),
-) {
-  if (keys.length === 0) return;
-  const states = await prisma.twoFactorRateLimit.findMany({
-    where: {
-      OR: keys.map((key) => ({ scope: key.scope, keyHash: key.keyHash })),
-    },
-    select: { failures: true, windowStarted: true, blockedUntil: true },
-  });
-  const blockedUntil = latestDate(
-    states.map((state) => rateLimitDecision(state, now).retryAt),
-  );
-  if (blockedUntil) throw new TwoFactorLockedError(blockedUntil);
 }
 
 function isSerializableConflict(error: unknown) {
@@ -132,50 +144,73 @@ async function withSerializableRetry<T>(operation: () => Promise<T>) {
   }
 }
 
-export async function recordTwoFactorFailure(
-  keys: RateLimitKey[],
-  now = new Date(),
-) {
-  if (keys.length === 0) return null;
-  return withSerializableRetry(() =>
+/**
+ * Consumă o încercare ÎNAINTE de verificarea codului, într-o singură tranzacție.
+ * Cu „verifică limita, apoi notează eșecul", o rafală de cereri paralele trecea
+ * toată prin verificare până apuca primul eșec să fie scris.
+ */
+export async function consumeAttempt(keys: RateLimitKey[], now = new Date()) {
+  if (keys.length === 0) return;
+  const retryAt = await withSerializableRetry(() =>
     prisma.$transaction(
       async (tx) => {
-        const blockedUntil: Array<Date | null> = [];
+        const states = await tx.twoFactorRateLimit.findMany({
+          where: { OR: keys.map(({ scope, keyHash }) => ({ scope, keyHash })) },
+          select: {
+            scope: true,
+            keyHash: true,
+            failures: true,
+            windowStarted: true,
+            blockedUntil: true,
+          },
+        });
+        const blocked = latestDate(
+          states.map((state) => rateLimitDecision(state, now).retryAt),
+        );
+        if (blocked) return blocked;
+
         for (const key of keys) {
-          const current = await tx.twoFactorRateLimit.findUnique({
-            where: { scope_keyHash: { scope: key.scope, keyHash: key.keyHash } },
-            select: { failures: true, windowStarted: true, blockedUntil: true },
-          });
-          const next = nextFailureState(current, now, policyFor(key.scope));
+          const { scope, keyHash } = key;
+          const current = states.find(
+            (state) => state.scope === scope && state.keyHash === keyHash,
+          );
+          const next = nextFailureState(current ?? null, now, policyFor(key));
           await tx.twoFactorRateLimit.upsert({
-            where: { scope_keyHash: { scope: key.scope, keyHash: key.keyHash } },
-            create: {
-              scope: key.scope,
-              keyHash: key.keyHash,
-              failures: next.failures,
-              windowStarted: next.windowStarted,
-              blockedUntil: next.blockedUntil,
-            },
-            update: {
-              failures: next.failures,
-              windowStarted: next.windowStarted,
-              blockedUntil: next.blockedUntil,
-            },
+            where: { scope_keyHash: { scope, keyHash } },
+            create: { scope, keyHash, ...next },
+            update: next,
           });
-          blockedUntil.push(next.blockedUntil);
         }
-        return latestDate(blockedUntil);
+        return null;
       },
       { isolationLevel: "Serializable" },
     ),
   );
+  if (retryAt) throw new TwoFactorLockedError(retryAt);
 }
 
-export async function clearUserSessionRateLimit(key: RateLimitKey) {
-  if (key.scope !== "USER_SESSION") return;
-  await prisma.twoFactorRateLimit.deleteMany({
-    where: { scope: key.scope, keyHash: key.keyHash },
-  });
+/**
+ * Codul a fost bun: prima cheie (sesiunea, respectiv utilizatorul) pornește de la
+ * zero, iar celelalte primesc înapoi doar încercarea asta. Șterse cu totul, un
+ * cont valid ar reseta la nesfârșit limita de IP pentru ghicit alte conturi.
+ */
+export async function refundAttempt([own, ...shared]: RateLimitKey[]) {
+  if (!own) return;
+  await prisma.$transaction([
+    prisma.twoFactorRateLimit.deleteMany({
+      where: { scope: own.scope, keyHash: own.keyHash },
+    }),
+    ...shared.map((key) =>
+      prisma.twoFactorRateLimit.updateMany({
+        where: {
+          scope: key.scope,
+          keyHash: key.keyHash,
+          failures: { gt: 0, lte: policyFor(key).maximum },
+        },
+        data: { failures: { decrement: 1 }, blockedUntil: null },
+      }),
+    ),
+  ]);
 }
 
 export async function cleanupExpiredRateLimits(now = new Date()) {
