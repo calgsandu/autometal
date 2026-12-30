@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { catalogCopy, catalogHref } from "@/lib/vitrina/i18n";
-import { Lost, lostPrimary, lostSecondary } from "./lost";
+import { Lost } from "./lost";
 
 /**
  * Eroarea vitrinei are pagina ei, altfel vizitatorul cădea pe boundary-ul
@@ -35,10 +35,10 @@ export default function CatalogError({
       detail={error.digest ? `${copy.error.code}: ${error.digest}` : null}
       actions={
         <>
-          <button className={lostPrimary} type="button" onClick={reset}>
+          <button className="v-button v-press md:text-lg" type="button" onClick={reset}>
             {copy.error.retry}
           </button>
-          <Link href={catalogHref(locale)} className={lostSecondary}>
+          <Link href={catalogHref(locale)} className="v-button v-button-quiet v-press md:text-lg">
             {copy.notFound.home}
           </Link>
         </>
