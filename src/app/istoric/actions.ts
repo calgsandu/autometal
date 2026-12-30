@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canReviewOperations, canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { logAuditRequired } from "@/lib/audit";
 import { getAuditEntryDetails } from "@/lib/audit/queries";
@@ -12,6 +13,13 @@ import {
   aggregateRestockRequests,
   reconcileSaleRestockTasks,
 } from "@/lib/operations/restock";
+import {
+  applyWarehouseStockDeltas,
+  ensureWarehouseStockRows,
+  nextStockDocumentNumber,
+  sumDeltasByProduct,
+  syncProductAggregateStocks,
+} from "@/lib/operations/stock-mutations";
 import type { SalePaymentMethod, StockDocumentType } from "@/generated/prisma/enums";
 
 export type RestoreActionState = { ok: boolean; message: string };
@@ -270,19 +278,12 @@ export async function restoreDocumentAction(
       }
 
       // Numărul original dacă e liber, altfel următorul liber.
+      const nextNumber = await nextStockDocumentNumber(tx, type);
       const numberTaken = await tx.stockDocument.findUnique({
         where: { type_number: { type, number: snapshot.number } },
         select: { id: true },
       });
-      let number = snapshot.number;
-      if (numberTaken) {
-        const last = await tx.stockDocument.findFirst({
-          where: { type },
-          orderBy: { number: "desc" },
-          select: { number: true },
-        });
-        number = (last?.number ?? 0) + 1;
-      }
+      const number = numberTaken ? nextNumber : snapshot.number;
 
       const usesSalePrice = type === "SALE" || type === "RETURN";
       const restoredPaymentMethod =
@@ -348,31 +349,15 @@ export async function restoreDocumentAction(
       }
 
       // Re-aplică efectul de stoc (SALE scade, restul adună cantitatea semnată).
-      for (const line of catalogLines) {
-        const effect = type === "SALE" ? -line.quantity : line.quantity;
-        const stock = await tx.warehouseStock.upsert({
-          where: {
-            productId_warehouseId: { productId: line.productId, warehouseId: warehouse.id },
-          },
-          create: { productId: line.productId, warehouseId: warehouse.id, quantity: 0 },
-          update: {},
-        });
-        const next = stock.quantity + effect;
-        if (next < 0) {
-          throw new Error(
-            `Stoc insuficient pentru a restaura vânzarea (produsul ${line.product ?? line.productId}).`,
-          );
-        }
-        await tx.warehouseStock.update({ where: { id: stock.id }, data: { quantity: next } });
-        const stocks = await tx.warehouseStock.findMany({
-          where: { productId: line.productId },
-          select: { quantity: true },
-        });
-        await tx.product.update({
-          where: { id: line.productId },
-          data: { stock: stocks.reduce((sum, s) => sum + s.quantity, 0) },
-        });
-      }
+      const deltas = sumDeltasByProduct(
+        catalogLines.map((line) => ({
+          productId: line.productId,
+          quantity: type === "SALE" ? -line.quantity : line.quantity,
+        })),
+      );
+      await ensureWarehouseStockRows(tx, productIds, warehouse.id);
+      await applyWarehouseStockDeltas(tx, warehouse.id, deltas);
+      await syncProductAggregateStocks(tx, productIds);
 
       // Marchează intrarea ca restaurată (anti dublă-restaurare).
       await tx.auditLog.update({
@@ -394,10 +379,7 @@ export async function restoreDocumentAction(
     revalidatePath("/crm", "layout");
     return { ok: true, message: `Document restaurat cu numărul #${restoredNumber}.` };
   } catch (error) {
-    if (error instanceof Error && error.message) {
-      return { ok: false, message: error.message };
-    }
-    return { ok: false, message: "Restaurarea a eșuat." };
+    return { ok: false, message: actionErrorMessage(error, "Restaurarea a eșuat.") };
   }
 }
 

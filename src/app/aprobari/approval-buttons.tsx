@@ -1,26 +1,17 @@
 "use client";
 
 import { Check, X, type LucideIcon } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   approvePendingOperationAction,
   rejectPendingOperationAction,
-  type ApprovalActionState,
 } from "@/app/aprobari/actions";
-import { ActionFeedback } from "@/app/components/action-feedback";
-import { useActionToast } from "@/app/components/action-toast";
-
-const initial: ApprovalActionState = { ok: false, message: "" };
+import { rowAction } from "@/app/components/action-toast";
 
 export function ApproveButton({ operationId }: { operationId: string }) {
-  const [state, formAction] = useActionState(
-    approvePendingOperationAction,
-    initial,
-  );
-
   return (
-    <form action={formAction} className="grid justify-items-end gap-1.5">
+    <form action={rowAction(approvePendingOperationAction)} className="grid justify-items-end gap-1.5">
       <input type="hidden" name="operationId" value={operationId} />
       <PendingAwareButton
         icon={Check}
@@ -28,23 +19,14 @@ export function ApproveButton({ operationId }: { operationId: string }) {
         pendingLabel="Se aplică…"
         className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-green-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-green) hover:bg-(--c-green-soft) disabled:cursor-wait disabled:opacity-60"
       />
-      <ActionFeedback state={state} />
     </form>
   );
 }
 
 export function RejectButton({ operationId }: { operationId: string }) {
-  const [state, formAction] = useActionState(
-    rejectPendingOperationAction,
-    initial,
-  );
-  // Hook, nu componentă randată: formularul apare abia DUPĂ ce sosește un
-  // mesaj, deci un <ActionFeedback> dinăuntru s-ar monta prea târziu ca să
-  // mai apuce să scoată notificarea.
-  useActionToast(state);
   const [open, setOpen] = useState(false);
 
-  if (!open && !state.message) {
+  if (!open) {
     return (
       <button
         type="button"
@@ -58,7 +40,7 @@ export function RejectButton({ operationId }: { operationId: string }) {
   }
 
   return (
-    <form action={formAction} className="grid w-64 gap-1.5 text-left">
+    <form action={rowAction(rejectPendingOperationAction)} className="grid w-64 gap-1.5 text-left">
       <input type="hidden" name="operationId" value={operationId} />
       <label className="grid gap-1 text-xs font-semibold text-(--c-muted)">
         Motivul respingerii

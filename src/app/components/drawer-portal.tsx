@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /** Câte panouri cer în acest moment pagina blocată. */
@@ -34,6 +34,8 @@ export function lockBodyScroll(body: { style: { overflow: string } }) {
   };
 }
 
+const neverChanges = () => () => {};
+
 export function DrawerPortal({
   children,
   /** false = panoul e montat dar ascuns (ciornă păstrată): pagina rămâne scrolabilă. */
@@ -47,5 +49,8 @@ export function DrawerPortal({
     return lockBodyScroll(document.body);
   }, [locked]);
 
-  return createPortal(children, document.body);
+  // Un panou deschis din adresă (`?client=…`) se randează și pe server, unde nu
+  // există `document`: eroarea dărâma tot conținutul paginii. Aici apare abia în browser.
+  const inBrowser = useSyncExternalStore(neverChanges, () => true, () => false);
+  return inBrowser ? createPortal(children, document.body) : null;
 }

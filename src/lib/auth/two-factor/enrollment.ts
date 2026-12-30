@@ -12,10 +12,9 @@ import {
 } from "./crypto";
 import { consumeEnrollmentGrant } from "./enrollment-grant";
 import {
-  assertTwoFactorAttemptAllowed,
   buildRateLimitKeys,
-  clearUserSessionRateLimit,
-  recordTwoFactorFailure,
+  consumeAttempt,
+  refundAttempt,
 } from "./rate-limit";
 import { issueSessionProof, issueTrustedDevice } from "./session";
 import { createTotpEnrollment, createTotpUri, matchTotpStep } from "./totp";
@@ -218,64 +217,54 @@ export async function startPendingEnrollmentWithActivationCode(input: {
     input.ip,
     config.rateLimitPepper,
   );
-  await assertTwoFactorAttemptAllowed(rateLimitKeys, now);
+  await consumeAttempt(rateLimitKeys, now);
 
   let normalizedCode: string;
   try {
     normalizedCode = normalizeEnrollmentActivationCode(input.activationCode);
   } catch {
-    await recordTwoFactorFailure(rateLimitKeys, now);
     throw new InvalidEnrollmentActivationCodeError();
   }
 
-  let enrollment: TotpEnrollmentView;
-  try {
-    enrollment = await prisma.$transaction(async (tx) => {
-      const consumed = await consumeEnrollmentGrant(tx, {
-        appUserId: currentUser.id,
-        tokenHash: hashEnrollmentActivationCode(normalizedCode),
-        now,
-      });
-      if (!consumed) throw new InvalidEnrollmentActivationCodeError();
-
-      const generated = createTotpEnrollment(username);
-      const expiresAt = new Date(now.getTime() + SETUP_LIFETIME_MS);
-      await tx.twoFactorCredential.deleteMany({
-        where: { appUserId: currentUser.id, status: "PENDING" },
-      });
-      const created = await tx.twoFactorCredential.create({
-        data: {
-          appUserId: currentUser.id,
-          status: "PENDING",
-          encryptedSecret: encryptTotpSecret(generated.secret, config.encryptionKey),
-          setupExpiresAt: expiresAt,
-          enrollmentAuthSessionHash: hashNeonSessionId(input.primary.sessionId),
-        },
-        select: { id: true },
-      });
-      await logAuditRequired(tx, currentUser, {
-        action: "UPDATE",
-        entity: "TwoFactorCredential",
-        entityId: created.id,
-        summary: `Codul de activare 2FA pentru ${username} a fost consumat`,
-        details: { event: "TWO_FACTOR_ENROLLMENT_GRANT_CONSUMED" },
-      });
-      return {
-        credentialId: created.id,
-        secret: generated.secret,
-        uri: generated.uri,
-        expiresAt,
-      };
+  const enrollment: TotpEnrollmentView = await prisma.$transaction(async (tx) => {
+    const consumed = await consumeEnrollmentGrant(tx, {
+      appUserId: currentUser.id,
+      tokenHash: hashEnrollmentActivationCode(normalizedCode),
+      now,
     });
-  } catch (error) {
-    if (error instanceof InvalidEnrollmentActivationCodeError) {
-      await recordTwoFactorFailure(rateLimitKeys, now);
-    }
-    throw error;
-  }
+    if (!consumed) throw new InvalidEnrollmentActivationCodeError();
 
-  const userSessionKey = rateLimitKeys.find(({ scope }) => scope === "USER_SESSION");
-  if (userSessionKey) await clearUserSessionRateLimit(userSessionKey);
+    const generated = createTotpEnrollment(username);
+    const expiresAt = new Date(now.getTime() + SETUP_LIFETIME_MS);
+    await tx.twoFactorCredential.deleteMany({
+      where: { appUserId: currentUser.id, status: "PENDING" },
+    });
+    const created = await tx.twoFactorCredential.create({
+      data: {
+        appUserId: currentUser.id,
+        status: "PENDING",
+        encryptedSecret: encryptTotpSecret(generated.secret, config.encryptionKey),
+        setupExpiresAt: expiresAt,
+        enrollmentAuthSessionHash: hashNeonSessionId(input.primary.sessionId),
+      },
+      select: { id: true },
+    });
+    await logAuditRequired(tx, currentUser, {
+      action: "UPDATE",
+      entity: "TwoFactorCredential",
+      entityId: created.id,
+      summary: `Codul de activare 2FA pentru ${username} a fost consumat`,
+      details: { event: "TWO_FACTOR_ENROLLMENT_GRANT_CONSUMED" },
+    });
+    return {
+      credentialId: created.id,
+      secret: generated.secret,
+      uri: generated.uri,
+      expiresAt,
+    };
+  });
+
+  await refundAttempt(rateLimitKeys);
   return enrollment;
 }
 
@@ -370,7 +359,7 @@ export async function confirmPendingEnrollment(input: {
     input.ip,
     config.rateLimitPepper,
   );
-  await assertTwoFactorAttemptAllowed(rateLimitKeys, now);
+  await consumeAttempt(rateLimitKeys, now);
   const authSessionHash = hashNeonSessionId(input.primary.sessionId);
 
   const credential = await prisma.twoFactorCredential.findFirst({
@@ -390,7 +379,6 @@ export async function confirmPendingEnrollment(input: {
   const secret = decryptTotpSecret(credential.encryptedSecret, config.encryptionKey);
   const step = matchTotpStep(secret, currentUser.username, input.code, now.getTime());
   if (step === null) {
-    await recordTwoFactorFailure(rateLimitKeys, now);
     throw new InvalidTotpCodeError();
   }
 
@@ -452,8 +440,7 @@ export async function confirmPendingEnrollment(input: {
         now,
       })
     : null;
-  const userSessionKey = rateLimitKeys.find(({ scope }) => scope === "USER_SESSION");
-  if (userSessionKey) await clearUserSessionRateLimit(userSessionKey);
+  await refundAttempt(rateLimitKeys);
 
   return {
     proofToken: proof.rawToken,

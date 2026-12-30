@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +8,13 @@ import { normalizeUsername } from "@/lib/auth/username";
 import { performLogout } from "@/app/auth/logout";
 import { readTwoFactorConfig } from "@/lib/auth/two-factor/config";
 import { hashToken } from "@/lib/auth/two-factor/crypto";
+import {
+  buildLoginRateLimitKeys,
+  consumeAttempt,
+  refundAttempt,
+  trustedClientIp,
+  TwoFactorLockedError,
+} from "@/lib/auth/two-factor/rate-limit";
 import { getAuthAccessState } from "@/lib/auth/two-factor/access-state";
 import {
   getUsernameValidationMessage,
@@ -29,6 +36,13 @@ export async function authenticateWithUsername(
   }
 
   try {
+    const rateLimitKeys = buildLoginRateLimitKeys(
+      username,
+      trustedClientIp(await headers()),
+      readTwoFactorConfig().rateLimitPepper,
+    );
+    await consumeAttempt(rateLimitKeys);
+
     const appUser = await prisma.appUser.findUnique({ where: { username } });
     if (!appUser?.active || !appUser.email) {
       return { error: INVALID_CREDENTIALS };
@@ -42,8 +56,11 @@ export async function authenticateWithUsername(
     if (result?.error) {
       return { error: INVALID_CREDENTIALS };
     }
-  } catch {
-    return { error: INVALID_CREDENTIALS };
+    await refundAttempt(rateLimitKeys);
+  } catch (error) {
+    if (error instanceof TwoFactorLockedError) return { error: error.message };
+    console.error("[auth] autentificarea a eșuat", error);
+    return { error: "Autentificarea nu a putut fi făcută acum. Încearcă din nou." };
   }
 
   redirect("/auth/2fa/continue");

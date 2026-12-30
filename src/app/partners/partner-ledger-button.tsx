@@ -1,16 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ActionFeedback } from "@/app/components/action-feedback";
+import { rowAction } from "@/app/components/action-toast";
 import { OperationDrawer } from "@/app/components/operation-drawer";
-import {
-  deletePartnerPaymentAction,
-  type PartnerActionState,
-} from "@/app/partners/actions";
+import { deletePartnerPaymentAction } from "@/app/partners/actions";
 import type { PartnerLedgerEntry } from "@/lib/partners/debt";
 
-const initialState: PartnerActionState = { ok: false, message: "" };
 const money = new Intl.NumberFormat("ro-MD", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -142,16 +138,9 @@ export function PartnerLedgerButton({
 }
 
 function DeletePayment({ id, onDeleted }: { id: string; onDeleted: () => void }) {
-  const [state, formAction] = useActionState(deletePartnerPaymentAction, initialState);
-
-  useEffect(() => {
-    if (state.ok) onDeleted();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doar la trecerea în „șters"
-  }, [state]);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(deletePartnerPaymentAction, onDeleted)}
       className="basis-full"
       onSubmit={(event) => {
         if (!window.confirm("Ștergi încasarea? Soldul partenerului se recalculează.")) {
@@ -161,7 +150,6 @@ function DeletePayment({ id, onDeleted }: { id: string; onDeleted: () => void })
     >
       <input name="paymentId" type="hidden" value={id} />
       <DeleteButton />
-      <ActionFeedback state={state} />
     </form>
   );
 }

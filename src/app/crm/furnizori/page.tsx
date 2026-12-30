@@ -16,7 +16,7 @@ import { STATUS_LABELS } from "@/lib/external-orders/status";
 import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { telHref } from "../_components/copy-message";
+import { telHref } from "@/lib/phone";
 import { PartnerProfileDrawer } from "../_components/partner-profile-drawer";
 import {
   DailyMetric,

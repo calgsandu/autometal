@@ -1,20 +1,15 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
-import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { restoreDocumentAction, type RestoreActionState } from "@/app/istoric/actions";
-import { ActionFeedback } from "@/app/components/action-feedback";
-
-const initial: RestoreActionState = { ok: false, message: "" };
+import { restoreDocumentAction } from "@/app/istoric/actions";
+import { rowAction } from "@/app/components/action-toast";
 
 /** „Restaurează" pe intrările de ștergere din jurnal — recreează documentul. */
 export function RestoreButton({ auditId, title }: { auditId: string; title: string }) {
-  const [state, formAction] = useActionState(restoreDocumentAction, initial);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(restoreDocumentAction)}
       className="grid justify-items-end gap-1"
       onSubmit={(e) => {
         if (!window.confirm(`Restaurezi documentul șters (${title})? Stocul va fi re-aplicat.`)) {
@@ -24,7 +19,6 @@ export function RestoreButton({ auditId, title }: { auditId: string; title: stri
     >
       <input type="hidden" name="auditId" value={auditId} />
       <SubmitButton />
-      <ActionFeedback state={state} />
     </form>
   );
 }

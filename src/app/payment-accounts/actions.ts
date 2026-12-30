@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { logAudit } from "@/lib/audit";
 import { COMPANY } from "@/lib/company";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { canCreateSales, canWriteCatalog } from "@/lib/roles";
 import {
@@ -76,17 +77,21 @@ export async function createPaymentAccountAction(
           select: { id: true, kind: true, name: true, idno: true, address: true, vatCode: true, phone: true, email: true, iban: true, bankName: true, bankCode: true },
         });
         if (existing) {
-          if (existing.kind === "SUPPLIER") {
-            resolvedPartner = await tx.partner.update({
-              where: { id: existing.id },
-              data: { kind: "BOTH", idno: input.newCustomer.idno, address: input.newCustomer.address },
-            });
-          } else {
-            resolvedPartner = await tx.partner.update({
-              where: { id: existing.id },
-              data: { idno: input.newCustomer.idno, address: input.newCustomer.address },
-            });
+          // Un nume tastat la „client nou" nu are voie să rescrie datele fiscale ale
+          // unui client existent; se completează doar ce lipsește.
+          if (existing.idno && existing.idno !== input.newCustomer.idno) {
+            throw new Error(
+              `Există deja clientul „${existing.name}” cu alt IDNO. Alege-l din listă sau corectează-l în secțiunea Clienți.`,
+            );
           }
+          resolvedPartner = await tx.partner.update({
+            where: { id: existing.id },
+            data: {
+              ...(existing.kind === "SUPPLIER" ? { kind: "BOTH" as const } : {}),
+              idno: input.newCustomer.idno,
+              address: existing.address || input.newCustomer.address,
+            },
+          });
         } else {
           resolvedPartner = await tx.partner.create({
             data: { name: input.newCustomer.name, kind: "CUSTOMER", idno: input.newCustomer.idno, address: input.newCustomer.address },
@@ -287,8 +292,8 @@ export async function updatePaymentAccountAction(
       throw new Error("Data scadenței nu poate fi înaintea datei emiterii.");
     }
 
-    await prisma.paymentAccount.update({
-      where: { id },
+    const updated = await prisma.paymentAccount.updateMany({
+      where: { id, cancelledAt: null, fulfilledAt: null },
       data: {
         dueDate,
         notes: readOptionalString(formData, "notes") || null,
@@ -303,6 +308,9 @@ export async function updatePaymentAccountAction(
         customerBankCode: partner.bankCode,
       },
     });
+    if (updated.count !== 1) {
+      throw new Error("Starea contului s-a schimbat între timp. Reîncarcă pagina.");
+    }
 
     await logAudit(prisma, user, {
       action: "UPDATE",
@@ -424,8 +432,12 @@ export async function resyncPaymentAccountBuyerAction(
       throw new Error("Completează IDNO-ul și adresa clientului în secțiunea Clienți.");
     }
 
-    await prisma.paymentAccount.update({
-      where: { id },
+    const updated = await prisma.paymentAccount.updateMany({
+      where: {
+        id,
+        cancelledAt: null,
+        eFacturaStatus: account.eFacturaStatus,
+      },
       data: {
         customerName: partner.name,
         customerAddress: partner.address,
@@ -441,6 +453,9 @@ export async function resyncPaymentAccountBuyerAction(
           : {}),
       },
     });
+    if (updated.count !== 1) {
+      throw new Error("Starea contului s-a schimbat între timp. Reîncarcă pagina.");
+    }
 
     await logAudit(prisma, user, {
       action: "UPDATE",
@@ -819,7 +834,7 @@ function toActionError(error: unknown): PaymentAccountActionState {
   if (isDuplicateKeyError(error)) {
     return { ok: true, message: "Contul de plată era deja emis." };
   }
-  return error instanceof Error ? { ok: false, message: error.message } : INITIAL_ERROR;
+  return { ok: false, message: actionErrorMessage(error, INITIAL_ERROR.message) };
 }
 
 function publicEFacturaError(error: unknown) {

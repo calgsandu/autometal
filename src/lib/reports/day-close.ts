@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { COMPANY, vatFromGross } from "@/lib/company";
-import { formatDateInputValue } from "@/lib/operations/date-input";
+import { compareCalendarDays, formatDateInputValue } from "@/lib/operations/date-input";
 import type { SalePaymentMethodStatus } from "@/lib/operations/sale-payment-method";
 
 type MethodRow = {
@@ -40,6 +40,15 @@ const timeFormat = new Intl.DateTimeFormat("ro-MD", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+/**
+ * Ora la care s-a făcut documentul. `documentDate` ține doar ziua (formularul o
+ * salvează la amiază), deci toate vânzările arătau aceeași oră; cea adevărată e a
+ * înregistrării. Un document trecut mai târziu, pe altă zi, nu are o oră cunoscută.
+ */
+export function documentTime(documentDate: Date, createdAt: Date) {
+  return compareCalendarDays(documentDate, createdAt) === 0 ? timeFormat.format(createdAt) : "";
+}
 
 function dayBounds(dayParam?: string) {
   const effectiveDay = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "")
@@ -114,6 +123,7 @@ export async function getDayCloseData(dayParam?: string) {
         id: true,
         number: true,
         documentDate: true,
+        createdAt: true,
         totalLei: true,
         totalEuro: true,
         paymentMethod: true,
@@ -128,6 +138,7 @@ export async function getDayCloseData(dayParam?: string) {
         id: string;
         number: number;
         document_date: Date;
+        created_at: Date;
         total_lei: number;
         payment_method: SalePaymentMethodStatus;
         partner_name: string | null;
@@ -137,6 +148,7 @@ export async function getDayCloseData(dayParam?: string) {
       SELECT r.id,
              r.number,
              r."documentDate" AS document_date,
+             r."createdAt" AS created_at,
              COALESCE(r."totalLei", r."totalEuro", 0)::float8 AS total_lei,
              COALESCE(r."paymentMethod", s."paymentMethod", 'CASH'::"SalePaymentMethod") AS payment_method,
              COALESCE(rp.name, sp.name) AS partner_name,
@@ -225,7 +237,7 @@ export async function getDayCloseData(dayParam?: string) {
     sales: sales.map((sale): DayCloseSale => ({
       id: sale.id,
       number: sale.number,
-      time: timeFormat.format(sale.documentDate),
+      time: documentTime(sale.documentDate, sale.createdAt),
       partnerName: sale.partner?.name ?? null,
       totalLei: Number(sale.totalLei ?? sale.totalEuro ?? 0),
       paymentMethod: sale.paymentMethod,
@@ -234,7 +246,7 @@ export async function getDayCloseData(dayParam?: string) {
     returnDocs: returnDocs.map((ret): DayCloseReturn => ({
       id: ret.id,
       number: ret.number,
-      time: timeFormat.format(ret.document_date),
+      time: documentTime(ret.document_date, ret.created_at),
       partnerName: ret.partner_name,
       sourceSaleNumber: ret.source_sale_number,
       totalLei: ret.total_lei,

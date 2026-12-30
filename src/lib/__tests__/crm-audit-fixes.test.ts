@@ -29,9 +29,8 @@ test("compareCalendarDays compares Chisinau calendar dates ignoring wall-clock h
 test("firstOfMonthOffset avoids Date.setMonth day-31 overflow", () => {
   const march31 = new Date("2026-03-31T15:00:00+03:00");
   const feb1 = firstOfMonthOffset(march31, 1);
-  assert.equal(feb1.getFullYear(), 2026);
-  assert.equal(feb1.getMonth(), 1);
-  assert.equal(feb1.getDate(), 1);
+  // În UTC, oricare ar fi fusul serverului: altfel raportul de TVA pierde luna curentă.
+  assert.equal(feb1.toISOString(), "2026-02-01T00:00:00.000Z");
 });
 
 test("CREDIT and TRANSFER sales require an identified customer", () => {

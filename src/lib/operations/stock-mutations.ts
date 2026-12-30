@@ -107,17 +107,7 @@ export async function syncProductAggregateStock(
   tx: Prisma.TransactionClient,
   productId: string,
 ) {
-  const stocks = await tx.warehouseStock.findMany({
-    where: { productId },
-    select: { quantity: true },
-  });
-  await tx.product.update({
-    where: { id: productId },
-    data: {
-      stock: stocks.reduce((sum, stock) => sum + stock.quantity, 0),
-      manuallyEdited: true,
-    },
-  });
+  await syncProductAggregateStocks(tx, [productId]);
 }
 
 /**
@@ -255,6 +245,10 @@ export async function syncProductAggregateStocks(
   const unique = [...new Set(productIds)];
   if (unique.length === 0) return;
 
+  // Produsul se blochează ÎNAINTE de însumare: două operații pe depozite diferite
+  // citeau fiecare suma fără modificarea celeilalte, iar totalul rămânea greșit.
+  await tx.$queryRaw`
+    SELECT id FROM "Product" WHERE id IN (${Prisma.join(unique)}) ORDER BY id FOR UPDATE`;
   await tx.$executeRaw`
     UPDATE "Product" p
     SET stock = COALESCE(s.total, 0), "manuallyEdited" = true, "updatedAt" = now()

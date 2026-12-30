@@ -1,10 +1,9 @@
 "use client";
 
 import { Copy, FileCode2, FileText, Pencil, RefreshCw, RotateCcw, Send } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ActionFeedback } from "@/app/components/action-feedback";
-import { useActionToast } from "@/app/components/action-toast";
+import { rowAction } from "@/app/components/action-toast";
 import { RowMenu } from "@/app/components/row-menu";
 import {
   cancelPaymentAccountAction,
@@ -200,12 +199,9 @@ function ActionForm({
   icon?: React.ReactNode;
   extraFields?: Record<string, string>;
 }) {
-  const [state, formAction] = useActionState(action, initialState);
-  useActionToast(state);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(action)}
       className="grid justify-items-end gap-1"
       onSubmit={(event) => {
         if (confirmText && !window.confirm(confirmText)) event.preventDefault();
@@ -216,7 +212,6 @@ function ActionForm({
         <input key={name} name={name} type="hidden" value={value} />
       ))}
       <ActionButton danger={danger} icon={icon} label={label} primary={primary} />
-      <ActionFeedback state={state} />
     </form>
   );
 }

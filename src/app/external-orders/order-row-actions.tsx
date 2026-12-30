@@ -1,14 +1,14 @@
 "use client";
 
 import { Ban, Inbox, PackageCheck, ShoppingCart, Tag, Truck, type LucideIcon } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   deleteExternalOrderAction,
   setExternalOrderStatusAction,
   type ExternalOrderActionState,
 } from "@/app/external-orders/actions";
-import { ActionFeedback } from "@/app/components/action-feedback";
+import { rowAction } from "@/app/components/action-toast";
 import {
   DrawerField,
   DrawerFooter,
@@ -43,7 +43,6 @@ export function OrderStatusControl({
   status: ExternalOrderStatus;
   canDeliver?: boolean;
 }) {
-  const [state, formAction] = useActionState(setExternalOrderStatusAction, initialState);
   const nextStatuses = NEXT_STATUS[status];
   if (nextStatuses.length === 0) return null;
 
@@ -61,14 +60,13 @@ export function OrderStatusControl({
         )
       ) : null}
       {quickStatuses.length > 0 ? (
-        <form action={formAction} className="grid justify-items-end gap-1">
+        <form action={rowAction(setExternalOrderStatusAction)} className="grid justify-items-end gap-1">
           <input name="orderId" type="hidden" value={orderId} />
           <div className="flex flex-wrap justify-end gap-1.5">
             {quickStatuses.map((next) => (
               <StatusButton key={next} status={next} />
             ))}
           </div>
-          <ActionFeedback state={state} />
         </form>
       ) : null}
     </div>
@@ -167,11 +165,9 @@ export function OrderDeleteButton({
   orderId: string;
   orderNumber: number;
 }) {
-  const [state, formAction] = useActionState(deleteExternalOrderAction, initialState);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(deleteExternalOrderAction)}
       className="grid justify-items-end gap-1"
       onSubmit={(event) => {
         if (!window.confirm(`Ștergi comanda externă #${orderNumber}?`)) {
@@ -181,7 +177,6 @@ export function OrderDeleteButton({
     >
       <input name="orderId" type="hidden" value={orderId} />
       <DeleteIconSubmit />
-      <ActionFeedback state={state} />
     </form>
   );
 }

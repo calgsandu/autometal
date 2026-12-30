@@ -1,12 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { useActionToast } from "@/app/components/action-toast";
+import { rowAction } from "@/app/components/action-toast";
 import type { AppRole } from "@/generated/prisma/enums";
-import { setUserRoleAction, type StaffActionState } from "@/app/staff/actions";
+import { setUserRoleAction } from "@/app/staff/actions";
 
-const initialState: StaffActionState = { ok: false, message: "" };
 const ROLE_OPTIONS: { value: AppRole; label: string }[] = [
   { value: "ADMIN", label: "Administrator" },
   { value: "DIRECTOR", label: "Director" },
@@ -14,10 +12,8 @@ const ROLE_OPTIONS: { value: AppRole; label: string }[] = [
 ];
 
 export function RoleForm({ userId, currentRole }: { userId: string; currentRole: AppRole }) {
-  const [state, formAction] = useActionState(setUserRoleAction, initialState);
-  useActionToast(state);
   return (
-    <form action={formAction} className="flex items-center gap-2">
+    <form action={rowAction(setUserRoleAction)} className="flex items-center gap-2">
       <input name="userId" type="hidden" value={userId} />
       <select className="field-control h-9 rounded-md border border-(--c-line) bg-(--c-surface) px-2 text-sm outline-none" name="role" defaultValue={currentRole}>
         {ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Pencil, Plus } from "lucide-react";
 import { DrawerPortal } from "@/app/components/drawer-portal";
@@ -14,7 +14,7 @@ import {
   useModalFocus,
 } from "@/app/components/operation-drawer";
 import { useOptimisticOptions } from "@/app/components/use-optimistic-options";
-import { ActionFeedback } from "@/app/components/action-feedback";
+import { rowAction } from "@/app/components/action-toast";
 import {
   createBrandAction,
   updateBrandAction,
@@ -548,11 +548,9 @@ export function AdminDeleteButton({
   id: string;
   confirmLabel: string;
 }) {
-  const [state, formAction] = useActionState(action, initial);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(action)}
       className="grid justify-items-end gap-1"
       onSubmit={(e) => {
         if (!window.confirm(`Ștergi ${confirmLabel}?`)) e.preventDefault();
@@ -560,7 +558,6 @@ export function AdminDeleteButton({
     >
       <input type="hidden" name="id" value={id} />
       <DeleteIconSubmit />
-      <ActionFeedback state={state} />
     </form>
   );
 }

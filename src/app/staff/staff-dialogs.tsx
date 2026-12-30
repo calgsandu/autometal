@@ -5,7 +5,7 @@ import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { DrawerPortal } from "@/app/components/drawer-portal";
 import { modalBackdropClassName, modalHeaderClassName, modalPanelClassName } from "@/app/components/operation-drawer";
-import { useActionToast } from "@/app/components/action-toast";
+import { rowAction, useActionToast } from "@/app/components/action-toast";
 import {
   createStaffUserAction,
   issueStaffTwoFactorActivationAction,
@@ -238,12 +238,9 @@ function ResetTwoFactorDrawer({
 }
 
 export function StaffActiveButton({ userId, active, label }: { userId: string; active: boolean; label: string }) {
-  const [state, formAction] = useActionState(setStaffActiveAction, initialState);
-  useActionToast(state);
-
   return (
     <form
-      action={formAction}
+      action={rowAction(setStaffActiveAction)}
       className="grid justify-items-end gap-1"
       onSubmit={(event) => {
         const action = active ? "dezactivezi" : "reactivezi";

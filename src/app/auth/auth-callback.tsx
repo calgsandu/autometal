@@ -26,6 +26,8 @@ export function AuthCallback() {
           const result = await authClient.getSession();
           const session = (result as { data?: unknown })?.data ?? result;
           if (session && typeof session === "object" && "user" in session) {
+            // Încărcare completă: `/auth/2fa/continue` e route handler, nu pagină.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             if (!cancelled) window.location.assign("/auth/2fa/continue");
             return;
           }

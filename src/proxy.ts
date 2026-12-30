@@ -24,7 +24,8 @@ export default function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Vitrina nu trece pe aici: e publică, iar limba stă în cale (`[locale]`).
+    // Catalogul public nu trece pe aici: paginile lui sunt gata făcute, iar
+    // `/catalog` ajunge la `/ro/catalog` prin `rewrites` din next.config.
     // `opengraph-image` trebuie să rămână public: cardul de link e cerut de
     // WhatsApp/Facebook fără cookie, iar în spatele gardei primeau un 307 spre
     // sign-in și linkul apărea fără imagine.

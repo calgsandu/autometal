@@ -6,7 +6,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useTransition,
@@ -17,7 +16,7 @@ import { useFormStatus } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import { DrawerPortal } from "@/app/components/drawer-portal";
 import { CloseIconButton, SaveButton } from "@/app/components/icon-buttons";
-import { useActionToast } from "@/app/components/action-toast";
+import { showToast } from "@/app/components/action-toast";
 import type { DrawerDraftBanner } from "@/app/components/use-drawer-draft";
 
 /**
@@ -525,24 +524,32 @@ export function useDrawerAction<S extends { ok: boolean; message: string }>(
 ) {
   const [failure, setFailure] = useState<string | null>(null);
   // Acțiunea se poate reconstrui la fiecare randare (return-dialog o face);
-  // trimiterea trebuie s-o folosească pe cea curentă.
-  const actionRef = useRef(action);
+  // trimiterea trebuie s-o folosească pe cea curentă. La fel și reîncercarea.
+  const latest = useRef({ action, toastSuccess, retry });
   useEffect(() => {
-    actionRef.current = action;
+    latest.current = { action, toastSuccess, retry };
   });
+
+  const fail = useCallback((message: string) => {
+    setFailure(message);
+    showToast({ ok: false, message }, () => latest.current.retry());
+  }, []);
 
   const guarded = useCallback(async (previous: S, formData: FormData) => {
     try {
-      const next = await actionRef.current(previous, formData);
+      const next = await latest.current.action(previous, formData);
       setFailure(null);
+      // De aici, nu dintr-un efect: rândul din care s-a deschis formularul poate
+      // dispărea la reușită (comanda livrată trece la încheiate).
+      if (!next.ok || latest.current.toastSuccess) showToast(next);
       return next;
     } catch {
       // Aici ajunge doar ce nu s-a putut duce până la capăt (rețea căzută,
       // funcție expirată): acțiunile își prind singure erorile de business.
-      setFailure(NO_ANSWER_MESSAGE);
+      fail(NO_ANSWER_MESSAGE);
       return previous;
     }
-  }, []);
+  }, [fail]);
 
   // Cast: S e mereu un obiect simplu de stare, deci Awaited<S> = S (TS nu o poate deduce).
   const [state, dispatch] = useActionState(
@@ -568,7 +575,7 @@ export function useDrawerAction<S extends { ok: boolean; message: string }>(
   function send(formData: FormData) {
     lastFormData.current = formData;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      setFailure(OFFLINE_MESSAGE);
+      fail(OFFLINE_MESSAGE);
       return;
     }
     setFailure(null);
@@ -589,20 +596,11 @@ export function useDrawerAction<S extends { ok: boolean; message: string }>(
     if (lastFormData.current) send(lastFormData.current);
   }
 
-  // Memoizat: fără asta obiectul se reconstruia la FIECARE randare cât timp
-  // `failure` e setat, iar notificarea (care se declanșează pe identitate) ar
-  // fi ieșit din nou la fiecare tastare în formular.
-  const publicState = useMemo(
-    // Eșecul de transport bate ultimul răspuns al serverului până la reîncercare.
-    () => (failure ? { ...state, ok: false, message: failure } : state) as S,
-    [state, failure],
-  );
-  /** Dat = trimiterea n-a ajuns la server; retrimite același FormData. */
-  const publicRetry = failure ? retry : undefined;
+  // Eșecul de transport bate ultimul răspuns al serverului până la reîncercare.
+  const publicState = (failure ? { ...state, ok: false, message: failure } : state) as S;
 
-  useActionToast(publicState, { onRetry: publicRetry, success: toastSuccess });
-
-  return { state: publicState, pending, onSubmit, retry: publicRetry };
+  // `retry` = trimiterea n-a ajuns la server; retrimite același FormData.
+  return { state: publicState, pending, onSubmit, retry: failure ? retry : undefined };
 }
 
 export function DrawerFooter({

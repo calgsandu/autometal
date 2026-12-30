@@ -24,7 +24,7 @@ import { getTodayDashboardData, type TodayDashboardData } from "@/lib/reports/to
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
-import { telHref } from "../_components/copy-message";
+import { telHref } from "@/lib/phone";
 import {
   DailyMetric,
   HeroPanel,

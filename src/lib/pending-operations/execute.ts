@@ -7,6 +7,7 @@ import {
 import { executeSale } from "@/lib/operations/execute-sale";
 import { executePaymentAccountFulfillment } from "@/lib/payment-accounts/execute-fulfillment";
 import { parsePendingOperationPayload } from "@/lib/pending-operations/payload";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { canReviewOperations } from "@/lib/roles";
 
@@ -105,8 +106,7 @@ export async function approvePendingOperation(
       return { operationId: operation.id, appliedEntityId, resultMessage };
     });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Aprobarea a eșuat.";
+    const message = actionErrorMessage(error, "Aprobarea a eșuat.");
     await prisma.pendingOperation.updateMany({
       where: { id: operationId, status: "PENDING" },
       data: { lastError: message.slice(0, 1000) },

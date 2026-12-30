@@ -1,9 +1,8 @@
 "use client";
 
 import { ClipboardCheck, Package, Pencil, Plus, Trash2 } from "lucide-react";
-import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
-import { ActionFeedback } from "@/app/components/action-feedback";
-import { useActionToast } from "@/app/components/action-toast";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { rowAction } from "@/app/components/action-toast";
 import {
   DrawerField,
   DrawerFooter,
@@ -558,14 +557,10 @@ const EditLineRow = memo(function EditLineRow({
 });
 
 function DeleteForm({ id, title }: { id: string; title: string }) {
-  const [state, formAction] = useActionState(deleteDocumentAction, initial);
-  // Meniul „⋯" se ascunde la click, deci eroarea trebuie să iasă și ca notificare toast.
-  useActionToast(state);
   return (
-    <form className="grid justify-items-end gap-1" action={formAction} onSubmit={(e) => { if (!window.confirm(`Ștergi ${title}? Stocul va fi reversat.`)) e.preventDefault(); }}>
+    <form className="grid justify-items-end gap-1" action={rowAction(deleteDocumentAction)} onSubmit={(e) => { if (!window.confirm(`Ștergi ${title}? Stocul va fi reversat.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
       <DeleteIconSubmit />
-      <ActionFeedback state={state} />
     </form>
   );
 }

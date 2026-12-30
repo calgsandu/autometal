@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { revalidateVitrina } from "@/lib/vitrina/revalidate";
 import { logAudit } from "@/lib/audit";
@@ -36,8 +37,7 @@ async function requireWrite() {
 }
 
 function fail(error: unknown): AdminActionState {
-  if (error instanceof Error) return { ok: false, message: error.message };
-  return FALLBACK;
+  return { ok: false, message: actionErrorMessage(error, FALLBACK.message) };
 }
 
 function id(formData: FormData) {

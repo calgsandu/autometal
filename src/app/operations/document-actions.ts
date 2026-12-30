@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireCurrentAppUser } from "@/lib/auth/access";
 import { canWriteCatalog } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { documentSnapshot, logAuditRequired } from "@/lib/audit";
 import { reconcileSaleRestockTasks } from "@/lib/operations/restock";
@@ -54,8 +55,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 function fail(error: unknown): DocumentActionState {
-  if (error instanceof Error) return { ok: false, message: error.message };
-  return FALLBACK;
+  return { ok: false, message: actionErrorMessage(error, FALLBACK.message) };
 }
 
 function readString(formData: FormData, key: string) {
@@ -77,6 +77,7 @@ export async function updateSalePaymentMethodAction(
     let changed = false;
 
     await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "StockDocument" WHERE id = ${id} FOR UPDATE`;
       const doc = await tx.stockDocument.findUnique({
         where: { id },
         select: {
@@ -158,6 +159,14 @@ export async function deleteDocumentAction(
         paymentAccount: { select: { id: true, number: true, eFacturaStatus: true } },
         externalOrder: { select: { id: true, number: true } },
       } as const;
+      // Blocat înainte de citire (și perechea transferului): o editare sau un retur
+      // salvat în același moment ar schimba liniile pe care le reversăm.
+      await tx.$queryRaw`
+        SELECT id FROM "StockDocument"
+        WHERE id = ${id}
+           OR "transferGroupId" = (SELECT "transferGroupId" FROM "StockDocument" WHERE id = ${id})
+        ORDER BY id
+        FOR UPDATE`;
       const doc = await tx.stockDocument.findUnique({ where: { id }, include });
       if (!doc) throw new Error("Document inexistent.");
 
@@ -457,6 +466,14 @@ export async function updateDocumentLinesAction(
       }
 
       const returnPriceByProduct = new Map<string, number | null>();
+      const lineKey = (line: {
+        productId: string | null;
+        externalCode: string | null;
+        externalName: string | null;
+      }) =>
+        line.productId
+          ? `prod:${line.productId}`
+          : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
 
       if (doc.type === "RETURN") {
         if (!doc.sourceDocumentId) {
@@ -487,15 +504,6 @@ export async function updateDocumentLinesAction(
           );
         }
 
-        const returnKey = (line: {
-          productId: string | null;
-          externalCode: string | null;
-          externalName: string | null;
-        }) =>
-          line.productId
-            ? `prod:${line.productId}`
-            : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
-
         const otherReturnLines = await tx.stockDocumentLine.findMany({
           where: {
             document: {
@@ -508,18 +516,18 @@ export async function updateDocumentLinesAction(
         });
         const returnedElsewhere = new Map<string, number>();
         for (const line of otherReturnLines) {
-          const key = returnKey(line);
+          const key = lineKey(line);
           returnedElsewhere.set(key, (returnedElsewhere.get(key) ?? 0) + line.quantity);
         }
         const soldByKey = new Map<string, (typeof sourceSale.lines)[number]>();
         const soldQtyByKey = new Map<string, number>();
         for (const sLine of sourceSale.lines) {
-          const key = returnKey(sLine);
+          const key = lineKey(sLine);
           if (!soldByKey.has(key)) soldByKey.set(key, sLine);
           soldQtyByKey.set(key, (soldQtyByKey.get(key) ?? 0) + sLine.quantity);
         }
         for (const line of lines) {
-          const key = returnKey(line);
+          const key = lineKey(line);
           const sold = soldByKey.get(key);
           if (!sold) {
             throw new Error(
@@ -544,18 +552,17 @@ export async function updateDocumentLinesAction(
       if (isSale) {
         const returnLines = await tx.stockDocumentLine.findMany({
           where: { document: { type: "RETURN", sourceDocumentId: id } },
-          select: { productId: true, quantity: true },
+          select: { productId: true, externalCode: true, externalName: true, quantity: true },
         });
-        const returnedByProduct = new Map<string, number>();
+        const returnedByLine = new Map<string, number>();
         for (const line of returnLines) {
-          if (!line.productId) continue;
-          returnedByProduct.set(
-            line.productId,
-            (returnedByProduct.get(line.productId) ?? 0) + line.quantity,
-          );
+          const key = lineKey(line);
+          returnedByLine.set(key, (returnedByLine.get(key) ?? 0) + line.quantity);
         }
-        for (const [productId, returned] of returnedByProduct) {
-          const newQuantity = lines.find((l) => l.productId === productId)?.quantity ?? 0;
+        for (const [key, returned] of returnedByLine) {
+          const newQuantity = lines
+            .filter((line) => lineKey(line) === key)
+            .reduce((sum, line) => sum + line.quantity, 0);
           if (newQuantity < returned) {
             throw new Error(
               `Un produs are deja ${returned} bucăți returnate — cantitatea vândută nu poate scădea sub atât. Șterge întâi returul.`,
@@ -592,14 +599,11 @@ export async function updateDocumentLinesAction(
       // Ajustările (ex. inventar) au semne mixte pe linii — formularul trimite
       // diferența cu semn, așa cum e stocată. Restul documentelor sunt pozitive.
       const newLines = lines.map((line) => {
-        const rKey = line.productId
-          ? `prod:${line.productId}`
-          : `ext:${line.externalCode ?? ""}:${line.externalName ?? ""}`;
         return {
           ...line,
           price:
             doc.type === "RETURN"
-              ? (returnPriceByProduct.get(rKey) ?? null)
+              ? (returnPriceByProduct.get(lineKey(line)) ?? null)
               : line.price,
           signedQuantity: line.quantity,
         };

@@ -7,6 +7,7 @@ import {
   wouldDeactivateLastAdmin,
   wouldRemoveLastAdmin,
 } from "@/lib/roles";
+import { actionErrorMessage } from "@/lib/action-error";
 import { prisma } from "@/lib/prisma";
 import { logAudit, logAuditRequired } from "@/lib/audit";
 import { technicalEmailForUsername } from "@/lib/auth/username";
@@ -416,8 +417,5 @@ export async function setUserRoleAction(
 }
 
 function toActionError(error: unknown): StaffActionState {
-  if (error instanceof Error && error.message) {
-    return { ok: false, message: error.message };
-  }
-  return INITIAL_ERROR;
+  return { ok: false, message: actionErrorMessage(error, INITIAL_ERROR.message) };
 }
