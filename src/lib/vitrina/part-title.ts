@@ -25,6 +25,8 @@ export function partTitle(raw: string, locale: CatalogLocale = "ro"): string {
         .replace(/(^|\s)1\s?(set|комплект)==/i, "$1$2 ")
         .replace(/(^|\s)L==?R(?=\s|$)/, `$1${side.any}`)
         .replace(/(^|\s)L\+\+?R(?=\s|$)/, `$1${side.both}`)
+        // Plusul e tastat dublu în prețuri: „față++spate”, „ARIPĂ SPATE+++LATERALĂ”.
+        .replace(/\s*\+{2,}\s*/g, " + ")
         .replace(/(^|\s)([LR])(?=\s|$)/, (_, space: string, letter: "L" | "R") => space + side[letter])
         .replace(/==/g, "/")
         .replace(/(\d)(uși|ușă|buc)/g, "$1 $2")

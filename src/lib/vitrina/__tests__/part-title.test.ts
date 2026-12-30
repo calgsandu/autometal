@@ -6,6 +6,8 @@ assert.equal(partTitle("Prag 4/5uși R"), "Prag 4/5 uși dreapta");
 assert.equal(partTitle("Порог 4/5 дверей R", "ru"), "Порог 4/5 дверей правая сторона");
 assert.equal(partTitle("Prag / element reparație / L==R"), "Prag, element reparație, stânga sau dreapta");
 assert.equal(partTitle("Carenaje față 1set==2buc L++R"), "Carenaje față set 2 buc stânga + dreapta");
+assert.equal(partTitle("Carenaje 1set==4buc față++spate L++R"), "Carenaje set 4 buc față + spate stânga + dreapta");
+assert.equal(partTitle("ARIPĂ SPATE+++LATERALĂ 1L"), "ARIPĂ SPATE + LATERALĂ 1L");
 assert.equal(partTitle("Arca aripă spate 4/5uși SDN==HB L"), "Arca aripă spate 4/5 uși SDN/HB stânga");
 assert.equal(partTitle("Panou lateral 1L /înălțime 73cm/73X143cm /"), "Panou lateral 1L, înălțime 73\u00a0cm/73×143\u00a0cm");
 assert.equal(partTitle("Крыло / высота  90  см/ L", "ru"), "Крыло, высота 90\u00a0см, левая сторона");
