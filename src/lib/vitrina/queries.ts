@@ -8,7 +8,7 @@ import { joinSides, partSize, partTitle, type PartSize } from "@/lib/vitrina/par
 import type { PartCount, PartIndex } from "@/lib/vitrina/fits";
 import { carName, UNIVERSAL_BRAND } from "@/lib/vitrina/phrases";
 import { translateCatalogText } from "@/lib/vitrina/russian-translation";
-import { buildMatcher, fold, searchEntry, SIDE_WORDS, typeRank, type SearchEntry } from "@/lib/vitrina/search";
+import { buildMatcher, fold, narrowToCar, searchEntry, SIDE_WORDS, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 import {
   catalogCopy,
   localizedValue,
@@ -597,7 +597,7 @@ export const getTypeSamples = catalogQuery("type-samples", async () => {
 });
 
 /** O categorie: mașinile pentru care avem piese de felul ei, cele cu mai multe piese primele. */
-export const getTypeData = catalogQuery("type", async (typeSlug: string, locale: CatalogLocale) => {
+export const getTypeData = catalogQuery("type-years", async (typeSlug: string, locale: CatalogLocale) => {
   const type = (await getShowroomData(locale)).types.find((entry) => entry.slug === typeSlug);
   if (!type) return null;
 
@@ -645,12 +645,13 @@ export type SearchHit = PublicProduct & {
   brandSlug: string;
   model: string;
   modelSlug: string;
+  years: string | null;
 };
 
 type HitRow = LocalizablePublicProductRow & {
   fitmentId: string;
   type: { name: string; nameRu: string | null };
-  fitment: { carModel: { name: string; brand: { name: string } } };
+  fitment: YearRange & { carModel: { name: string; brand: { name: string } } };
 };
 
 /** O piesă cu mașina ei principală, pentru listele amestecate: căutare, categorie. */
@@ -664,6 +665,7 @@ function searchHit(product: HitRow, locale: CatalogLocale): SearchHit {
     brandSlug: slugify(carModel.brand.name),
     model: displayName(carModel.name),
     modelSlug: slugify(carModel.name),
+    years: yearsOf(product.fitment, locale),
   };
 }
 
@@ -673,6 +675,8 @@ export type SearchFacet = { slug: string; name: string; count: number };
 export type SearchResult = {
   /** Toate piesele găsite cu filtrele alese; `hits` sunt doar primele. */
   total: number;
+  /** Toate sunt pentru aceeași mașină: ea se poate spune o singură dată. */
+  oneCar: boolean;
   hits: SearchHit[];
   types: SearchFacet[];
   brands: SearchFacet[];
@@ -690,6 +694,8 @@ type SearchRow = {
   type: { slug: string; name: string; nameRu: string | null };
   /** Mărcile pe care se potrivește, fiecare o dată. */
   brands: { slug: string; name: string }[];
+  /** Mașinile ei; prima e cea principală. */
+  cars: { brand: string; name: string }[];
   /** Aceeași piesă pentru partea cealaltă; stă chiar lângă ea în index. */
   pair: string | null;
 };
@@ -759,13 +765,22 @@ async function loadSearchIndex(): Promise<SearchIndex> {
         product.type.name,
         product.type.nameRu ?? "",
         ...cars.flatMap((car) => [car.label, car.labelRu ?? "", car.carModel.name, car.carModel.brand.name]),
+        // VW T3, T4 și T5: în catalog au doar litera și cifra.
+        cars.some(({ carModel }) => /^T[\s-]?\d$/i.test(carModel.name)) ? "Transporter Транспортер" : "",
       ];
       const brands = new Map(cars.map((car) => [slugify(car.carModel.brand.name), displayName(car.carModel.brand.name)]));
+      const models = cars.map(({ carModel: { name, brand } }) => ({ brand: slugify(brand.name), name: `${brand.name} ${name}` }));
       return {
         id: product.id,
-        entry: searchEntry(text, [product.externalCode], cars),
+        entry: searchEntry(
+          text,
+          [product.externalCode],
+          cars,
+          models.map(({ name }) => name),
+        ),
         type: { ...product.type, slug: slugify(product.type.name) },
         brands: [...brands].map(([slug, name]) => ({ slug, name })),
+        cars: models,
         // La o piesă fără pereche, cealaltă celulă lipsește.
         pair: cells[1 - index]?.part.product.id ?? null,
       };
@@ -791,10 +806,12 @@ export async function searchPublicProducts(
   { type, brand, limit = SEARCH_PAGE }: { type?: string; brand?: string; limit?: number } = {},
 ): Promise<SearchResult> {
   const matches = buildMatcher(query);
-  if (!matches) return { total: 0, hits: [], types: [], brands: [] };
-  const found = (await getSearchIndex()).filter(({ entry }) => matches(entry));
+  if (!matches) return { total: 0, oneCar: false, hits: [], types: [], brands: [] };
+  const found = narrowToCar(query, (await getSearchIndex()).filter(({ entry }) => matches(entry)));
   const ofType = (row: SearchRow) => !type || row.type.slug === type;
   const ofBrand = (row: SearchRow) => !brand || row.brands.some(({ slug }) => slug === brand);
+  // O piesă comună mai multor mărci se arată cu mașina din marca aleasă, ca în `hits`.
+  const carOf = ({ cars }: SearchRow) => (cars.find((car) => car.brand === brand) ?? cars[0])?.name;
 
   const rank = new Map(found.map(({ type }) => [type.slug, typeRank(query, [type.name, type.nameRu ?? ""])]));
   const rows = found
@@ -813,6 +830,7 @@ export async function searchPublicProducts(
 
   return {
     total: rows.length,
+    oneCar: new Set(rows.map(carOf)).size === 1,
     // Fiecare filtru numără în ce a lăsat celălalt: nicio alegere nu duce la zero piese.
     types: facets(found.filter(ofBrand), ({ type }) => [
       { slug: type.slug, name: localizedValue(locale, type.name, type.nameRu) },
