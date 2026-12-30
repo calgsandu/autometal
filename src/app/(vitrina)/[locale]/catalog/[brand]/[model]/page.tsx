@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getModelData, getPartsByCode } from "@/lib/vitrina/queries";
+import { notFound, redirect } from "next/navigation";
+import { getBrandData, getModelData, getPartsByCode } from "@/lib/vitrina/queries";
 import { brandLogo, modelCut, modelImage, photoRank } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { CarCutout } from "../../car-cut";
@@ -61,7 +61,14 @@ export default async function ModelPage({
     getPhotoOf(),
     getModelData(brandSlug, modelSlug, locale),
   ]);
-  if (!data) notFound();
+  if (!data) {
+    // Un model împărțit pe generații („Transit” → „Transit MK6-MK7”): linkurile vechi duc la marcă.
+    const brand = await getBrandData(brandSlug, locale);
+    if (brand?.models.some((model) => model.slug.startsWith(`${modelSlug}-`))) {
+      redirect(catalogHref(locale, `/${brandSlug}`));
+    }
+    notFound();
+  }
 
   const name = `${data.brand.name} ${data.model.name}`;
   const base = catalogHref(locale, `/${data.brand.slug}/${data.model.slug}`);

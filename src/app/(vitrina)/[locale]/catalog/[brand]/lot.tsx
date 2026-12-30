@@ -39,6 +39,11 @@ export function Lot({
   const copy = catalogCopy(locale);
   const [year, setYear] = useState<number | null>(null);
 
+  // În față stau cele mai cerute mașini care au poză; fără ea, peretele ar rămâne gol.
+  const pictured = models.filter((model) => model.cut);
+  const front = (pictured.length > 0 ? pictured : models).slice(0, FRONT);
+  const rest = models.filter((model) => !front.includes(model));
+
   const dated = models.filter((model) => model.from != null && model.to != null);
   const first = Math.min(...dated.map((model) => model.from!));
   const last = Math.max(...dated.map((model) => model.to!));
@@ -51,20 +56,20 @@ export function Lot({
 
   const car = (model: LotModel, index: number) => {
     const lead = index === 0;
-    const front = index < FRONT;
+    const inFront = index < front.length;
     const dark = year != null && !from(model, year);
     return (
       <li
         key={model.slug}
         // Cea mai cerută stă la mijloc, între celelalte două.
-        className={`transition-opacity duration-500 ${dark ? "opacity-20" : ""} ${front && index === 1 && models.length >= FRONT ? "-order-1" : ""}`}
+        className={`transition-opacity duration-500 ${dark ? "opacity-20" : ""} ${index === 1 && front.length === FRONT ? "-order-1" : ""}`}
       >
         <Link
           // Anul ales merge mai departe: pagina modelului arată doar piesele din el.
           href={catalogHref(locale, `/${brand.slug}/${model.slug}${year == null ? "" : `?an=${year}`}`)}
           className="group block"
         >
-          <span className={`block ${front ? "relative" : "v-bay"}`}>
+          <span className={`block ${inFront ? "relative" : "v-bay"}`}>
             {model.cut ? <span aria-hidden className="v-shadow" /> : null}
             <CarCutout
               id={`${brand.slug}-${model.slug}`}
@@ -72,11 +77,11 @@ export function Lot({
               alt={`${brand.name} ${model.name}`}
               arrive={lead}
               eager={index < 7}
-              sizes={lead ? "(min-width: 768px) 44vw, 46vw" : front ? "(min-width: 768px) 26vw, 30vw" : "(min-width: 1024px) 300px, 32vw"}
-              className={lead ? "aspect-[16/10]" : front ? "aspect-[4/3]" : "mx-[6%] aspect-[4/3]"}
+              sizes={lead ? "(min-width: 768px) 44vw, 46vw" : inFront ? "(min-width: 768px) 26vw, 30vw" : "(min-width: 1024px) 300px, 32vw"}
+              className={lead ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[6%] aspect-[4/3]"}
             />
           </span>
-          <span className={`block leading-tight ${front ? "h-[4.75rem] pt-4 md:h-[6.5rem] md:pt-7" : "pt-2 md:pt-3"}`}>
+          <span className={`block leading-tight ${inFront ? "h-[4.75rem] pt-4 md:h-[6.5rem] md:pt-7" : "pt-2 md:pt-3"}`}>
             <span
               className={`block font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) ${lead ? "md:text-3xl md:leading-none" : "md:text-xl md:leading-tight"}`}
             >
@@ -93,8 +98,8 @@ export function Lot({
     <>
       {/* Pe perete, dunga trece pe la mijlocul mașinii mari. */}
       <div className="v-wall v-wall-fresh mt-5 [--floor:5.2rem] [--paint:52%] md:mt-2 md:[--floor:7.4rem]">
-        <ul className={`v-side relative z-10 grid items-end gap-x-3 md:gap-x-10 ${ROWS[Math.min(models.length, FRONT) - 1]}`}>
-          {models.slice(0, FRONT).map(car)}
+        <ul className={`v-side relative z-10 grid items-end gap-x-3 md:gap-x-10 ${ROWS[front.length - 1]}`}>
+          {front.map(car)}
         </ul>
       </div>
 
@@ -128,9 +133,9 @@ export function Lot({
         </div>
       ) : null}
 
-      {models.length > FRONT ? (
+      {rest.length > 0 ? (
         <ul className="v-side mt-8 grid grid-cols-3 gap-x-3 gap-y-6 md:mt-14 md:gap-x-8 md:gap-y-12 lg:grid-cols-4">
-          {models.slice(FRONT).map((model, index) => car(model, index + FRONT))}
+          {rest.map((model, index) => car(model, index + front.length))}
         </ul>
       ) : null}
       <div className="h-14 md:h-28" />

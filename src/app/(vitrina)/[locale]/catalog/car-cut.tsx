@@ -51,7 +51,7 @@ export function CarCutout({
       <Image src={photo} alt={alt} fill sizes={sizes} className="object-cover" />
     </span>
   ) : logo ? (
-    <span className="absolute inset-x-[28%] inset-y-[22%] grid place-items-center rounded-lg bg-white p-[8%]">
+    <span className="v-sign">
       <Image src={logo} alt="" width={160} height={100} className="size-full object-contain" />
     </span>
   ) : null;

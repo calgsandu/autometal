@@ -137,7 +137,7 @@ export default async function ProductPage({
         </nav>
 
         <div
-          className={`relative z-10 max-lg:px-(--side) max-lg:pt-3 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-[36rem] lg:pt-9 ${realImage ? "lg:pb-[5.4rem]" : "lg:pb-5"}`}
+          className={`relative z-10 max-lg:px-(--side) max-lg:pt-3 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-[36rem] lg:pt-9 ${realImage ? "lg:pb-[5.4rem]" : "lg:pb-5"} ${realImage || car.cut || car.photo ? "" : "max-lg:hidden"}`}
         >
           {realImage ? (
             <div className="v-board aspect-[6/5] lg:aspect-auto lg:h-full">
@@ -153,7 +153,7 @@ export default async function ProductPage({
           ) : (
             // Fără poză, locul ei îl ține mașina, ca să se vadă la ce merge.
             <Link href={modelHref} className="group flex h-full items-end">
-              <span className="relative block w-full">
+              <span className="relative block w-full [--sign:56%]">
                 {car.cut ? <span aria-hidden className="v-shadow" /> : null}
                 <CarCutout id={carId} picture={car} alt={carName} arrive sizes="(min-width: 1024px) 50vw, 94vw" className="aspect-[8/5]" />
               </span>

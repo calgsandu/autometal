@@ -1809,6 +1809,20 @@ details > summary svg {
   clip-path: inset(0 round 1rem);
 }
 
+/* Un model fără poză: emblema mărcii, ca o plăcuță prinsă pe perete, sub dungă. */
+.v-sign {
+  position: absolute;
+  /* `--sign`: cât de jos stă, după cât din cadru acoperă vopseaua. */
+  inset: var(--sign, 50%) 34% calc(68% - var(--sign, 50%));
+  padding: 3% 4%;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.v-bay .v-sign {
+  inset: 38% 26% 21%;
+}
+
 /* Altă marcă sub mouse: mașina ei intră pe perete din partea opusă botului. */
 @media (prefers-reduced-motion: no-preference) {
   .v-enter {
