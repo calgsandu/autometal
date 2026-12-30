@@ -15,8 +15,8 @@ assert.equal(
   localizePublicProduct({ ...row, descriptionRu: null }, "ru").description,
   "Prag stânga",
 );
-assert.equal(yearsOf({ yearStart: 1995, yearEnd: 2006, yearOpenEnded: false }, "ro"), "1995 – 2006");
-assert.equal(yearsOf({ yearStart: 2003, yearEnd: null, yearOpenEnded: true }, "ro"), "2003 – prezent");
+assert.equal(yearsOf({ yearStart: 1995, yearEnd: 2006, yearOpenEnded: false }, "ro"), "1995-2006");
+assert.equal(yearsOf({ yearStart: 2003, yearEnd: null, yearOpenEnded: true }, "ro"), "2003-prezent");
 assert.equal(yearsOf({ yearStart: 2003, yearEnd: null, yearOpenEnded: false }, "ro"), "din 2003");
 assert.equal(yearsOf({ yearStart: null, yearEnd: null, yearOpenEnded: false }, "ro"), null);
 // Vitrina e catalog: prețul din CRM nu trebuie să ajungă pe site.

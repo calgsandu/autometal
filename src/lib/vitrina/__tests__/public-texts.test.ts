@@ -4,7 +4,7 @@ import path from "node:path";
 import { COMPANY } from "@/lib/company";
 import { STORE } from "@/lib/store";
 import { faqItems, plainText, privacyDoc, termsDoc, type InfoDoc } from "@/lib/vitrina/info";
-import { brandMeta, carName, modelMeta, partMeta, stockLead, typeLead } from "@/lib/vitrina/phrases";
+import { brandMeta, carName, carTypeMeta, modelMeta, partMeta, stockLead, typeLead } from "@/lib/vitrina/phrases";
 import { pageMetadata } from "@/lib/vitrina/seo";
 import { breadcrumbNode, jsonLd, partNodes, storeNode } from "@/lib/vitrina/structured-data";
 
@@ -45,7 +45,7 @@ assert.equal("openingHoursSpecification" in storeNode("ro"), STORE.hours.length 
 assert.equal("email" in storeNode("ro"), STORE.email !== null);
 for (const { days, opens, closes } of STORE.hours) {
   assert.ok(days.length > 0 && opens < closes);
-  for (const locale of LOCALES) assert.ok(faqItems(locale, facts).some(({ answer }) => answer.includes(`${opens}–${closes}`)));
+  for (const locale of LOCALES) assert.ok(faqItems(locale, facts).some(({ answer }) => answer.includes(`${opens}-${closes}`)));
 }
 
 // Cu prețuri pe site, întrebarea „cum aflu prețul” dispare.
@@ -76,7 +76,12 @@ assert.equal(typeLead("ro", "Ștergător", [universal]), "Avem ștergătoare pen
 
 // Metadate: titlu cu mașina, adresă canonică, ambele limbi, `noindex` doar la cerere.
 assert.equal(brandMeta("ro", golf).title, "Piese de caroserie Volkswagen Golf 4 în Chișinău — Autometal");
-assert.match(modelMeta("ro", { ...golf, years: "1997 – 2003" }).description, /Golf 4, 1997 – 2003: praguri/);
+// Pe pagină anii se scriu „1997-2003”; ce știe deja Google rămâne neschimbat.
+assert.match(modelMeta("ro", { ...golf, years: "1997-2003" }).description, /Golf 4, 1997 – 2003: praguri/);
+assert.equal(
+  carTypeMeta("ro", { type: "Praguri", car: golf.car, years: "1997-2003", count: 2 }).title,
+  "Praguri Volkswagen Golf 4, 1997 – 2003 — Autometal",
+);
 const part = { description: "Prag stânga", car: golf.car, years: null, code: "506584", price: null };
 assert.equal(partMeta("ro", part).title, "Prag stânga, Volkswagen Golf 4 — Autometal");
 assert.match(partMeta("ro", part).description, /Cod 506584\. Prețul și stocul ți le spunem la telefon\. Magazin/);

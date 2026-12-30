@@ -20,10 +20,10 @@ export function NotFoundScreen() {
       message={copy.message}
       actions={
         <>
-          <Link href={catalogHref(locale, "/cauta")} className="v-button v-press md:text-lg">
+          <Link href={catalogHref(locale, "/cauta")} className="v-button v-button-white v-press md:text-lg">
             {copy.search}
           </Link>
-          <Link href={catalogHref(locale)} className="v-button v-button-quiet v-press md:text-lg">
+          <Link href={catalogHref(locale)} className="v-button v-button-wall v-press md:text-lg">
             {copy.home}
           </Link>
         </>

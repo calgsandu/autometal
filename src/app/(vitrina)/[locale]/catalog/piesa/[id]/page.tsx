@@ -192,7 +192,7 @@ export default async function ProductPage({ params }: Props) {
                         className="group flex w-fit flex-wrap items-baseline gap-x-3 py-1"
                       >
                         <span className="v-display v-h3 v-link">{entry.name}</span>
-                        {entry.years ? <span className="tabular-nums text-white/90 md:text-lg">{entry.years}</span> : null}
+                        {entry.years ? <span className="text-white/90 md:text-lg">{entry.years}</span> : null}
                       </Link>
                     </li>
                   ))}

@@ -86,7 +86,7 @@ export default async function CategoryPage({ params }: Params) {
         </div>
       </div>
       {cut || photo ? (
-        <div className="v-wall v-wall-fresh [--floor:1.6rem] [--paint:64%] md:[--floor:2.6rem] lg:-mt-24 lg:[--paint:50%]">
+        <div className="v-wall v-wall-fresh [--floor:1.6rem] [--paint:64%] md:[--floor:2.6rem] lg:-mt-24 lg:[--halou:-470%] lg:[--paint:50%]">
           <div className="v-side relative z-10 grid lg:grid-cols-[1fr_1.75fr] lg:items-end">
             <p className="v-display mb-2.5 mt-2 text-lg text-(--c-muted) lg:mb-14 lg:text-5xl lg:leading-none lg:text-white">
               {copy.common.parts(type.count)}
@@ -95,7 +95,8 @@ export default async function CategoryPage({ params }: Params) {
               <ViewTransition name={`categorie-${type.slug}`} share="drum" enter="sosire" default="none">
                 {cut ? (
                   <span className="relative block aspect-[2/1]">
-                    <span aria-hidden className="v-shadow" />
+                    {/* Piesa poate fi mai îngustă decât cadrul ei; umbra nu iese pe lângă ea. */}
+                    <span aria-hidden className="v-shadow inset-x-[14%]!" />
                     <Image
                       src={cut}
                       alt=""

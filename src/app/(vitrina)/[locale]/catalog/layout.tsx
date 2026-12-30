@@ -58,7 +58,7 @@ export default async function VitrinaLayout({
       </a>
       <Link
         href={search}
-        className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
+        className="v-button v-button-wall v-press in-[:has([data-cautare])]:hidden md:min-h-16 md:px-7 md:text-xl"
       >
         {copy.footer.search}
       </Link>
@@ -168,7 +168,7 @@ export default async function VitrinaLayout({
             </div>
           }
           inner={
-            <div className="v-blue v-painted">
+            <div className="v-blue v-painted in-[:has([data-capat])]:hidden">
               <div className="v-side flex flex-col gap-x-14 gap-y-6 pb-[calc(var(--floor)+2.2rem)] pt-9 md:pb-[calc(var(--floor)+3.2rem)] md:pt-13 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="v-display text-3xl leading-tight md:text-[2.75rem]">{copy.footer.question}</p>
@@ -204,7 +204,8 @@ export default async function VitrinaLayout({
           <p>
             © {new Date().getFullYear()} {COMPANY.legalName}
           </p>
-          <p>{COMPANY.address}</p>
+          {/* Pe pagina de contacte scrie deja, cu un rând mai sus. */}
+          <p className="in-[:has([data-firma])]:hidden">{COMPANY.address}</p>
           {/* Creditul studioului. Sta doar in layout-ul catalogului, deci nu apare
               in CRM sau pe fluxul de autentificare. */}
           <a href="https://tasta.dev" className="group inline-flex items-center gap-1.5 transition-colors hover:text-(--c-ink)">

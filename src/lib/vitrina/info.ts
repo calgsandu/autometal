@@ -314,7 +314,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
   const brands = new Intl.ListFormat(locale, { type: "conjunction" }).format(facts.brands);
   const parts = copy.common.parts(facts.products);
   const models = copy.common.models(facts.models);
-  const hours = STORE.hours.map((row) => `${row.label[locale]}: ${row.opens}–${row.closes}.`).join(" ");
+  const hours = STORE.hours.map((row) => `${row.label[locale]}: ${row.opens}-${row.closes}.`).join(" ");
   const place = `${address(locale)}. ${copy.shop.place}`;
   const items =
     locale === "ru"

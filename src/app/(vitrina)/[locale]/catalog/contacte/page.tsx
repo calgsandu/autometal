@@ -38,16 +38,21 @@ export default async function ContactPage({ params }: Params) {
       <JsonLd nodes={[breadcrumbNode(locale, [{ name: info.contact, suffix }])]} />
       <Place locale={locale} heading="h1" />
 
-      <section className="v-side pb-12 pt-8 md:pb-24 md:pt-16">
-        <h2 className="v-display v-h3">{info.company}</h2>
-        <dl className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-2 md:mt-7 lg:grid-cols-[auto_auto_auto_1fr] lg:gap-x-16">
-          {company.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-(--c-muted)">{label}</dt>
-              <dd className="font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
+      {/* Pe ecranul lat, zidul începe chiar sub hartă. */}
+      <section data-firma className="pt-9 lg:pt-0">
+        <div className="v-painted v-blue">
+          <div className="v-side pb-[calc(var(--floor)+1.8rem)] pt-8 md:pb-[calc(var(--floor)+3rem)] md:pt-12">
+            <h2 className="v-display v-h3">{info.company}</h2>
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 md:mt-7 lg:grid-cols-[auto_auto_auto_1fr] lg:gap-x-16">
+              {company.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-white/85">{label}</dt>
+                  <dd className="font-semibold md:text-xl">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
       </section>
     </>
   );

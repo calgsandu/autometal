@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildMatcher, searchEntry, typeRank, type SearchEntry } from "@/lib/vitrina/search";
+import { buildMatcher, searchEntry, SIDE_WORDS, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 
 const entry = searchEntry(
   ["Prag / lung / întreg / L", "Порог / длинный / L", "Prag", "Порог", "MERCEDES-BENZ", "VITO W638"],
@@ -23,6 +23,17 @@ const smooth = searchEntry(["Panou lateral fără găuri", "SPRINTER"], [null], 
 assert.equal(matches("faruri", smooth), false);
 assert.equal(matches("panou fara gauri", smooth), true);
 assert.equal(buildMatcher(" a "), null);
+
+// În prețuri partea e „L” sau „R”; clientul o scrie cu cuvinte, în limba lui.
+const left = searchEntry(["Prag / lung / L", SIDE_WORDS.L, "VITO"], [null], []);
+const either = searchEntry(["Prag / element / L==R", SIDE_WORDS.LR, "VITO"], [null], []);
+for (const query of ["prag stânga vito", "prag stg", "prag partea stanga", "левый пороги вито", "prag stang"]) {
+  assert.equal(matches(query, searchEntry(["Prag / Порог / L", SIDE_WORDS.L, "VITO"], [null], [])), true, query);
+}
+for (const query of ["prag dreapta", "prag drept vito", "правый vito"]) {
+  assert.equal(matches(query, left), false, query);
+  assert.equal(matches(query, either), true, query);
+}
 
 // „aripa” numește categoria Aripă; „Arcă aripă spate” doar o pomenește în denumire.
 const rank = (query: string, ...names: string[]) => typeRank(query, names);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -16,9 +16,18 @@ const DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeU
 /** Privim dinspre parcare: piața în față, Zikkurat în spate, strada în dreapta. */
 const FROM = -0.42;
 
+/** Ziua de azi la Chișinău („Mo”). Pe server lipsește: pagina e păstrată gata făcută și ar arăta altă zi. */
+const useToday = () =>
+  useSyncExternalStore(
+    () => () => {},
+    () => new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "Europe/Chisinau" }).format(new Date()).slice(0, 2),
+    () => null,
+  );
+
 /** Macheta 3D a locului: se apropie de butic odată cu derularea și se rotește cu degetul sau cu mouse-ul. */
 export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLocale; heading?: "h1" | "h2" }) {
   const { shop: copy, info } = catalogCopy(locale);
+  const today = useToday();
   const stage = useRef<HTMLDivElement>(null);
   const turn = useRef<(by: number) => void>(() => {});
   /** Fără WebGL arătăm aceeași machetă ca imagine. */
@@ -187,10 +196,14 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
           <dl className="mt-5 max-w-sm md:mt-7 md:text-lg">
             <dt className="font-semibold">{info.hours}</dt>
             {STORE.hours.map((row) => (
-              <dd key={row.label.ro} className="flex justify-between gap-6">
+              // Rândul de azi iese în față.
+              <dd
+                key={row.label.ro}
+                className={`flex justify-between gap-6 ${row.days.some((day) => day === today) ? "font-semibold" : today ? "text-(--c-muted)" : ""}`}
+              >
                 <span>{row.label[locale]}</span>
-                <span className="tabular-nums">
-                  {row.opens} – {row.closes}
+                <span>
+                  {row.opens}-{row.closes}
                 </span>
               </dd>
             ))}

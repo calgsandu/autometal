@@ -128,13 +128,14 @@ export function PartSheet({
   limit,
 }: {
   locale: CatalogLocale;
-  parts: (CardPart & { meta?: string | null })[];
+  /** `fitmentId`: mașina și anii ei; fără el, perechile se fac după `meta`. */
+  parts: (CardPart & { meta?: string | null; fitmentId?: string })[];
   /** Câte poze din primul ecran pornesc odată cu pagina. */
   eager?: number;
   /** Câte carduri se văd cel mult; o pereche e un singur card. */
   limit?: number;
 }) {
-  const entries = joinSides(parts, locale, ({ meta }) => meta ?? null).slice(0, limit);
+  const entries = joinSides(parts, locale, ({ fitmentId, meta }) => fitmentId ?? meta ?? null).slice(0, limit);
   const pictured = ({ cells }: (typeof entries)[number]) => cells.some(({ part }) => part.image);
   const cell = (entry: (typeof entries)[number], index: number) => (
     <PartCell key={entry.cells[0].part.id} locale={locale} entry={entry} meta={entry.cells[0].part.meta} eager={index < eager} />

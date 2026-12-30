@@ -19,13 +19,13 @@ export const STORE = {
   hours: [
     {
       days: ["Mo", "Tu", "We", "Th", "Fr"],
-      label: { ro: "Luni–vineri", ru: "Пн–пт" },
+      label: { ro: "Luni-vineri", ru: "Пн-пт" },
       opens: "09:00",
       closes: "17:00",
     },
     {
       days: ["Sa", "Su"],
-      label: { ro: "Sâmbătă–duminică", ru: "Сб–вс" },
+      label: { ro: "Sâmbătă-duminică", ru: "Сб-вс" },
       opens: "09:00",
       closes: "16:00",
     },

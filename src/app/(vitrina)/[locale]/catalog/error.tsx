@@ -35,10 +35,10 @@ export default function CatalogError({
       detail={error.digest ? `${copy.error.code}: ${error.digest}` : null}
       actions={
         <>
-          <button className="v-button v-press md:text-lg" type="button" onClick={reset}>
+          <button className="v-button v-button-white v-press md:text-lg" type="button" onClick={reset}>
             {copy.error.retry}
           </button>
-          <Link href={catalogHref(locale)} className="v-button v-button-quiet v-press md:text-lg">
+          <Link href={catalogHref(locale)} className="v-button v-button-wall v-press md:text-lg">
             {copy.notFound.home}
           </Link>
         </>

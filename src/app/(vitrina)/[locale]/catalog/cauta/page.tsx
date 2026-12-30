@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Suspense } from "react";
 import { getShowroomData, SEARCH_PAGE, searchPublicProducts, type SearchFacet } from "@/lib/vitrina/queries";
 import { brandLogo } from "@/lib/vitrina/images";
@@ -10,10 +9,10 @@ import { pageMetadata } from "@/lib/vitrina/seo";
 import { SearchBox } from "./search-box";
 import { BrandGrid } from "../brand-grid";
 import { MAIN_TYPES, typeCutout } from "../main-types";
-import { breakable } from "../name";
 import { PartSheet } from "../part-card";
 import { Strip } from "../strip";
 import { TabThumb } from "../tab-thumb";
+import { Tile, type TypeItem } from "../tile";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 
@@ -89,29 +88,38 @@ export default async function SearchPage({ params, searchParams }: Props) {
         </Strip>
       </nav>
     ) : null;
-  const main = showroom?.types.flatMap((type) => {
-    const cut = typeCutout(type.sourceName);
-    return cut ? [{ ...type, cut }] : [];
-  });
+  const main = showroom?.types
+    .flatMap((type): TypeItem[] => {
+      const cut = typeCutout(type.sourceName);
+      return cut
+        ? [{ slug: type.slug, href: catalogHref(locale, `/categorii/${type.slug}`), name: typeTitle(locale, type), count: type.count, cut, photo: null }]
+        : [];
+    })
+    .slice(0, 10);
   const photoOf = await getPhotoOf();
 
   return (
     <div data-cautare>
-      <section className="v-side pb-6 pt-8 md:pb-10 md:pt-16">
-        <h1 className="text-lg font-semibold md:text-2xl">{copy.search.title}</h1>
-        <div className="mt-3 md:mt-5">
-          <Suspense>
-            <SearchBox locale={locale} live />
-          </Suspense>
-        </div>
-        <p aria-live="polite" className="mt-3 text-(--c-muted) empty:hidden md:mt-5 md:text-xl">
-          {hits.length > 0 ? copy.search.resultsFor(total, query) : query ? copy.search.noResultsFor(query) : null}
-        </p>
-      </section>
+      {/* Ce cauți se scrie pe perete, ca titlurile paginilor de citit. */}
+      <div className="pt-3 md:pt-6">
+        <section className="v-painted v-wall-fresh v-blue [--floor:1.4rem] md:[--floor:2.2rem]">
+          <div className="v-side pb-[calc(var(--floor)+1.3rem)] pt-6 md:pb-[calc(var(--floor)+2.4rem)] md:pt-12">
+            <h1 className="text-lg font-semibold md:text-2xl">{copy.search.title}</h1>
+            <div className="mt-2 md:mt-4">
+              <Suspense>
+                <SearchBox locale={locale} />
+              </Suspense>
+            </div>
+            <p aria-live="polite" className="mt-3 empty:hidden md:mt-5 md:text-xl">
+              {hits.length > 0 ? copy.search.resultsFor(total, query) : query ? copy.search.noResultsFor(query) : null}
+            </p>
+          </div>
+        </section>
+      </div>
 
       {hits.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 gap-1.5 border-y border-(--c-line-2)! py-1.5 md:gap-2 md:py-3">
+          <div className="grid grid-cols-1 gap-1.5 border-b border-(--c-line-2)! py-1.5 md:gap-2 md:py-3">
             {filter("tip", copy.product.category, types, tip)}
             {filter("marca", copy.picker.brand, brands, marca)}
           </div>
@@ -144,31 +152,17 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
       {main ? (
         <>
-          <section className="v-side pb-12 pt-4 md:pb-24 md:pt-8">
-            <h2 className="v-display v-h3">{copy.search.tryCategory}</h2>
-            <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 md:mt-10 md:gap-x-14 md:gap-y-14">
-              {main.map((type, index) => (
-                <li key={type.slug}>
-                  <Link href={catalogHref(locale, `/categorii/${type.slug}`)} className="group block">
-                    <Image
-                      src={type.cut}
-                      alt=""
-                      width={420}
-                      height={240}
-                      loading={index < 8 ? "eager" : "lazy"}
-                      className="v-lift h-20 w-full object-contain object-bottom drop-shadow-[0_8px_7px_rgb(13_23_48/0.22)] md:h-36"
-                    />
-                    <span className="mt-3 flex items-baseline justify-center gap-2 md:mt-5">
-                      <span className="min-w-0 wrap-anywhere font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) md:text-2xl">
-                        {breakable(typeTitle(locale, type))}
-                      </span>
-                      <span className="text-(--c-muted) max-md:text-sm">{type.count}</span>
-                    </span>
-                  </Link>
+          <section className="pb-12 pt-4 md:pb-24 md:pt-8">
+            <h2 className="v-display v-h3 v-side">{copy.search.tryCategory}</h2>
+            <ul className="v-side v-lot mt-4 grid grid-cols-3 gap-x-3 gap-y-6 [--loc:0.75rem] sm:grid-cols-5 md:mt-7 md:gap-x-8 md:gap-y-12 md:[--loc:2rem]">
+              {main.map((item, index) => (
+                // Pe telefon, trei rânduri întregi.
+                <li key={item.slug} className={index > 8 ? "max-sm:hidden" : undefined}>
+                  <Tile item={item} sizes="(min-width: 640px) 18vw, 32vw" eager={index < 5} />
                 </li>
               ))}
             </ul>
-            <p className="mt-8 md:mt-14">
+            <p className="v-side relative mt-7 md:mt-12">
               <Link href={catalogHref(locale, "/categorii")} className="v-button v-button-quiet v-press">
                 {copy.common.allCategories}
               </Link>

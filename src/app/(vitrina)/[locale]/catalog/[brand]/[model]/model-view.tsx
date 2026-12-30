@@ -152,7 +152,7 @@ export async function ModelView({ params }: { params: Params }) {
             <div className="lg:max-w-[52%]">{title}</div>
           </div>
           {/* Anii stau scriși pe perete, lângă mașină: după ei se vede dacă e generația bună. */}
-          <div className="v-wall v-wall-fresh [--floor:1.6rem] [--paint:52%] md:[--floor:2.6rem] lg:-mt-32">
+          <div className="v-wall v-wall-fresh [--floor:1.6rem] [--halou:-470%] [--paint:52%] md:[--floor:2.6rem] lg:-mt-32">
             <div className="v-side relative z-10 grid lg:grid-cols-[1fr_1.75fr] lg:items-end">
               <p className="mt-2 flex items-baseline justify-between gap-4 text-(--c-muted) lg:mb-14 lg:block lg:text-white">{facts}</p>
               {/* Pe pagina unei categorii mașina stă mai departe, ca piesele să fie mai aproape. */}

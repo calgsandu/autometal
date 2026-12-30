@@ -59,8 +59,11 @@ export function brandMeta(locale: CatalogLocale, stock: Stock) {
   return { title, description: `${stockLead(locale, stock)} ${visit[locale]}` };
 }
 
+/** În titlurile și descrierile pentru Google anii rămân scriși ca până acum: „1995 – 2006”. */
+const metaYears = (years?: string | null) => years?.replace("-", " – ");
+
 export function modelMeta(locale: CatalogLocale, stock: Stock & { car: string; years: string | null }) {
-  const car = [stock.car, stock.years].filter(Boolean).join(", ");
+  const car = [stock.car, metaYears(stock.years)].filter(Boolean).join(", ");
   return {
     title: locale === "ru" ? `Кузовные детали ${car} — Autometal` : `Piese de caroserie ${car} — Autometal`,
     description: `${stockLead(locale, { ...stock, car })} ${visit[locale]}`,
@@ -101,7 +104,7 @@ export function carTypeMeta(
   locale: CatalogLocale,
   { type, car, years, count }: { type: string; car: string; years?: string | null; count: number },
 ) {
-  const name = `${type} ${[car, years].filter(Boolean).join(", ")}`;
+  const name = `${type} ${[car, metaYears(years)].filter(Boolean).join(", ")}`;
   const parts = catalogCopy(locale).common.parts(count);
   return {
     title: `${name} — Autometal`,
@@ -126,7 +129,7 @@ type PartWords = {
 export function partMeta(locale: CatalogLocale, part: PartWords) {
   const { product } = catalogCopy(locale);
   const facts = [
-    [partName(part), part.years].filter(Boolean).join(", "),
+    [partName(part), metaYears(part.years)].filter(Boolean).join(", "),
     part.code ? `${product.code} ${part.code}` : null,
     part.price,
     part.price ? null : product.askPrice,

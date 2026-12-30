@@ -10,13 +10,8 @@ import {
 
 export function SearchBox({
   locale,
-  autoFocus = true,
-  live = false,
 }: {
   locale: CatalogLocale;
-  autoFocus?: boolean;
-  /** Pe pagina de căutare, rezultatele vin în timp ce scrii. */
-  live?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -38,29 +33,30 @@ export function SearchBox({
   const copy = catalogCopy(locale).search;
 
   const search = useCallback(
-    (text: string, replace: boolean) => {
+    (text: string) => {
       const base = catalogHref(locale, "/cauta");
       const href = text ? `${base}?q=${encodeURIComponent(text)}` : base;
       setSent(text);
-      startTransition(() => (replace ? router.replace(href, { scroll: false }) : router.push(href)));
+      startTransition(() => router.replace(href, { scroll: false }));
     },
     [locale, router],
   );
 
+  // Rezultatele vin în timp ce scrii.
   useEffect(() => {
     const text = value.trim();
-    if (!live || text === sent || text.length === 1) return;
-    const timer = setTimeout(() => search(text, true), 350);
+    if (text === sent || text.length === 1) return;
+    const timer = setTimeout(() => search(text), 350);
     return () => clearTimeout(timer);
-  }, [live, value, sent, search]);
+  }, [value, sent, search]);
 
   return (
     <form
       role="search"
-      className="flex items-center gap-3 border-b-[3px] border-(--c-accent)! pb-2 md:gap-5 md:pb-3"
+      className="flex items-center gap-3 border-b-[3px] border-white/50! pb-2 transition-colors focus-within:border-white! md:gap-5 md:pb-3"
       onSubmit={(event) => {
         event.preventDefault();
-        search(value.trim(), live);
+        search(value.trim());
       }}
     >
       <label className="flex min-w-0 flex-1 items-center gap-3 md:gap-5">
@@ -70,7 +66,7 @@ export function SearchBox({
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          className={`size-6 shrink-0 text-(--c-accent) md:size-10 ${pending ? "animate-spin" : ""}`}
+          className={`size-6 shrink-0 md:size-10 ${pending ? "animate-spin" : ""}`}
           aria-hidden
         >
           {pending ? (
@@ -85,7 +81,7 @@ export function SearchBox({
         <span className="sr-only">{copy.button}</span>
         <input
           ref={inputRef}
-          autoFocus={autoFocus}
+          autoFocus
           type="search"
           enterKeyHint="search"
           value={value}
@@ -100,7 +96,7 @@ export function SearchBox({
               setValue("");
               inputRef.current?.focus();
             }}
-            className="v-press grid size-11 shrink-0 place-items-center rounded-lg bg-(--c-surface-2) text-(--c-ink) hover:bg-(--c-hover)"
+            className="v-press grid size-11 shrink-0 place-items-center rounded-lg bg-white/15 hover:bg-white/25"
             aria-label={copy.clear}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4" aria-hidden>
@@ -111,7 +107,7 @@ export function SearchBox({
       </label>
       <button
         type="submit"
-        className="v-button v-press max-md:hidden"
+        className="v-button v-button-white v-press max-md:hidden"
       >
         {copy.button}
       </button>

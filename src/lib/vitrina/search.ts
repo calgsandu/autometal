@@ -9,8 +9,18 @@ const CYRILLIC_CARS: Record<string, string> = {
   спринтер: "sprinter", транзит: "transit", форд: "ford", фольксваген: "volkswagen", шкода: "skoda",
 };
 
-// Fără diacritice, „fără găuri” ar ieși la „faruri”: cuvântul nu spune nimic despre piesă.
-const isNoise = (word: string) => word === "fara";
+// Fără diacritice, „fără găuri” ar ieși la „faruri”; iar în „partea stângă”, doar „stânga” spune ceva.
+const isNoise = (word: string) => /^(fara|partea?)$/.test(word);
+
+/** Partea mașinii, în textul piesei: în prețuri e doar o literă. */
+export const SIDE_WORDS = { L: "stanga", R: "dreapta", LR: "stanga dreapta" };
+
+/** „stângă”, „stg”, „левый” → „stanga”: în căutare, cuvântul din `SIDE_WORDS`. */
+function sideWord(term: string) {
+  if (/^(stanga?|stg|лев\p{L}{0,2})$/u.test(term)) return SIDE_WORDS.L;
+  if (/^(dreapta?|drept|dr|прав\p{L}{0,2})$/u.test(term)) return SIDE_WORDS.R;
+  return term;
+}
 
 const SUFFIXES = [
   "urile", "uri", "ile", "ii", "le", "ul", "i", "e", "a",
@@ -55,7 +65,7 @@ export function searchEntry(
 function searchTerms(query: string) {
   return fold(query)
     .split(/[\s,;/]+/)
-    .map((term) => CYRILLIC_CARS[term] ?? term)
+    .map((term) => CYRILLIC_CARS[term] ?? sideWord(term))
     .filter((term) => term.length >= 2 && !isNoise(term));
 }
 

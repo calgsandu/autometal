@@ -1267,6 +1267,11 @@ details > summary svg {
   outline-color: #fff;
 }
 
+.v-blue ::selection {
+  background: #fff;
+  color: var(--c-accent);
+}
+
 /* În stratul de componente: o clasă Tailwind pusă pe același element câștigă. */
 @layer components {
   .v-side {
@@ -1494,8 +1499,9 @@ details > summary svg {
   position: absolute;
 }
 
+/* `--halou`: cât urcă umbra pe zid; unde vopseaua e mai joasă decât mașina, urcă mai puțin. */
 .vitrina .v-shadow::before {
-  inset: -820% -5% 30%;
+  inset: var(--halou, -820%) -5% 30%;
   background: radial-gradient(closest-side, rgb(4 14 66 / 0.5), rgb(4 14 66 / 0.26) 55%, transparent);
 }
 
@@ -1734,8 +1740,8 @@ details > summary svg {
   font-weight: 640;
   letter-spacing: -0.034em;
   line-height: 1.15;
-  color: var(--c-accent);
-  caret-color: var(--c-accent);
+  color: #fff;
+  caret-color: #fff;
 }
 
 .v-query,
@@ -1745,7 +1751,7 @@ details > summary svg {
 
 .v-query::placeholder {
   font-weight: 500;
-  color: #66748f;
+  color: rgb(255 255 255 / 0.72);
   opacity: 1;
 }
 
@@ -2226,6 +2232,13 @@ details > summary svg {
     color: var(--c-deep);
   }
 
+  /* Al doilea buton de pe zid, lângă cel alb. */
+  .v-button-wall {
+    background: none;
+    color: #fff;
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.55);
+  }
+
   /* Al doilea buton dintr-un ecran care are deja unul albastru plin. */
   .v-button-line {
     background: #fff;
@@ -2245,6 +2258,11 @@ details > summary svg {
 
   .v-button-white:hover {
     background: #dfe7fa;
+  }
+
+  .v-button-wall:hover {
+    background: none;
+    box-shadow: inset 0 0 0 2px #fff;
   }
 
   .v-button-line:hover {
