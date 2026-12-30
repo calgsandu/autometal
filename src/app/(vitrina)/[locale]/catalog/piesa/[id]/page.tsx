@@ -61,8 +61,9 @@ export default async function ProductPage({ params }: Props) {
   const suffix = `/piesa/${product.id}`;
   const words = describe(product, locale);
   const otherSide = product.otherSide;
-  // Fără poză, textul pornește de la marginea paginii, nu de lângă o planșă goală.
-  const column = image ? "lg:col-start-3 lg:pl-10 xl:pl-14 lg:pr-0" : "lg:col-start-2 lg:col-span-2 lg:px-0";
+  // Fără poză, textul ocupă ambele coloane: piesa în stânga, prețul și magazinul în dreapta.
+  const right = "lg:col-start-3 lg:pl-10 xl:pl-14 lg:pr-0";
+  const column = image ? right : "lg:col-start-2 lg:col-span-2 lg:px-0";
 
   return (
     <>
@@ -106,73 +107,79 @@ export default async function ProductPage({ params }: Props) {
           </div>
         ) : null}
 
-        <div className={`px-(--side) pb-6 pt-5 lg:row-start-2 lg:pb-12 lg:pt-3 ${column}`}>
-          <h1 className={`v-display leading-[1.06] ${image ? "text-[clamp(1.9rem,3.3vw,3.1rem)]" : "v-h2 max-w-[22ch]"}`}>
-            {product.description}
-          </h1>
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-lg text-(--c-muted) md:mt-6">
-            {product.code ? (
-              <>
-                {copy.product.code}
-                <CopyCode code={product.code} copy={copy.product.copyCode} copied={copy.product.copied} />
-              </>
+        <div className={`px-(--side) pb-6 pt-5 lg:row-start-2 lg:pb-12 lg:pt-3 ${column} ${image ? "" : "lg:grid lg:grid-cols-subgrid"}`}>
+          <div>
+            <h1 className={`v-display leading-[1.06] ${image ? "text-[clamp(1.9rem,3.3vw,3.1rem)]" : "v-h2 max-w-[22ch]"}`}>
+              {product.description}
+            </h1>
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-lg text-(--c-muted) md:mt-6">
+              {product.code ? (
+                <>
+                  {copy.product.code}
+                  <CopyCode code={product.code} copy={copy.product.copyCode} copied={copy.product.copied} />
+                </>
+              ) : null}
+              {product.isLocal ? <span>{copy.common.local}</span> : null}
+            </div>
+
+            {/* Aceeași piesă există pentru ambele părți: clientul o alege pe a lui. */}
+            {otherSide ? (
+              <nav aria-label={copy.product.side} className="mt-3 flex gap-7 md:mt-5 md:text-lg">
+                {(["left", "right"] as const).map((side) => (
+                  <Link
+                    key={side}
+                    href={catalogHref(locale, `/piesa/${side === otherSide.side ? otherSide.id : product.id}`)}
+                    aria-current={side === otherSide.side ? undefined : "page"}
+                    className="v-tab"
+                  >
+                    {copy.product[side]}
+                  </Link>
+                ))}
+              </nav>
             ) : null}
-            {product.isLocal ? <span>{copy.common.local}</span> : null}
           </div>
 
-          {/* Aceeași piesă există pentru ambele părți: clientul o alege pe a lui. */}
-          {otherSide ? (
-            <nav aria-label={copy.product.side} className="mt-3 flex gap-7 md:mt-5 md:text-lg">
-              {(["left", "right"] as const).map((side) => (
-                <Link
-                  key={side}
-                  href={catalogHref(locale, `/piesa/${side === otherSide.side ? otherSide.id : product.id}`)}
-                  aria-current={side === otherSide.side ? undefined : "page"}
-                  className="v-tab"
-                >
-                  {copy.product[side]}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-
-          {product.priceLei != null ? (
-            <div className="mt-6">
-              <p className="v-display text-5xl leading-none tabular-nums">{copy.common.price(product.priceLei)}</p>
-              {product.pairPriceLei != null ? (
-                <p className="mt-2 text-(--c-muted)">{copy.product.pairPrice(copy.common.price(product.pairPriceLei))}</p>
-              ) : null}
-            </div>
-          ) : (
-            <p className="mt-5 md:mt-7 md:text-lg">{copy.product.askPrice}</p>
-          )}
-
-          <dl className="mt-4 grid gap-3 md:mt-6">
-            {product.notes ? (
-              <div>
-                <dt className="text-(--c-muted)">{copy.product.notes}</dt>
-                <dd className="font-semibold">{product.notes}</dd>
+          <div className={image ? undefined : "lg:self-end lg:pl-10 xl:pl-14"}>
+            {product.priceLei != null ? (
+              <div className="mt-6">
+                <p className="v-display text-5xl leading-none tabular-nums">{copy.common.price(product.priceLei)}</p>
+                {product.pairPriceLei != null ? (
+                  <p className="mt-2 text-(--c-muted)">{copy.product.pairPrice(copy.common.price(product.pairPriceLei))}</p>
+                ) : null}
               </div>
-            ) : null}
-            {/* Cine vine din Google direct pe piesă află de aici unde e magazinul; în subsol e adresa firmei. */}
-            <div>
-              <dt className="text-(--c-muted)">{copy.nav.shop}</dt>
-              <dd className="font-semibold">
-                <a
-                  href={STORE.mapsUrl}
-                  target="_blank"
-                  rel="noopener"
-                  className="-my-3 inline-block py-3 underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
-                >
-                  {copy.shop.address}
-                </a>
-              </dd>
-            </div>
-          </dl>
+            ) : (
+              <p className="mt-5 md:mt-7 md:text-lg">{copy.product.askPrice}</p>
+            )}
+
+            <dl className="mt-4 grid gap-3 md:mt-6">
+              {product.notes ? (
+                <div>
+                  <dt className="text-(--c-muted)">{copy.product.notes}</dt>
+                  <dd className="font-semibold">{product.notes}</dd>
+                </div>
+              ) : null}
+              {/* Cine vine din Google direct pe piesă află de aici unde e magazinul; în subsol e adresa firmei. */}
+              <div>
+                <dt className="text-(--c-muted)">{copy.nav.shop}</dt>
+                <dd className="font-semibold">
+                  <a
+                    href={STORE.mapsUrl}
+                    target="_blank"
+                    rel="noopener"
+                    className="-my-3 inline-block py-3 underline decoration-(--c-line-strong) decoration-2 underline-offset-4 transition-colors hover:decoration-(--c-accent)"
+                  >
+                    {copy.shop.address}
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
         </div>
 
-        <div className="v-painted v-wall-fresh v-blue [--floor:2.6rem] lg:col-span-full lg:row-start-3 lg:grid lg:grid-cols-subgrid">
-          <div className={`px-(--side) pb-[calc(var(--floor)+1.6rem)] pt-5 lg:pb-[calc(var(--floor)+7rem)] lg:pt-9 ${column}`}>
+        <div className="v-painted v-wall-fresh v-blue [--floor:2.6rem] lg:col-span-full lg:row-start-3 lg:grid lg:min-h-[12rem] lg:grid-cols-subgrid">
+          <div
+            className={`px-(--side) pb-[calc(var(--floor)+1.6rem)] pt-5 lg:pt-9 ${image ? `lg:pb-[calc(var(--floor)+7rem)] ${right}` : "lg:col-start-2 lg:px-0 lg:pb-[calc(var(--floor)+2.2rem)]"}`}
+          >
             {product.cars.length > 0 ? (
               <>
                 <h2 className="text-base font-medium tracking-normal text-white/90 md:text-lg">{copy.product.compatibility}</h2>
@@ -196,7 +203,7 @@ export default async function ProductPage({ params }: Props) {
 
         {/* Pe telefon, butonul de sunat rămâne jos pe ecran cât citești; pe calculator stă pe perete. */}
         <div
-          className={`z-20 max-lg:sticky max-lg:bottom-0 max-lg:bg-white max-lg:px-(--side) max-lg:py-3 max-lg:shadow-[0_-10px_24px_rgb(12_28_69/0.12)] lg:row-start-3 lg:mb-[4.6rem] lg:self-end lg:justify-self-start ${column}`}
+          className={`z-20 max-lg:sticky max-lg:bottom-0 max-lg:bg-white max-lg:px-(--side) max-lg:py-3 max-lg:shadow-[0_-10px_24px_rgb(12_28_69/0.12)] lg:row-start-3 lg:mb-[4.6rem] lg:self-end lg:justify-self-start ${right}`}
         >
           <a href={STORE.phoneHref} className="v-button v-press min-h-14 text-xl max-lg:w-full lg:bg-white lg:text-(--c-deep) lg:hover:bg-[#dfe7fa]">
             <PhoneIcon className="size-[0.9em] lg:text-(--c-accent)" />

@@ -1,6 +1,7 @@
 import { ViewTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { breakable } from "./name";
 
 export type TypeItem = {
   slug: string;
@@ -43,7 +44,7 @@ export function Tile({
             {cut ? (
               <Image {...image} src={cut} alt="" className="v-lift v-spare-cut object-contain object-bottom" />
             ) : photo ? (
-              <span className="absolute inset-x-0 bottom-[14%] top-[30%] block mix-blend-multiply">
+              <span className="absolute -inset-x-[14%] -bottom-[4%] top-[12%] block mix-blend-multiply">
                 <Image {...image} src={photo} alt="" className="object-contain" />
               </span>
             ) : null}
@@ -54,9 +55,9 @@ export function Tile({
         className={`flex flex-wrap items-baseline gap-x-2 leading-tight ${inFront ? "h-[3rem] content-start pt-3 md:h-[4.6rem] md:pt-6" : "pt-2 md:pt-3"}`}
       >
         <span
-          className={`font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) ${place === "lead" ? "md:text-3xl md:leading-none" : "md:text-xl md:leading-tight"}`}
+          className={`min-w-0 wrap-anywhere font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) ${place === "lead" ? "md:text-3xl md:leading-none" : "md:text-xl md:leading-tight"}`}
         >
-          {item.name}
+          {breakable(item.name)}
         </span>
         <span className="text-(--c-muted) max-md:text-sm">{item.count}</span>
       </span>

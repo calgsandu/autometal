@@ -88,7 +88,7 @@ export default async function CategoryPage({ params }: Params) {
       {cut || photo ? (
         <div className="v-wall v-wall-fresh [--floor:1.6rem] [--paint:64%] md:[--floor:2.6rem] lg:-mt-24 lg:[--paint:50%]">
           <div className="v-side relative z-10 grid lg:grid-cols-[1fr_1.75fr] lg:items-end">
-            <p className="v-display mt-2 text-lg text-(--c-muted) lg:mb-14 lg:text-5xl lg:leading-none lg:text-white">
+            <p className="v-display mb-2.5 mt-2 text-lg text-(--c-muted) lg:mb-14 lg:text-5xl lg:leading-none lg:text-white">
               {copy.common.parts(type.count)}
             </p>
             <div className="mx-auto w-[86%] lg:w-[min(92%,88svh)]">

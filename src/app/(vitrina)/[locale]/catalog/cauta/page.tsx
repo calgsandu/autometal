@@ -10,6 +10,7 @@ import { pageMetadata } from "@/lib/vitrina/seo";
 import { SearchBox } from "./search-box";
 import { BrandGrid } from "../brand-grid";
 import { MAIN_TYPES, typeCutout } from "../main-types";
+import { breakable } from "../name";
 import { PartCell } from "../part-card";
 import { SheetFrame } from "../sheet-frame";
 import { Strip } from "../strip";
@@ -159,12 +160,12 @@ export default async function SearchPage({ params, searchParams }: Props) {
                       alt=""
                       width={420}
                       height={240}
-                      loading={index < 4 ? "eager" : "lazy"}
+                      loading={index < 8 ? "eager" : "lazy"}
                       className="v-lift h-20 w-full object-contain object-bottom drop-shadow-[0_8px_7px_rgb(13_23_48/0.22)] md:h-36"
                     />
                     <span className="mt-3 flex items-baseline justify-center gap-2 md:mt-5">
-                      <span className="font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) md:text-2xl">
-                        {typeTitle(locale, type)}
+                      <span className="min-w-0 wrap-anywhere font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) md:text-2xl">
+                        {breakable(typeTitle(locale, type))}
                       </span>
                       <span className="text-(--c-muted) max-md:text-sm">{type.count}</span>
                     </span>

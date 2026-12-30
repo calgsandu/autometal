@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CatalogLocale } from "@/lib/vitrina/i18n";
 import { breadcrumbNode, type Crumb } from "@/lib/vitrina/structured-data";
 import { JsonLd } from "./json-ld";
-import { Name } from "./name";
+import { breakable, Name } from "./name";
 import { Trail } from "./trail";
 
 type NamedLink = { name: string; href: string };
@@ -33,7 +33,7 @@ export function PageHead({
   return (
     <>
       {brand || car ? <JsonLd nodes={[breadcrumbNode(locale, crumbs)]} /> : <Trail locale={locale} crumbs={crumbs} />}
-      <h1 className="v-display v-h1 mt-1 text-pretty md:mt-2">
+      <h1 className="v-display v-h1 mt-1 text-pretty wrap-anywhere md:mt-2">
         {brand ? (
           <>
             <Link href={brand.href} className={link}>
@@ -43,17 +43,17 @@ export function PageHead({
         ) : null}
         {titleHref ? (
           <Link href={titleHref} className={link}>
-            {title}
+            {breakable(title)}
           </Link>
         ) : (
-          title
+          breakable(title)
         )}
         {car ? (
           <>
             {" "}
             <Link
               href={car.href}
-              className="mt-[0.28em] block w-fit text-[0.46em] leading-tight tracking-[-0.026em] text-(--c-accent) transition-colors hover:text-(--c-accent-hover)"
+              className="v-link mt-[0.28em] block w-fit text-[0.46em] leading-tight tracking-[-0.026em] text-(--c-accent) hover:text-(--c-accent-hover)"
             >
               {car.name}
             </Link>
