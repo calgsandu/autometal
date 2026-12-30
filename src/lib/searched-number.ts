@@ -4,6 +4,6 @@
  * căutarea cădea. Peste 9 cifre nu mai e nici număr de document, nici an.
  */
 export function searchedNumber(text: string): number | null {
-  const digits = /^#?\s*(\d{1,9})$/.exec(text.trim())?.[1];
+  const digits = /^\s*#?\s*(\d{1,9})\s*$/.exec(text)?.[1];
   return digits ? Number(digits) : null;
 }
