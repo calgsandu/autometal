@@ -1451,8 +1451,8 @@ details > summary svg {
   }
 }
 
-/* Pe calculator, mașina crește cât lasă înălțimea ecranului, ca propoziția de sub ea
-   să se vadă fără derulare. */
+/* Pe calculator, mașina crește cât lasă înălțimea ecranului, ca bara de sub ea să se
+   vadă fără derulare. */
 @media (min-width: 768px) {
   .v-stage {
     --wide: clamp(38rem, min(100vw - 5rem, (100svh - 35rem) * 2.2), 74rem);
@@ -1661,73 +1661,213 @@ details > summary svg {
   }
 }
 
-/* ---------- Propoziția „Mașina mea e …” ---------- */
+/* ---------- Alegerea mașinii și a piesei ---------- */
 
-.v-say {
-  font-size: clamp(1.8rem, 2.7vw, 2.6rem);
-  line-height: 1.32;
-  font-weight: 500;
-  letter-spacing: -0.026em;
-}
-
-/* Un cuvânt care se alege. Se vede textul, iar lista adevărată a telefonului sau a
-   browserului stă nevăzută peste el: așa cuvântul e exact cât îi trebuie. */
-.v-blank {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-  white-space: normal;
-  line-height: 1.12;
-  font-weight: 640;
-  color: var(--c-accent);
-  border-bottom: 2px solid currentColor;
-  transition: color 150ms;
-}
-
-/* Încă nealeasă: linie întreruptă, ca un loc de completat. */
-.v-blank[data-empty] {
-  font-weight: 500;
-  border-bottom-style: dashed;
-}
-
-.v-blank svg {
-  display: inline-block;
-  width: 0.42em;
-  margin-left: 0.18em;
-  vertical-align: 0.12em;
-}
-
-.v-blank select {
-  position: absolute;
-  inset: -0.3rem -0.35rem;
-  width: calc(100% + 0.7rem);
-  height: calc(100% + 0.6rem);
-  cursor: pointer;
-  opacity: 0;
-  letter-spacing: 0;
-}
-
-.v-blank:has(select:focus-visible) {
-  outline: 3px solid var(--c-accent);
-  outline-offset: 0.3rem;
-  border-radius: 2px;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .v-blank:hover {
-    color: var(--c-accent-hover);
+/* Un câmp: eticheta sus, alegerea sub ea. Lista e cea adevărată, întinsă pe tot
+   dreptunghiul, deci se apasă oriunde. */
+@layer components {
+  .v-field {
+    position: relative;
+    display: block;
+    min-width: 0;
   }
 }
 
-/* Cuvântul completat de pe mașină se aprinde o clipă, ca să se vadă legătura. */
-.v-blank[data-lit] {
+.v-field > span {
+  position: absolute;
+  inset: 0.8rem 1rem auto;
+  pointer-events: none;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  color: var(--c-muted);
+}
+
+.v-field select {
+  display: block;
+  width: 100%;
+  height: 4.5rem;
+  padding: 1.6rem 2rem 0 1rem;
+  appearance: none;
+  background: transparent;
+  color: var(--c-ink);
+  /* Sub 16px, iPhone-ul mărește singur pagina când atingi câmpul. */
+  font-size: max(1.125rem, 16px);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.v-field option {
+  color: var(--c-ink);
+  font-weight: 400;
+}
+
+.v-field::after {
+  content: "";
+  position: absolute;
+  right: 1.05rem;
+  bottom: 1.45rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--c-accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  pointer-events: none;
+}
+
+.v-field select:focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: -7px;
+  border-radius: 0.9rem;
+}
+
+/* Fără model ales, anul și piesa n-au ce arăta. */
+.v-field:has(select:disabled)::after {
+  visibility: hidden;
+}
+
+.v-field select:disabled {
+  color: var(--c-muted-2);
+  font-weight: 500;
+  opacity: 1;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-field select:not(:disabled):hover {
+    background-color: var(--c-surface-2);
+  }
+}
+
+/* Câmpul completat de pe mașină se aprinde o clipă, ca să se vadă legătura. */
+.v-field[data-lit] {
   animation: v-lit 1.4s ease-out;
 }
 
 @keyframes v-lit {
   from {
     background: rgb(28 73 200 / 0.24);
-    box-shadow: 0 0 0 0.35rem rgb(28 73 200 / 0.24);
+  }
+}
+
+/* Singur, în afara barei: are conturul lui. */
+.v-field-alone {
+  border-radius: var(--corner);
+  box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+
+/* Bara: patru câmpuri lipite și butonul la capăt, o singură planșă albă. */
+.v-finder {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: clip;
+}
+
+.v-finder > .v-field {
+  box-shadow: 1px 0 var(--c-line), 0 1px var(--c-line);
+}
+
+.v-finder > .v-button {
+  grid-column: 1 / -1;
+  min-height: 3.75rem;
+  border-radius: 0;
+  font-size: 1.125rem;
+}
+
+/* Lipit de margini, butonul se apasă doar cu textul; altfel s-ar vedea albul din spate. */
+.v-finder > .v-button:active {
+  transform: none;
+  background: var(--c-accent-hover);
+}
+
+.v-finder > .v-button > span {
+  transition: transform 140ms ease-out;
+}
+
+.v-finder > .v-button:active > span {
+  transform: scale(0.96);
+}
+
+.v-finder > .v-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -9px;
+  border-radius: 0;
+}
+
+/* Capătul cu butonul are lățimea lui, ca numărul de pe el să nu miște câmpurile. */
+@media (min-width: 640px) {
+  .v-finder {
+    grid-template-columns: 1fr 1fr 14rem;
+  }
+
+  .v-finder > .v-button {
+    grid-area: 1 / 3 / 3;
+    padding-inline: 1rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .v-finder {
+    grid-template-columns: 1.15fr 1.15fr 0.95fr 1.15fr 14rem;
+  }
+
+  .v-finder > .v-button {
+    grid-area: 1 / 5;
+  }
+}
+
+@media (min-width: 1280px) {
+  .v-field select {
+    height: 5.25rem;
+    padding: 2rem 2.6rem 0 1.5rem;
+    font-size: 1.3rem;
+  }
+
+  .v-field > span {
+    inset: 1.05rem 1.5rem auto;
+    font-size: 1rem;
+  }
+
+  .v-field::after {
+    right: 1.5rem;
+    bottom: 1.6rem;
+  }
+
+  .v-finder {
+    grid-template-columns: 1.15fr 1.15fr 0.85fr 1.15fr 17.5rem;
+  }
+
+  .v-finder > .v-button {
+    font-size: 1.3rem;
+  }
+}
+
+/* Pe telefon și tabletă, anul stă în rândul cu categoriile: rămâne doar alegerea. */
+@media (max-width: 1023px) {
+  .v-field-row {
+    box-shadow: -1px 0 var(--c-line);
+    border-radius: 0;
+  }
+
+  .v-field-row > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .v-field-row select {
+    height: 2.75rem;
+    padding: 0 1.6rem 0 1rem;
+    font-size: max(1.0625rem, 16px);
+  }
+
+  .v-field-row::after {
+    right: 0.4rem;
+    bottom: 1.2rem;
   }
 }
 

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fits, type YearRange } from "@/lib/vitrina/fits";
 import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
-import { Blank } from "../../blank";
+import { Field } from "../../field";
 import { SheetFrame } from "../../sheet-frame";
 import { Strip } from "../../strip";
 
@@ -104,21 +104,17 @@ export function PartsByType({
               </nav>
             ) : null}
             {years.length > 0 ? (
-              <p className={`shrink-0 lg:mb-6 ${hasMenu ? "" : "pl-(--side) max-lg:py-2 lg:pl-0"}`}>
-                <span className={`text-(--c-muted) ${hasMenu ? "max-lg:hidden" : ""}`}>{copy.story.yearLabel}: </span>
-                <Blank
-                  label={copy.story.yearLabel}
-                  text={year == null ? copy.lot.anyYear.toLocaleLowerCase(locale) : String(year)}
-                  empty={year == null}
-                  value={String(year ?? "")}
-                  onChange={(value) => choose(Number(value) || null)}
-                >
-                  <option value="">{copy.lot.anyYear}</option>
-                  {years.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </Blank>
-              </p>
+              <Field
+                label={copy.story.yearLabel}
+                value={String(year ?? "")}
+                onChange={(value) => choose(Number(value) || null)}
+                className={`v-field-alone shrink-0 lg:mb-6 ${hasMenu ? "v-field-row" : "max-lg:my-2 max-lg:ml-(--side)"}`}
+              >
+                <option value="">{copy.picker.anyYear}</option>
+                {years.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </Field>
             ) : null}
           </div>
         )}

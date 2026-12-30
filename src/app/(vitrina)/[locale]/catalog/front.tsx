@@ -12,8 +12,8 @@ const choiceOf = (vehicle: GarageVehicle | undefined): Choice => {
 };
 
 /**
- * Primul ecran: mașina ruginită și propoziția de sub ea vorbesc despre același lucru.
- * Mașina adusă de săgeți și piesa apăsată pe ea completează singure cuvintele.
+ * Primul ecran: mașina ruginită și câmpurile de sub ea vorbesc despre același lucru.
+ * Mașina adusă de săgeți și piesa apăsată pe ea le completează singure.
  */
 export function Front({ locale, vehicles, index }: { locale: CatalogLocale; vehicles: GarageVehicle[]; index: PartIndex }) {
   const [choice, setChoice] = useState(() => choiceOf(vehicles[0]));
