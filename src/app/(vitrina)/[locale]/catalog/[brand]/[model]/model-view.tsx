@@ -1,17 +1,16 @@
 import { notFound, redirect } from "next/navigation";
 import { getModelData, getPartsByCode } from "@/lib/vitrina/queries";
 import { brandLogo, coverPhoto, modelCut, modelImage, photosFirst } from "@/lib/vitrina/images";
-import { joinSides } from "@/lib/vitrina/part-title";
+import { listEntries } from "@/lib/vitrina/part-title";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import type { Metadata } from "next";
-import { catalogCopy, catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { brandMeta, carName, carTypeMeta, modelMeta, stockLead, typeTitle } from "@/lib/vitrina/phrases";
 import { hasTypePages, modelTypeSuffix, pageMetadata, TYPE_INDEX_FROM } from "@/lib/vitrina/seo";
 import { collectionNode } from "@/lib/vitrina/structured-data";
 import { CarCutout } from "../../car-cut";
 import { Garage } from "../../garage";
 import { JsonLd } from "../../json-ld";
-import { typeCutout } from "../../main-types";
 import { PageHead } from "../../page-head";
 import { PartCell } from "../../part-card";
 import { VEHICLES } from "../../vehicles";
@@ -68,7 +67,6 @@ export async function modelMetadata(params: Params): Promise<Metadata> {
 
 export async function ModelView({ params }: { params: Params }) {
   const [{ brand: brandSlug, model: modelSlug, tip }, locale] = await Promise.all([params, localeOf(params)]);
-  const copy = catalogCopy(locale);
   const [photoOf, data] = await Promise.all([getPhotoOf(), load(brandSlug, modelSlug, tip, locale)]);
   if (!data) notFound();
   // O categorie rămasă fără piese duce la model, nu la o pagină goală; tot acolo stau acum
@@ -111,12 +109,6 @@ export async function ModelView({ params }: { params: Params }) {
     photo: modelImage(brand.slug, model.slug),
     logo: brandLogo(brand.slug),
   };
-  const facts = (
-    <>
-      {model.years ? <span className="v-display text-lg lg:block lg:text-5xl lg:leading-none">{model.years}</span> : null}
-      <span className="lg:mt-3 lg:block lg:text-xl">{copy.common.parts(selected?.products.length ?? stock.count)}</span>
-    </>
-  );
 
   return (
     <>
@@ -154,7 +146,7 @@ export async function ModelView({ params }: { params: Params }) {
           {/* Anii stau scriși pe perete, lângă mașină: după ei se vede dacă e generația bună. */}
           <div className="v-wall v-wall-fresh [--floor:1.6rem] [--halou:-470%] [--paint:52%] md:[--floor:2.6rem] lg:-mt-32">
             <div className="v-side relative z-10 grid lg:grid-cols-[1fr_1.75fr] lg:items-end">
-              <p className="mt-2 flex items-baseline justify-between gap-4 text-(--c-muted) lg:mb-14 lg:block lg:text-white">{facts}</p>
+              <p className="v-display mt-2 text-lg text-(--c-muted) lg:mb-14 lg:text-5xl lg:leading-none lg:text-white">{model.years}</p>
               {/* Pe pagina unei categorii mașina stă mai departe, ca piesele să fie mai aproape. */}
               <div className={`relative mx-auto w-full ${selected ? "max-lg:w-4/5 lg:w-[min(100%,74svh)]" : "lg:w-[min(100%,96svh)]"}`}>
                 {picture.cut ? <span aria-hidden className="v-shadow" /> : null}
@@ -173,7 +165,7 @@ export async function ModelView({ params }: { params: Params }) {
       ) : (
         <div className="v-side pt-5 md:pt-9">
           {title}
-          <p className="mt-2 flex items-baseline gap-4 text-(--c-muted) md:mt-3">{facts}</p>
+          {model.years ? <p className="v-display mt-2 text-lg text-(--c-muted) md:mt-3">{model.years}</p> : null}
         </div>
       )}
 
@@ -185,14 +177,14 @@ export async function ModelView({ params }: { params: Params }) {
           slug: group.slug,
           title: group.title,
           href: catalogHref(locale, group.suffix),
-          thumb: coverPhoto(group.products, photoOf) ?? typeCutout(group.sourceName),
           ranges: group.products.map(({ from, to }) => ({ from, to })),
         }))}
         groups={listed.map((group, groupIndex) => ({
           slug: group.slug,
           title: group.title,
-          cells: joinSides(
-            group.products.map((product) => ({ ...product, image: photoOf(product) })),
+          cells: listEntries(
+            // Mașina e deja în titlu: sub piesă rămân doar anii ei, când merge doar la o parte din ei.
+            group.products.map((product) => ({ ...product, image: photoOf(product), meta: product.years })),
             locale,
             ({ from, to }) => `${from}-${to}`,
           ).map((entry, index) => {
@@ -201,8 +193,7 @@ export async function ModelView({ params }: { params: Params }) {
               from: part.from,
               to: part.to,
               photo: entry.cells.some((cell) => cell.part.image),
-              // Mașina e deja în titlu: sub piesă rămân doar anii ei, când merge doar la o parte din ei.
-              node: <PartCell key={part.id} locale={locale} entry={entry} meta={part.years} eager={groupIndex === 0 && index < 6} />,
+              node: <PartCell key={part.id} locale={locale} entry={entry} eager={groupIndex === 0 && index < 6} />,
             };
           }),
         }))}

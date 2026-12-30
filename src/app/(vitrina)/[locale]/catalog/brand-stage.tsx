@@ -9,26 +9,15 @@ export type BrandItem = {
   slug: string;
   name: string;
   href: string;
-  /** „12 modele” sau, într-o categorie, „34 de piese”. */
-  note: string;
   logo: string | null;
   car: CarCut | null;
 };
 
 /**
- * Mărcile, cu emblema lor. Pe ecranul lat, lângă ele e un perete vopsit pe care intră
- * mașina mărcii de sub mouse; pe telefon rămân doar emblemele.
+ * Mărcile, doar cu emblema lor; numele se scrie unde emblema lipsește. Pe ecranul lat,
+ * lângă ele e un perete vopsit pe care intră mașina mărcii de sub mouse.
  */
-export function BrandStage({
-  brands,
-  title,
-  noted,
-}: {
-  brands: BrandItem[];
-  title?: string;
-  /** Scrie nota și sub fiecare emblemă. */
-  noted: boolean;
-}) {
+export function BrandStage({ brands, title }: { brands: BrandItem[]; title?: string }) {
   const start = Math.max(0, brands.findIndex((brand) => brand.car));
   const [wanted, setWanted] = useState(start);
   // Mașina nouă intră abia după ce i s-a încărcat poza, ca peretele să nu rămână gol.
@@ -46,10 +35,7 @@ export function BrandStage({
       {title ? (
         // O bucată din același perete: pornește din marginea ecranului, cu mașina pe podea.
         <div className="v-blue v-painted hidden [--floor:3.6rem] lg:block">
-          <p className="pl-(--side) pt-10">
-            <span className="v-display block text-6xl leading-none">{brand.name}</span>
-            <span className="mt-3 block text-xl text-white/90">{brand.note}</span>
-          </p>
+          <p className="v-display pl-(--side) pt-10 text-6xl leading-none">{brand.name}</p>
           {brand.car ? (
             <span
               key={brand.slug}
@@ -89,19 +75,16 @@ export function BrandStage({
                 href={entry.href}
                 onPointerEnter={(event) => event.pointerType === "mouse" && show()}
                 onFocus={show}
-                className="v-press group flex h-full flex-col items-center justify-end gap-2 rounded-(--corner) px-1 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:gap-3 md:py-5 md:text-base md:leading-tight"
+                className="v-press group flex h-full flex-col items-center justify-center gap-1 rounded-(--corner) px-2 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:py-5 md:text-base md:leading-tight"
               >
-                <span className={`relative block h-9 w-full md:h-12 ${big ? "lg:h-18" : ""}`}>
+                <span className={`relative block w-full ${entry.logo ? "h-10 md:h-14" : "h-7 md:h-9"} ${big ? "lg:h-20" : ""}`}>
                   {entry.logo ? (
                     <Image src={entry.logo} alt="" fill sizes="(min-width: 1024px) 200px, 112px" className="v-lift object-contain" />
                   ) : entry.car ? (
                     <Image src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
                   ) : null}
                 </span>
-                <span>
-                  <span className={`block transition-colors group-hover:text-(--c-accent) ${big ? "lg:text-xl lg:font-semibold lg:leading-tight" : ""}`}>{entry.name}</span>
-                  {noted ? <span className="mt-0.5 block text-sm font-normal text-(--c-muted) md:mt-1">{entry.note}</span> : null}
-                </span>
+                <span className={entry.logo ? "sr-only" : "transition-colors group-hover:text-(--c-accent)"}>{entry.name}</span>
               </Link>
             </li>
           );

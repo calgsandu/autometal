@@ -63,7 +63,8 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
         const label = element.querySelector<HTMLElement>(`[data-pin="${pin.id}"]`)!;
         const inside = pin.visible && pin.x > 40 && pin.x < element.clientWidth - 40 && pin.y > 30 && pin.y < element.clientHeight;
         label.style.transform = `translate(${pin.x.toFixed(1)}px, ${pin.y.toFixed(1)}px)`;
-        label.style.opacity = inside ? "1" : "0";
+        // De departe, etichetele s-ar călca una pe alta: apar când camera s-a apropiat.
+        label.style.opacity = inside && view.near > 0.7 ? "1" : "0";
       }
     };
     // Desenăm doar când se schimbă ceva, nu la fiecare cadru.
@@ -154,7 +155,7 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
           {flat ? <Image src="/vitrina/zona.webp" alt="" fill sizes="(min-width: 1024px) 62vw, 100vw" className="object-cover object-[72%_50%]" /> : null}
           <canvas className="absolute inset-0 size-full cursor-grab touch-pan-y opacity-0 transition-opacity duration-500 active:cursor-grabbing group-data-ready:opacity-100" />
           {pins.map((pin) => (
-            <span key={pin.id} data-pin={pin.id} className="pointer-events-none absolute left-0 top-0 opacity-0">
+            <span key={pin.id} data-pin={pin.id} className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-300">
               {pin.id.startsWith("shop") ? (
                 <span className="absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center">
                   <span className="whitespace-nowrap rounded-lg bg-(--c-accent) px-2.5 py-1.5 text-base font-semibold tracking-[-0.02em] text-white shadow-[0_0_0_2px_#fff] md:px-4 md:py-2 md:text-2xl">
@@ -194,7 +195,7 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
         <p className="mt-3 max-w-[34ch] text-(--c-muted) md:mt-4 md:text-lg">{copy.place}</p>
         {STORE.hours.length > 0 ? (
           <dl className="mt-5 max-w-sm md:mt-7 md:text-lg">
-            <dt className="font-semibold">{info.hours}</dt>
+            <dt className="sr-only">{info.hours}</dt>
             {STORE.hours.map((row) => (
               // Rândul de azi iese în față.
               <dd
@@ -218,9 +219,12 @@ export function Place({ locale, heading: Heading = "h2" }: { locale: CatalogLoca
           <a href={DIRECTIONS} target="_blank" rel="noopener" className="v-button v-press">
             {copy.directions}
           </a>
-          <a href={STORE.phoneHref} className="v-button v-button-quiet v-press">
-            {STORE.phone}
-          </a>
+          {/* Pe prima pagină, telefonul e imediat dedesubt, la „Nu găsești piesa?”. */}
+          {Heading === "h1" ? (
+            <a href={STORE.phoneHref} className="v-button v-button-quiet v-press">
+              {STORE.phone}
+            </a>
+          ) : null}
         </div>
       </div>
     </div>

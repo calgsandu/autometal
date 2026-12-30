@@ -127,3 +127,58 @@ export function joinSides<Part extends SidedPart>(
     };
   });
 }
+
+type ListPart = SidedPart & {
+  isLocal: boolean;
+  /** Rândul mic de sub denumire: mașina sau anii ei. */
+  meta?: string | null;
+  years?: string | null;
+};
+
+/** O intrare cum se scrie în listă. `exact`: are nevoie și de cod, ca să se deosebească de alta. */
+export type ListEntry<Part> = PartEntry<Part> & { meta: string | null; exact: boolean };
+
+/** Valorile diferite ale lui `value`, pe grupuri cu aceeași `key`. */
+function distinct<T>(items: T[], key: (item: T) => string, value: (item: T) => string) {
+  const groups = new Map<string, Set<string>>();
+  for (const item of items) groups.set(key(item), (groups.get(key(item)) ?? new Set()).add(value(item)));
+  return groups;
+}
+
+/**
+ * Perechile unei liste, cu cât mai puțin text pe ele: anii și codul apar doar unde două piese
+ * ar arăta la fel, iar „stânga sau dreapta” nu se scrie, fiindcă nu e nimic de ales. Ce arată
+ * la fel și cu ele e aceeași piesă, trecută de două ori: rămâne una.
+ */
+export function listEntries<Part extends ListPart>(
+  parts: Part[],
+  locale: CatalogLocale,
+  same: (part: Part) => string | null,
+  /** Câte intrări se arată cel mult; se compară doar ele între ele. */
+  limit?: number,
+): ListEntry<Part>[] {
+  type Entry = PartEntry<Part>;
+  const short = ({ name, cells }: Entry) => `${name}|${cells[0].part.meta}`;
+  const long = (entry: Entry) => `${short(entry)}|${entry.cells[0].part.years}`;
+  const marks = ({ cells }: Entry) => cells.map(({ words, part }) => `${words}|${part.code}|${part.isLocal}`).join();
+
+  const seen = new Set<string>();
+  const entries = joinSides(parts, locale, same)
+    .filter((entry) => {
+      const look = `${long(entry)}|${marks(entry)}`;
+      return !seen.has(look) && seen.add(look);
+    })
+    .slice(0, limit);
+  const years = distinct(entries, short, long);
+  const twins = distinct(entries, long, marks);
+  return entries.map((entry) => {
+    const { part } = entry.cells[0];
+    const meta = [part.meta, years.get(short(entry))!.size > 1 ? part.years : null].filter(Boolean).join(", ");
+    return {
+      name: entry.name,
+      cells: entry.cells.map((cell) => (cell.words === SIDES[locale].any ? { ...cell, side: null, words: null } : cell)),
+      meta: meta || null,
+      exact: twins.get(long(entry))!.size > 1,
+    };
+  });
+}

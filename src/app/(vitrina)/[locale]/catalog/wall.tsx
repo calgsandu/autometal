@@ -6,39 +6,32 @@ import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { SHELF, type ShelfGroup } from "./shelf";
-import { ArrowButton, Strip, useOverflow } from "./strip";
+import { ArrowButton, useOverflow } from "./strip";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-export type WallGroup = Pick<ShelfGroup, "id" | "at" | "outline"> & {
-  name: string;
-  href: string;
-  /** `car` lipsește unde ar repeta numele grupului. */
-  parts: { id: string; code: string; title: string; car: string | null; image: string }[];
-};
+export type WallGroup = Pick<ShelfGroup, "id" | "at" | "outline"> & { name: string; href: string };
 
 /**
- * Peretele din magazin, ca un mic catalog: te depărtezi de el odată cu derularea,
- * apoi alegi un grup de piese și le vezi dedesubt.
+ * Peretele din magazin, ca un mic catalog: te depărtezi de el odată cu derularea, iar
+ * fiecare grup de piese are eticheta lui, care duce la modelul sau la categoria de pe ea.
  */
 export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGroup[] }) {
   const copy = catalogCopy(locale);
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const cut = useOverflow(scroller);
-  const [chosen, setChosen] = useState(Math.max(0, groups.findIndex((group) => group.id === "sprinter")));
-  const [lit, setLit] = useState<number | null>(null);
-  const [touched, setTouched] = useState(false);
-  const spot = lit ?? (touched ? chosen : null);
-  const group = groups[chosen];
+  /** Grupul de sub mouse: restul raftului se stinge. */
+  const [lit, setLit] = useState<string | null>(null);
 
   useGSAP(
     () => {
       // Pe telefon pornim din mijlocul raftului: săgețile apar în ambele părți.
       const element = scroller.current!;
-      element.scrollLeft = (group.at[0] / SHELF.width) * element.scrollWidth - element.clientWidth / 2;
+      const start = groups.find((group) => group.id === "sprinter") ?? groups[0];
+      element.scrollLeft = (start.at[0] / SHELF.width) * element.scrollWidth - element.clientWidth / 2;
       const media = gsap.matchMedia();
       media.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
         gsap
@@ -53,19 +46,11 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
     { scope: root },
   );
 
-  const smooth = () =>
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : ("smooth" as const);
   const move = (direction: 1 | -1) =>
-    scroller.current!.scrollBy({ left: direction * scroller.current!.clientWidth * 0.75, behavior: smooth() });
-  const choose = (index: number) => {
-    setChosen(index);
-    setTouched(true);
-    const element = scroller.current!;
-    element.scrollTo({
-      left: (groups[index].at[0] / SHELF.width) * element.scrollWidth - element.clientWidth / 2,
-      behavior: smooth(),
+    scroller.current!.scrollBy({
+      left: direction * scroller.current!.clientWidth * 0.75,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
-  };
 
   return (
     <section ref={root} className="pb-14 md:pb-32">
@@ -89,43 +74,41 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
                   </mask>
                 ))}
               </defs>
-              {groups.map((entry, index) => (
+              {groups.map((entry) => (
                 <rect
                   key={entry.id}
                   width="100%"
                   height="100%"
                   mask={`url(#raft-${entry.id})`}
-                  className={`fill-(--c-deep) transition-opacity duration-300 ${spot === index ? "opacity-70" : "opacity-0"}`}
+                  className={`fill-(--c-deep) transition-opacity duration-300 ${lit === entry.id ? "opacity-70" : "opacity-0"}`}
                 />
               ))}
             </svg>
-            <div role="group" aria-label={copy.story.pick}>
-              {groups.map((entry, index) => {
+            <ul>
+              {groups.map((entry) => {
                 const left = `${(entry.at[0] / SHELF.width) * 100}%`;
                 const top = `${(entry.at[1] / SHELF.height) * 100}%`;
                 return (
                   // Cu cât e mai aproape de margine, cu atât eticheta alunecă spre mijloc:
                   // nu iese din poză nici cel mai lung cuvânt.
-                  <span key={entry.id} className="absolute" style={{ left, top, translate: `-${left} -50%` }}>
-                    <button
-                      type="button"
+                  <li key={entry.id} className="absolute" style={{ left, top, translate: `-${left} -50%` }}>
+                    <Link
                       data-tag
-                      aria-pressed={touched && index === chosen}
-                      onClick={() => choose(index)}
-                      onPointerEnter={(event) => event.pointerType === "mouse" && setLit(index)}
+                      href={entry.href}
+                      onPointerEnter={(event) => event.pointerType === "mouse" && setLit(entry.id)}
                       onPointerLeave={() => setLit(null)}
-                      onFocus={() => setLit(index)}
+                      onFocus={() => setLit(entry.id)}
                       onBlur={() => setLit(null)}
-                      className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-base font-semibold md:px-4 md:py-2.5 md:text-lg shadow-[0_3px_14px_rgb(5_12_32/0.3)] transition-colors ${
-                        index === (spot ?? chosen) ? "bg-(--c-accent) text-white" : "bg-white text-(--c-ink)"
+                      className={`relative block whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-semibold before:absolute before:-inset-1.5 shadow-[0_3px_14px_rgb(5_12_32/0.3)] transition-colors md:px-4 md:py-2.5 md:text-lg ${
+                        lit === entry.id ? "bg-(--c-accent) text-white" : "bg-white text-(--c-ink)"
                       }`}
                     >
                       {entry.name}
-                    </button>
-                  </span>
+                    </Link>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         </div>
         {cut.left ? (
@@ -134,35 +117,6 @@ export function Wall({ locale, groups }: { locale: CatalogLocale; groups: WallGr
         {cut.right ? (
           <ArrowButton side="right" label={copy.common.forward} onClick={() => move(1)} className="absolute right-3 top-4 md:hidden" />
         ) : null}
-      </div>
-
-      <div className="pt-7 md:pt-12">
-        <div aria-live="polite" className="v-side flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <h3 className="v-display v-h3">{group.name}</h3>
-          <Link href={group.href} className="v-link font-semibold text-(--c-accent) md:text-lg">
-            {copy.story.all}
-          </Link>
-        </div>
-        <Strip
-          key={group.id}
-          locale={locale}
-          className="mt-4 [--arrow-y:3.6rem] md:mt-6 md:[--arrow-y:5rem]"
-          listClassName="gap-4 px-(--side) md:gap-8 lg:grid lg:grid-cols-6"
-        >
-          {group.parts.map((part) => (
-            <li key={part.id} className="w-36 shrink-0 md:w-44 lg:w-auto">
-              <Link href={catalogHref(locale, `/piesa/${part.id}`)} className="group block">
-                <span className="relative block aspect-[4/3]">
-                  <Image src={part.image} alt="" fill sizes="220px" className="v-lift object-contain object-bottom" />
-                </span>
-                <span className="mt-3 block font-semibold leading-snug transition-colors group-hover:text-(--c-accent)">
-                  {part.title}
-                </span>
-                {part.car ? <span className="mt-0.5 block text-sm text-(--c-muted) md:text-base">{part.car}</span> : null}
-              </Link>
-            </li>
-          ))}
-        </Strip>
       </div>
     </section>
   );

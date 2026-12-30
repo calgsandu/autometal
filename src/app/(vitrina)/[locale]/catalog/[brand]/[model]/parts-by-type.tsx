@@ -8,14 +8,12 @@ import { catalogCopy, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { Blank } from "../../blank";
 import { SheetFrame } from "../../sheet-frame";
 import { Strip } from "../../strip";
-import { TabThumb } from "../../tab-thumb";
 
 export type TypeLink = {
   slug: string;
   title: string;
   href: string;
-  thumb: string | null;
-  /** Anii fiecărei piese din categorie, ca numărul din meniu să țină cont de anul ales. */
+  /** Anii fiecărei piese: categoria fără piese pentru anul ales iese din meniu. */
   ranges: YearRange[];
 };
 
@@ -63,7 +61,7 @@ export function PartsByType({
   const shown = groups
     .map((group) => ({ ...group, cells: group.cells.filter((cell) => fits(cell, year)) }))
     .filter((group) => group.cells.length > 0);
-  const types = menu.map((type) => ({ ...type, count: type.ranges.filter((range) => fits(range, year)).length }));
+  const types = menu.filter(({ slug, ranges }) => slug === selected || ranges.some((range) => fits(range, year)));
   const query = year == null ? "" : `?an=${year}`;
 
   const choose = (value: number | null) => {
@@ -72,13 +70,10 @@ export function PartsByType({
     list.current?.scrollIntoView({ block: "start" });
   };
 
-  const tab = (slug: string | null, label: string, count: number, href: string, thumb: string | null = null) => (
+  const tab = (slug: string | null, label: string, href: string) => (
     <li key={slug ?? ""} className="shrink-0">
       <Link href={`${href}${query}#piese`} aria-current={selected === slug ? "page" : undefined} className="v-tab lg:min-h-10">
-        {/* În meniul din stânga ar strica alinierea: piesele se văd oricum alături. */}
-        <TabThumb src={thumb} className="lg:hidden" />
         {label}
-        <span className="font-normal text-(--c-muted-2) lg:ml-auto">{count}</span>
       </Link>
     </li>
   );
@@ -103,10 +98,8 @@ export function PartsByType({
             {hasMenu ? (
               <nav aria-label={copy.model.categories} className="min-w-0 flex-1 lg:order-last lg:flex-none">
                 <Strip locale={locale} listClassName="gap-7 pl-(--side) lg:flex-col lg:gap-0 lg:overflow-visible lg:pl-0">
-                  {tab(null, copy.common.all, types.reduce((sum, type) => sum + type.count, 0), base)}
-                  {types.map((type) =>
-                    type.count > 0 || type.slug === selected ? tab(type.slug, type.title, type.count, type.href, type.thumb) : null,
-                  )}
+                  {tab(null, copy.common.all, base)}
+                  {types.map(({ slug, title, href }) => tab(slug, title, href))}
                 </Strip>
               </nav>
             ) : null}
@@ -132,12 +125,12 @@ export function PartsByType({
 
         <section
           ref={list}
-          className="flex min-w-0 scroll-mt-32 flex-col gap-10 pb-14 pt-6 max-lg:px-(--side) md:gap-20 md:pb-28 lg:scroll-mt-20 lg:pt-0"
+          className="flex min-w-0 scroll-mt-32 flex-col gap-10 pb-14 pt-6 max-lg:px-(--side) md:gap-16 md:pb-28 lg:scroll-mt-20 lg:pt-0"
         >
           {shown.map((group) => (
             <div key={group.slug} className="v-swap [--from:1.5rem]">
               {/* Pe pagina unei categorii, numele ei e deja titlul paginii. */}
-              {selected == null ? <h2 className="v-display v-h2 mb-4 md:mb-7">{group.title}</h2> : null}
+              {selected == null ? <h2 className="v-display v-h3 mb-4 md:mb-6">{group.title}</h2> : null}
               <SheetFrame
                 wide={bare}
                 shown={group.cells.filter((cell) => cell.photo).map((cell) => cell.node)}

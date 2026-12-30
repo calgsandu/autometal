@@ -21,7 +21,7 @@ export async function GET() {
     "# Autometal",
     `> ${copy.metadata.description}`,
     [
-      `- Magazin: ${copy.shop.address}, ${copy.shop.city}, Moldova. ${copy.shop.place}`,
+      `- Magazin: ${copy.shop.address}, ${copy.shop.city}, Moldova. ${copy.shop.place} ${copy.shop.parkingNote}`,
       `- Telefon: ${STORE.phone} (+${STORE.phoneHref.replace(/\D/g, "")})`,
       ...(STORE.email ? [`- E-mail: ${STORE.email}`] : []),
       ...STORE.hours.map((row) => `- Program, ${row.label.ro}: ${row.opens}–${row.closes}`),

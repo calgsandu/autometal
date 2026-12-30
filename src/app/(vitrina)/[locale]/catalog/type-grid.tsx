@@ -54,10 +54,9 @@ export function TypeGrid({ items }: { items: TypeItem[] }) {
             <li key={item.href} className={`break-inside-avoid ${only(!small, !large)}`}>
               <Link
                 href={item.href}
-                className="group flex min-h-11 items-baseline justify-between gap-3 py-2 font-medium leading-snug lg:gap-1.5 lg:text-2xl lg:font-semibold lg:leading-snug lg:tracking-[-0.025em]"
+                className="block min-h-11 py-2 font-medium leading-snug transition-colors hover:text-(--c-accent) lg:text-2xl lg:font-semibold lg:leading-snug lg:tracking-[-0.025em]"
               >
-                <span className="transition-colors group-hover:text-(--c-accent)">{item.name}</span>
-                <span className="font-normal text-(--c-muted-2) lg:text-base lg:tracking-normal">{item.count}</span>
+                {item.name}
               </Link>
             </li>
           ))}

@@ -5,7 +5,7 @@ import { UPDATED, type InfoDoc } from "@/lib/vitrina/info";
 import { slugify } from "@/lib/vitrina/slug";
 import { Trail } from "./trail";
 
-/** Paginile de citit: titlul scris pe perete, textul dedesubt, cu cuprinsul lângă el. */
+/** Paginile de citit: titlul scris pe perete, textul dedesubt, la nevoie cu cuprinsul lângă el. */
 export function TextPage({
   locale,
   suffix,
@@ -33,8 +33,8 @@ export function TextPage({
           </div>
         </header>
       </div>
-      <div className="v-side grid gap-x-16 pb-14 pt-6 md:pb-32 md:pt-14 lg:grid-cols-[17rem_minmax(0,46rem)]">
-        <div className="self-start lg:sticky lg:top-28">{aside}</div>
+      <div className={`v-side grid gap-x-16 pb-14 pt-6 md:pb-32 md:pt-14 ${aside ? "lg:grid-cols-[17rem_minmax(0,46rem)]" : ""}`}>
+        {aside ? <div className="self-start lg:sticky lg:top-28">{aside}</div> : null}
         <div className="min-w-0">{children}</div>
       </div>
     </>

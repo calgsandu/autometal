@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { getBrandData, getTypeData } from "@/lib/vitrina/queries";
 import { brandLogo, modelCut, modelImage } from "@/lib/vitrina/images";
@@ -51,7 +50,6 @@ export async function BrandView({ params }: { params: Params }) {
   if (tip && !data.type) redirect(catalogHref(locale, data.suffix));
 
   const { brand, models, type, suffix } = data;
-  const logo = brandLogo(brand.slug);
   const modelSuffix = (slug: string) =>
     type ? modelTypeSuffix(`/${brand.slug}/${slug}`, type.slug) : `/${brand.slug}/${slug}`;
 
@@ -71,35 +69,22 @@ export async function BrandView({ params }: { params: Params }) {
           }),
         ]}
       />
-      <div className="v-side flex flex-col-reverse gap-x-8 pt-4 md:flex-row md:items-end md:justify-between md:pt-9">
-        <div className="min-w-0">
-          <PageHead
-            locale={locale}
-            crumbs={
-              type
-                ? [
-                    { name: catalogCopy(locale).categories.title, suffix: "/categorii" },
-                    { name: type.name, suffix: `/categorii/${type.slug}` },
-                    { name: brand.name, suffix },
-                  ]
-                : [{ name: brand.name, suffix }]
-            }
-            title={type?.name ?? brand.name}
-            titleHref={type ? catalogHref(locale, `/categorii/${type.slug}`) : undefined}
-            car={type ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
-          />
-        </div>
-        {logo ? (
-          <Image
-            src={logo}
-            alt=""
-            width={224}
-            height={160}
-            loading="eager"
-            decoding="sync"
-            className="h-9 w-16 shrink-0 object-contain object-left md:h-24 md:w-44 md:object-right"
-          />
-        ) : null}
+      <div className="v-side pt-4 md:pt-9">
+        <PageHead
+          locale={locale}
+          crumbs={
+            type
+              ? [
+                  { name: catalogCopy(locale).categories.title, suffix: "/categorii" },
+                  { name: type.name, suffix: `/categorii/${type.slug}` },
+                  { name: brand.name, suffix },
+                ]
+              : [{ name: brand.name, suffix }]
+          }
+          title={type?.name ?? brand.name}
+          titleHref={type ? catalogHref(locale, `/categorii/${type.slug}`) : undefined}
+          car={type ? { name: brand.name, href: catalogHref(locale, `/${brand.slug}`) } : null}
+        />
       </div>
       <Lot
         locale={locale}
@@ -113,7 +98,7 @@ export async function BrandView({ params }: { params: Params }) {
           to: model.to,
           cut: modelCut(brand.slug, model.slug),
           photo: modelImage(brand.slug, model.slug),
-          logo,
+          logo: brandLogo(brand.slug),
         }))}
       />
     </>

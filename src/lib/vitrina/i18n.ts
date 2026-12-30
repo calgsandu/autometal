@@ -8,9 +8,6 @@ type CatalogDictionary = {
     chooseCar: string;
     /** Pe mașină, lângă mâna care arată unde se apasă. */
     tap: string;
-    hint: string;
-    promise: string;
-    start: string;
     fresh: string;
     material: string;
     progress: (done: number, total: number) => string;
@@ -41,7 +38,6 @@ type CatalogDictionary = {
     /** Întrebarea cu vârsta mașinii și răspunsul nostru. */
     question: (age: number) => string;
     answer: (age: number, models: number) => string;
-    text: string;
     wallAlt: string;
     pick: string;
     all: string;
@@ -54,6 +50,8 @@ type CatalogDictionary = {
     address: string;
     city: string;
     place: string;
+    /** Doar la întrebări: pe hartă, parcarea se vede. */
+    parkingNote: string;
     booth: (name: string) => string;
     parking: string;
     stadium: string;
@@ -64,8 +62,6 @@ type CatalogDictionary = {
   };
   footer: {
     question: string;
-    answer: string;
-    search: string;
     /** Linkurile de jos, spre paginile de informații. */
     pages: string;
     credit: string;
@@ -134,11 +130,12 @@ type CatalogDictionary = {
     results: (count: number) => string;
     emptyQuery: string;
     emptyResults: string;
-    resultsFor: (count: number, query: string) => string;
+    /** Tot ce s-a găsit e pentru o singură mașină. */
+    partsFor: (count: number, car: string) => string;
+    /** Primul filtru: „Toate piesele”, apoi categoriile; „Toate mărcile”, apoi mărcile. */
+    allBrands: string;
     more: (count: number) => string;
     noResultsFor: (query: string) => string;
-    tryCategory: string;
-    tryBrand: string;
     clear: string;
   };
   product: {
@@ -192,9 +189,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       lead: "Avem piese noi de caroserie pentru ea.",
       chooseCar: "Alege mașina",
       tap: "Apasă aici",
-      hint: "Repară mașina",
-      promise: "Apasă pe tabla veche și pune în loc piesa nouă.",
-      start: "Începe",
       fresh: "Piesă nouă Autometal",
       material: "tablă zincată",
       progress: (done, total) => `${done} din ${total} piese schimbate`,
@@ -223,7 +217,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       question: (age) => (age === 0 ? "Mașina ta e de anul ăsta?" : `Mașina ta are ${roCount(age, "an", "ani")}?`),
       answer: (age, models) =>
         age === 20 ? "Și noi." : models > 0 ? "Avem piese și pentru ea." : "Pentru ea încă n-avem piese.",
-      text: "De 20 de ani vindem piese de caroserie.",
       wallAlt: "Peretele cu piese din magazin: panouri, praguri și arce, cu mașina scrisă pe fiecare",
       pick: "Alege de pe raft",
       all: "Vezi toate piesele",
@@ -238,7 +231,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       title: "Vino la magazin",
       address: "Calea Orheiului 112, buticele 110A\u00a0și\u00a0514",
       city: "Chișinău",
-      place: "În piața de piese auto Autovaz, lângă Zikkurat. Parcarea e chiar la intrare.",
+      place: "În piața de piese auto Autovaz, lângă Zikkurat.",
+      parkingNote: "Parcarea e chiar la intrare.",
       booth: (name) => `Buticul ${name}`,
       parking: "Parcare",
       stadium: "Stadion",
@@ -249,8 +243,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     footer: {
       question: "Nu găsești piesa?",
-      answer: "Sună-ne și îți spunem dacă o avem.",
-      search: "Caută în catalog",
       pages: "Informații",
       credit: "Aplicație de",
     },
@@ -319,12 +311,11 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       results: (count) => `${count} rezultate`,
       emptyQuery: "Introdu cel puțin două caractere pentru a începe căutarea.",
       emptyResults: "Nu am găsit piese pentru această căutare.",
-      resultsFor: (count, query) => `${roCount(count, "piesă", "piese")} pentru „${query}”`,
+      partsFor: (count, car) => `${roCount(count, "piesă", "piese")} pentru ${car}`,
+      allBrands: "Toate mărcile",
       more: (count) => `Arată încă ${count}`,
       noResultsFor: (query) =>
         `Nimic găsit pentru „${query}”. Încearcă un cod, o categorie sau numele modelului.`,
-      tryCategory: "Caută după categorie",
-      tryBrand: "Sau alege mașina",
       clear: "Șterge",
     },
     product: {
@@ -377,9 +368,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       lead: "У нас есть для неё новые кузовные детали.",
       chooseCar: "Выберите автомобиль",
       tap: "Нажмите здесь",
-      hint: "Почините машину",
-      promise: "Нажмите на старый металл и поставьте новую деталь.",
-      start: "Начать",
       fresh: "Новая деталь Autometal",
       material: "оцинкованная сталь",
       progress: (done, total) => `Заменено ${done} из ${total}`,
@@ -409,7 +397,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
         age === 0 ? "Машина этого года?" : `Вашей машине ${age} ${russianPlural(age, "год", "года", "лет")}?`,
       answer: (age, models) =>
         age === 20 ? "Нам тоже." : models > 0 ? "Есть детали и для неё." : "Для неё деталей пока нет.",
-      text: "Мы 20 лет продаём кузовные детали.",
       wallAlt: "Стена с деталями в магазине: панели, пороги и арки, на каждой написана машина",
       pick: "Выберите с полки",
       all: "Смотреть все детали",
@@ -422,7 +409,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       title: "Приезжайте в магазин",
       address: "Calea Orheiului 112, бутики 110A\u00a0и\u00a0514",
       city: "Кишинёв",
-      place: "На рынке автозапчастей Autovaz, рядом с Zikkurat. Парковка прямо у входа.",
+      place: "На рынке автозапчастей Autovaz, рядом с Zikkurat.",
+      parkingNote: "Парковка прямо у входа.",
       booth: (name) => `Бутик ${name}`,
       parking: "Парковка",
       stadium: "Стадион",
@@ -433,8 +421,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     footer: {
       question: "Не нашли нужную деталь?",
-      answer: "Позвоните, и мы подскажем.",
-      search: "Поиск по каталогу",
       pages: "Информация",
       credit: "Разработано в",
     },
@@ -503,13 +489,11 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       results: (count) => `${count} ${russianPlural(count, "результат", "результата", "результатов")}`,
       emptyQuery: "Введите не менее двух символов, чтобы начать поиск.",
       emptyResults: "По вашему запросу детали не найдены.",
-      resultsFor: (count, query) =>
-        `${count} ${russianPlural(count, "деталь", "детали", "деталей")} по запросу «${query}»`,
+      partsFor: (count, car) => `${count} ${russianPlural(count, "деталь", "детали", "деталей")} для ${car}`,
+      allBrands: "Все марки",
       more: (count) => `Показать ещё ${count}`,
       noResultsFor: (query) =>
         `По запросу «${query}» ничего не найдено. Попробуйте код, категорию или модель.`,
-      tryCategory: "Искать по категории",
-      tryBrand: "Или выберите автомобиль",
       clear: "Очистить",
     },
     product: {

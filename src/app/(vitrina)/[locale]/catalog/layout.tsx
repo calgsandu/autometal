@@ -50,19 +50,11 @@ export default async function VitrinaLayout({
     { name: copy.info.privacy, suffix: "/confidentialitate" },
     { name: copy.info.terms, suffix: "/termeni" },
   ];
-  const contact = (
-    <div className="flex flex-wrap items-center gap-3">
-      <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
-        <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
-        {STORE.phone}
-      </a>
-      <Link
-        href={search}
-        className="v-button v-button-wall v-press in-[:has([data-cautare])]:hidden md:min-h-16 md:px-7 md:text-xl"
-      >
-        {copy.footer.search}
-      </Link>
-    </div>
+  const call = (
+    <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
+      <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
+      {STORE.phone}
+    </a>
   );
   return (
     <div
@@ -95,12 +87,12 @@ export default async function VitrinaLayout({
           <div className="hidden items-center gap-7 font-medium text-(--c-muted) lg:flex">
             {(
               [
-                ["#categorii", copy.nav.categories],
+                ["/categorii", copy.nav.categories],
                 ["#marci", copy.nav.brands],
                 ["#magazin", copy.nav.shop],
               ] as const
-            ).map(([anchor, label]) => (
-              <Link key={anchor} href={catalogHref(locale, anchor)} className="v-link hover:text-(--c-ink)">
+            ).map(([suffix, label]) => (
+              <Link key={suffix} href={catalogHref(locale, suffix)} className="v-link hover:text-(--c-ink)">
                 {label}
               </Link>
             ))}
@@ -156,9 +148,8 @@ export default async function VitrinaLayout({
           home={
             <div className="v-blue v-road v-painted in-[:has([data-capat])]:hidden">
               <div className="v-side relative z-10 pt-12 md:pt-20">
-                <p className="v-display v-h2">{copy.footer.question}</p>
-                <p className="mb-6 mt-3 text-lg md:mb-9 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-                {contact}
+                <p className="v-display v-h2 mb-6 md:mb-9">{copy.footer.question}</p>
+                {call}
               </div>
               <DriveCar
                 vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
@@ -169,12 +160,9 @@ export default async function VitrinaLayout({
           }
           inner={
             <div className="v-blue v-painted in-[:has([data-capat])]:hidden">
-              <div className="v-side flex flex-col gap-x-14 gap-y-6 pb-[calc(var(--floor)+2.2rem)] pt-9 md:pb-[calc(var(--floor)+3.2rem)] md:pt-13 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <p className="v-display text-3xl leading-tight md:text-[2.75rem]">{copy.footer.question}</p>
-                  <p className="mt-1.5 text-lg md:text-xl">{copy.footer.answer}</p>
-                </div>
-                {contact}
+              <div className="v-side flex flex-wrap items-center gap-x-14 gap-y-5 pb-[calc(var(--floor)+2.2rem)] pt-9 md:justify-between md:pb-[calc(var(--floor)+3.2rem)] md:pt-13">
+                <p className="v-display text-3xl leading-tight md:text-[2.75rem]">{copy.footer.question}</p>
+                {call}
               </div>
             </div>
           }
@@ -182,19 +170,23 @@ export default async function VitrinaLayout({
         <div className="v-side flex flex-col gap-x-10 gap-y-5 pt-6 font-medium md:flex-row md:justify-between md:pt-9">
           <nav aria-label={copy.footer.pages} className="flex flex-wrap gap-x-7 gap-y-3">
             {pages.map((page) => (
-              <Link key={page.suffix} href={catalogHref(locale, page.suffix)} className="v-link hover:text-(--c-accent)">
+              // Pe ecranul lat, categoriile sunt deja în antet.
+              <Link
+                key={page.suffix}
+                href={catalogHref(locale, page.suffix)}
+                className={`v-link hover:text-(--c-accent) ${page.suffix === "/categorii" ? "lg:hidden" : ""}`}
+              >
                 {page.name}
               </Link>
             ))}
           </nav>
-          <ul className="flex flex-wrap gap-x-7 gap-y-3">
+          <ul className="-m-2.5 flex">
             {STORE.social.map(({ id, name, url }) => (
               <li key={id}>
-                <a href={url} target="_blank" rel="noopener" className="v-link inline-flex items-center gap-2 hover:text-(--c-accent)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 shrink-0" fill="currentColor">
+                <a href={url} target="_blank" rel="noopener" aria-label={name} className="grid size-11 place-items-center transition-colors hover:text-(--c-accent)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="currentColor">
                     <path d={SOCIAL_ICONS[id]} />
                   </svg>
-                  {name}
                 </a>
               </li>
             ))}

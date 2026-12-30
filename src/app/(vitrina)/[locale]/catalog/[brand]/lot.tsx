@@ -113,20 +113,19 @@ export function Lot({
 
       {counts.length > 0 ? (
         <div className="v-side mt-8 grid gap-x-12 gap-y-3 md:mt-14 md:grid-cols-[minmax(0,17rem)_1fr] md:items-end">
-          <div aria-live="polite" className="flex items-baseline justify-between gap-4 md:block">
+          <div className="flex items-baseline justify-between gap-4 md:block">
             <p className="v-display v-h3">{copy.story.yearLabel}</p>
-            <p className="text-(--c-muted) md:mt-2 md:min-h-14">
-              {year == null ? (
-                copy.common.models(models.length)
-              ) : (
-                <>
-                  <span className="block max-md:hidden">{matching > 0 ? copy.lot.match(matching) : copy.lot.none}</span>
-                  <button type="button" onClick={() => setYear(null)} className="font-semibold text-(--c-accent) hover:text-(--c-accent-hover)">
-                    {copy.lot.reset}
-                  </button>
-                </>
+            <div className="md:mt-2 md:min-h-14">
+              {/* Mașinile din alți ani se sting; în cuvinte, doar când nu rămâne niciuna. */}
+              <p aria-live="polite" className={matching > 0 ? "sr-only" : "text-(--c-muted) max-md:sr-only"}>
+                {year == null ? null : matching > 0 ? copy.lot.match(matching) : copy.lot.none}
+              </p>
+              {year == null ? null : (
+                <button type="button" onClick={() => setYear(null)} className="font-semibold text-(--c-accent) hover:text-(--c-accent-hover)">
+                  {copy.lot.reset}
+                </button>
               )}
-            </p>
+            </div>
           </div>
           <YearSlider
             counts={counts}
@@ -135,7 +134,6 @@ export function Lot({
             lit={year != null}
             onChange={setYear}
             label={copy.story.yearLabel}
-            hint={copy.story.drag}
             className="h-28 md:h-40"
           />
         </div>

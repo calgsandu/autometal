@@ -20,7 +20,8 @@ export function YearSlider({
   year: number;
   onChange: (year: number) => void;
   label: string;
-  hint: string;
+  /** Cum se folosește; în pagina mărcii se înțelege din bare. */
+  hint?: string;
   className?: string;
   /** Fals cât timp nu s-a ales niciun an: nicio bară nu e aprinsă. */
   lit?: boolean;
@@ -59,7 +60,7 @@ export function YearSlider({
       </div>
       <div className="mt-2 flex justify-between px-1 text-(--c-muted)">
         <span>{first}</span>
-        <span>{hint}</span>
+        {hint ? <span>{hint}</span> : null}
         <span>{first + counts.length - 1}</span>
       </div>
     </div>

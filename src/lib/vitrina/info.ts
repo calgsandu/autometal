@@ -315,7 +315,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
   const parts = copy.common.parts(facts.products);
   const models = copy.common.models(facts.models);
   const hours = STORE.hours.map((row) => `${row.label[locale]}: ${row.opens}-${row.closes}.`).join(" ");
-  const place = `${address(locale)}. ${copy.shop.place}`;
+  const place = `${address(locale)}. ${copy.shop.place} ${copy.shop.parkingNote}`;
   const items =
     locale === "ru"
       ? [

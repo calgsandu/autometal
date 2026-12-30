@@ -54,7 +54,6 @@ export function Years({
             <span className="block">{copy.question(last - year)}</span>
             <span className="block">{copy.answer(last - year, matching.length)}</span>
           </h2>
-          <p className="mt-4 text-lg md:mt-6 md:text-2xl">{copy.text}</p>
         </div>
         {/* Mașinile stau pe podea, în fața peretelui; numele e scris jos, în fața lor. */}
         <ul className="v-side mt-6 grid grid-cols-3 gap-x-3 md:mt-8 md:gap-x-6 lg:grid-cols-6">
@@ -70,8 +69,8 @@ export function Years({
                     className="aspect-[4/3]"
                   />
                 </span>
-                <span className="block h-[5.5rem] pt-4 leading-tight md:h-[6.5rem] md:pt-6 md:text-lg md:leading-tight">
-                  <span className="block text-(--c-muted)">{model.brand}</span>
+                <span className="block h-[4.5rem] pt-4 leading-tight md:h-[5rem] md:pt-6 md:text-lg md:leading-tight">
+                  <span className="sr-only">{model.brand}</span>{" "}
                   <span className="font-semibold group-hover:text-(--c-accent)">{model.name}</span>
                 </span>
               </Link>
@@ -90,7 +89,7 @@ export function Years({
           hint={copy.drag}
           className="h-36 md:h-56"
         />
-        <p aria-live="polite" className="mt-4 text-lg md:mt-6 md:text-xl">
+        <p aria-live="polite" className="sr-only">
           {copy.yearModels(matching.length)}
         </p>
       </div>

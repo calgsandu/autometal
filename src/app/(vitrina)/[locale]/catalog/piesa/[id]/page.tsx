@@ -161,7 +161,7 @@ export default async function ProductPage({ params }: Props) {
               ) : null}
               {/* Cine vine din Google direct pe piesă află de aici unde e magazinul; în subsol e adresa firmei. */}
               <div>
-                <dt className="text-(--c-muted)">{copy.nav.shop}</dt>
+                <dt className="sr-only">{copy.nav.shop}</dt>
                 <dd className="font-semibold">
                   <a
                     href={STORE.mapsUrl}
@@ -217,7 +217,7 @@ export default async function ProductPage({ params }: Props) {
         <section className="v-side pb-14 pt-10 md:pb-28 md:pt-20">
           <div className="flex items-end justify-between gap-x-10 gap-y-4 max-md:flex-wrap">
             <h2 className="text-[clamp(1.7rem,2.7vw,2.5rem)] leading-[1.08]">
-              {car ? `${copy.product.otherPartsFor} ${car}` : copy.product.related}
+              {car ? `${copy.product.otherPartsFor} ${product.model.name}` : copy.product.related}
             </h2>
             <Link href={modelHref} className="v-button v-button-quiet v-press shrink-0">
               {copy.story.all}
@@ -226,7 +226,12 @@ export default async function ProductPage({ params }: Props) {
           <div className="mt-6 md:mt-12">
             <PartSheet
               locale={locale}
-              parts={product.related.toSorted(photosFirst(photoOf)).map((entry) => ({ ...entry, image: photoOf(entry), meta: entry.years }))}
+              parts={product.related.toSorted(photosFirst(photoOf)).map((entry) => ({
+                ...entry,
+                image: photoOf(entry),
+                // Anii se scriu doar când sunt alții decât ai piesei de sus.
+                meta: entry.years === product.years ? null : entry.years,
+              }))}
               limit={4}
             />
           </div>

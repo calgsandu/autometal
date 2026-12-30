@@ -1863,41 +1863,6 @@ details > summary svg {
   }
 }
 
-/* Eticheta de raft: partea și codul piesei. Se vopsește când ajungi la ea. Stă peste zona de
-   apăsat a etichetei vecine, care pe telefon ocupă jumătate de card. */
-@layer components {
-  .v-label {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    align-content: center;
-    justify-content: space-between;
-    gap: 0 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.4rem 0.75rem;
-    border-radius: var(--corner);
-    background: var(--c-surface-2);
-    line-height: 1.25;
-    transition:
-      background-color 180ms,
-      color 180ms;
-  }
-
-  a:is(:focus-visible, :active) > .v-label {
-    background: var(--c-accent);
-    color: #fff;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    a:hover > .v-label {
-      background: var(--c-accent);
-      color: #fff;
-    }
-  }
-}
-
 /* Parcarea: pe fiecare rând, același zid merge de la o margine a paginii la cealaltă, dar
    aici e doar grunduit. Locul din spatele mașinii se vopsește cu trafaletul când ajungi la
    ea. Fiecare loc desenează zidul întregului rând: fiind la fel, bucățile se suprapun fără
