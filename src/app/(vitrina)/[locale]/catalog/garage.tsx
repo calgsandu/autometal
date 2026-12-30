@@ -247,7 +247,14 @@ export function Garage({
       className="grid overflow-x-clip [grid-template-areas:'titlu'_'scena'_'masina'_'piese'_'info'] lg:grid-cols-[1fr_auto] lg:[grid-template-areas:'titlu_info'_'scena_scena'_'piese_piese']"
     >
       <div className="v-side pb-3 pt-4 [grid-area:titlu] md:pt-7 lg:pr-0">
-        {ownHeading ?? <h1 className="v-display v-h1 max-sm:max-w-[7em] lg:text-nowrap!">{copy.title}</h1>}
+        {ownHeading ?? (
+          <h1>
+            <span className="v-display v-h1 block max-sm:max-w-[7em] lg:text-nowrap!">{copy.title}</span>
+            <span className="mt-1.5 block text-lg font-normal leading-snug tracking-normal text-(--c-muted) md:text-xl md:leading-snug">
+              {copy.lead}
+            </span>
+          </h1>
+        )}
       </div>
 
       <div className="v-wall v-wall-fresh v-stage flex items-end [grid-area:scena]">

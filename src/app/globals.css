@@ -1427,7 +1427,7 @@ details > summary svg {
    să se vadă fără derulare. */
 @media (min-width: 768px) {
   .v-stage {
-    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 28.5rem) * 2.2), 74rem);
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 30rem) * 2.2), 74rem);
     --floor: 2.1rem;
   }
 }
