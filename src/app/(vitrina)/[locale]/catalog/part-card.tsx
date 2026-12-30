@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ViewTransition } from "react";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
+import { joinSides, type PartEntry } from "@/lib/vitrina/part-title";
 import { SheetFrame } from "./sheet-frame";
 
 export type CardPart = {
@@ -10,65 +11,111 @@ export type CardPart = {
   description: string;
   isLocal: boolean;
   priceLei: number | null;
+  image: string | null;
 };
 
 /**
- * O piesă din listă (model, căutare, „alte piese”). Cea cu poză stă pe un fond deschis
- * în care se pierde albul pozei; cea fără poză e doar text, nu un pătrat gri gol.
+ * O piesă din listă (model, categorie, căutare, „alte piese”), cu eticheta ei de raft: partea
+ * și codul. Stânga și dreapta aceleiași piese stau în același card, fiecare cu eticheta ei.
+ * Fără poză, piesa e un rând: denumirea, apoi etichetele pe două coloane, ca într-un registru.
  */
 export function PartCell({
   locale,
-  part,
-  image,
+  entry: { name, cells },
   meta,
   eager = false,
 }: {
   locale: CatalogLocale;
-  part: CardPart;
-  image: string | null;
-  /** Rândul mic de sub cod: mașina sau anii ei. */
+  entry: PartEntry<CardPart>;
+  /** Rândul mic de sub denumire: mașina sau anii ei. */
   meta?: string | null;
   /** Celulele din primul ecran: poza pornește odată cu pagina. */
   eager?: boolean;
 }) {
-  const copy = catalogCopy(locale).common;
+  const copy = catalogCopy(locale);
+  const photos = cells.filter(({ part }) => part.image);
+  const pictured = photos.length > 0;
+  /** Fără parte în denumire: pe un rând, eticheta stă lângă nume, și pe telefon. */
+  const whole = cells[0].side == null;
+
+  /**
+   * Se apasă tot cardul, nu doar eticheta. La o pereche cu poză, jumătatea stângă duce la piesa
+   * din stânga și cea dreaptă la piesa din dreapta; pe un rând, denumirea duce la prima.
+   */
+  const reach = (index: number) =>
+    cells.length === 1 || (!pictured && index === 0)
+      ? "before:absolute before:inset-0"
+      : pictured
+        ? `before:absolute before:inset-y-0 before:w-1/2 ${index === 0 ? "before:left-0" : "before:right-0"}`
+        : "";
+  /** Dreapta stă mereu în dreapta, și când stânga lipsește; ce merge pe ambele le ocupă pe amândouă. */
+  const column = {
+    L: "",
+    R: pictured ? "@min-[14rem]:col-start-2" : "col-start-2",
+    LR: pictured ? "@min-[14rem]:col-span-2" : "col-span-2",
+  };
 
   return (
-    <li>
-      <Link
-        href={catalogHref(locale, `/piesa/${part.id}`)}
-        className={`group flex h-full flex-col ${
-          image ? "" : "rounded-xl bg-(--c-surface-2) px-3.5 py-3 transition-colors hover:bg-(--c-hover) md:px-5 md:py-4"
-        }`}
-      >
-        {image ? (
-          <span className="relative mb-2.5 block aspect-[4/3] overflow-hidden rounded-xl bg-(--c-surface-2) transition-colors group-hover:bg-[#dfe7f7] md:mb-3.5 md:rounded-2xl">
-            {/* Aceeași poză e și pe pagina piesei: la apăsare, crește până la locul ei. */}
-            <ViewTransition name={`piesa-${part.id}`} share="drum" default="none">
+    <li
+      className={`group/part relative ${
+        pictured
+          ? "@container"
+          : `grid items-center gap-x-8 gap-y-2 md:grid-cols-[minmax(0,1fr)_25rem] ${whole ? "grid-cols-[minmax(0,1fr)_auto]" : ""}`
+      }`}
+    >
+      {pictured ? (
+        <span className="relative mb-2.5 block aspect-[4/3] overflow-hidden rounded-(--panel) bg-(--c-surface-2) transition-colors group-hover/part:bg-[#dfe7f7] md:mb-3.5">
+          {photos.map(({ part }, index) => (
+            // Aceeași poză e și pe pagina piesei: la apăsare, crește până la locul ei.
+            <ViewTransition key={part.id} name={`piesa-${part.id}`} share="drum" default="none">
               <Image
-                src={image}
+                src={part.image!}
                 alt={part.description}
                 fill
                 loading={eager ? "eager" : "lazy"}
                 decoding={eager ? "sync" : "async"}
                 sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-                className="v-lift object-contain p-3 mix-blend-multiply md:p-5"
+                // La o pereche, poza o arată pe cea la care ești.
+                className={`object-contain p-3 mix-blend-multiply transition-opacity duration-300 md:p-5 ${
+                  photos.length < 2
+                    ? ""
+                    : index === 0
+                      ? "group-has-[[data-side=R]:is(:hover,:focus-visible)]/part:opacity-0"
+                      : "opacity-0 group-has-[[data-side=R]:is(:hover,:focus-visible)]/part:opacity-100"
+                }`}
               />
             </ViewTransition>
-          </span>
-        ) : null}
-        <span className="font-semibold leading-snug transition-colors group-hover:text-(--c-accent) md:text-lg md:leading-snug">
-          {part.description}
+          ))}
         </span>
-        <span className="mt-1 block text-sm text-(--c-muted) md:text-base">
-          {part.code ? <span className="block truncate">{part.code}</span> : null}
-          {meta ? <span className="line-clamp-1">{meta}</span> : null}
-          {part.isLocal ? <span className="block">{copy.local}</span> : null}
-          {part.priceLei != null ? (
-            <span className="mt-2 block text-lg font-bold tabular-nums text-(--c-ink)">{copy.price(part.priceLei)}</span>
-          ) : null}
-        </span>
-      </Link>
+      ) : null}
+      <span className="block">
+        <span className="block font-semibold leading-snug transition-colors group-hover/part:text-(--c-accent) md:text-lg md:leading-snug">{name}</span>
+        {meta ? <span className="line-clamp-1 text-sm text-(--c-muted) md:text-base">{meta}</span> : null}
+        {cells.some(({ part }) => part.isLocal) ? <span className="block text-sm text-(--c-muted) md:text-base">{copy.common.local}</span> : null}
+      </span>
+      <span
+        className={`text-sm md:text-base ${
+          whole ? "flex" : `grid gap-1 ${pictured ? "@min-[14rem]:grid-cols-2" : "grid-cols-2"}`
+        } ${pictured ? "mt-2 md:mt-3" : ""}`}
+      >
+        {cells.map(({ side, words, part }, index) => (
+          <Link
+            key={part.id}
+            href={catalogHref(locale, `/piesa/${part.id}`)}
+            data-side={side}
+            className={`block ${side ? column[side] : ""} ${reach(index)}`}
+          >
+            <span className={`v-label ${pictured && !whole ? "@min-[14rem]:flex-col @min-[14rem]:content-start @min-[14rem]:items-start @min-[14rem]:justify-center" : ""}`}>
+              <span className="sr-only">{name}</span>
+              <span className={side || !part.code ? "font-medium first-letter:uppercase" : undefined}>
+                {side === "L" ? copy.product.left : side === "R" ? copy.product.right : (words ?? (part.code ? copy.product.code : copy.garage.seePart))}
+              </span>
+              {part.code ? <span className="wrap-anywhere">{part.code}</span> : null}
+              {part.priceLei != null ? <span className="font-bold tabular-nums">{copy.common.price(part.priceLei)}</span> : null}
+            </span>
+          </Link>
+        ))}
+      </span>
     </li>
   );
 }
@@ -78,19 +125,19 @@ export function PartSheet({
   locale,
   parts,
   eager = 0,
+  limit,
 }: {
   locale: CatalogLocale;
-  parts: (CardPart & { image: string | null; meta?: string | null })[];
+  parts: (CardPart & { meta?: string | null })[];
   /** Câte poze din primul ecran pornesc odată cu pagina. */
   eager?: number;
+  /** Câte carduri se văd cel mult; o pereche e un singur card. */
+  limit?: number;
 }) {
-  const cell = (part: (typeof parts)[number], index: number) => (
-    <PartCell key={part.id} locale={locale} part={part} image={part.image} meta={part.meta} eager={index < eager} />
+  const entries = joinSides(parts, locale, ({ meta }) => meta ?? null).slice(0, limit);
+  const pictured = ({ cells }: (typeof entries)[number]) => cells.some(({ part }) => part.image);
+  const cell = (entry: (typeof entries)[number], index: number) => (
+    <PartCell key={entry.cells[0].part.id} locale={locale} entry={entry} meta={entry.cells[0].part.meta} eager={index < eager} />
   );
-  return (
-    <SheetFrame
-      shown={parts.filter((part) => part.image).map(cell)}
-      plain={parts.filter((part) => !part.image).map(cell)}
-    />
-  );
+  return <SheetFrame shown={entries.filter(pictured).map(cell)} plain={entries.filter((entry) => !pictured(entry)).map(cell)} />;
 }

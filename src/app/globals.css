@@ -1857,38 +1857,99 @@ details > summary svg {
   }
 }
 
-/* Locul de parcare al unui model: peretele din spatele mașinii e grunduit și se
-   vopsește în albastru când mouse-ul ajunge la ea. */
+/* Eticheta de raft: partea și codul piesei. Se vopsește când ajungi la ea. Stă peste zona de
+   apăsat a etichetei vecine, care pe telefon ocupă jumătate de card. */
+@layer components {
+  .v-label {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: center;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--corner);
+    background: var(--c-surface-2);
+    line-height: 1.25;
+    transition:
+      background-color 180ms,
+      color 180ms;
+  }
+
+  a:is(:focus-visible, :active) > .v-label {
+    background: var(--c-accent);
+    color: #fff;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    a:hover > .v-label {
+      background: var(--c-accent);
+      color: #fff;
+    }
+  }
+}
+
+/* Parcarea: pe fiecare rând, același zid merge de la o margine a paginii la cealaltă, dar
+   aici e doar grunduit. Locul din spatele mașinii se vopsește cu trafaletul când ajungi la
+   ea. Fiecare loc desenează zidul întregului rând: fiind la fel, bucățile se suprapun fără
+   urmă, iar un rând neterminat rămâne cu locuri libere, nu cu un gol alb. */
+.v-lot {
+  /* `--sol`: cât din podea se vede sub mașină; `--fata`: cât continuă în față, sub nume. */
+  --sol: calc(0.3rem + 0.9vw);
+  --fata: 4.5rem;
+  isolation: isolate;
+  overflow-x: clip;
+}
+
 .v-bay {
   position: relative;
-  isolation: isolate;
 }
 
 .v-bay::before,
 .v-bay::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  inset: 26% 0 9%;
-  border-radius: 1rem;
-  background: #e6ecf6;
+  top: 26%;
+}
+
+.v-bay::before {
+  z-index: -2;
+  bottom: calc(var(--fata) * -1);
+  inset-inline: -100vw;
+  background:
+    linear-gradient(rgb(10 24 72 / 0.2), rgb(28 73 200 / 0.07) 0.4rem, transparent 60%) 0 100% / 100% calc(var(--sol) + var(--fata)) no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.3), #fff 86%) 0 100% / 100% calc(var(--sol) + var(--fata)) no-repeat,
+    url("/vitrina/podea.webp") 50% 100% / 60rem calc(var(--sol) + var(--fata)) repeat-x,
+    linear-gradient(rgb(255 255 255 / 0.35), transparent 55%, rgb(10 24 72 / 0.07)) 0 0 / 100% calc(100% - var(--sol) - var(--fata)) no-repeat,
+    url("/vitrina/grund.webp") 50% 0 / 22rem;
 }
 
 .v-bay::after {
+  z-index: -1;
+  bottom: var(--sol);
+  inset-inline: calc(var(--loc, 1rem) * -0.5);
   background: var(--zid);
-  clip-path: inset(0 100% 0 0 round 1rem);
+  clip-path: inset(0 100% 0 0);
   transition: clip-path 420ms var(--v-heavy);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .group:hover .v-bay::after {
-    clip-path: inset(0 round 1rem);
+    clip-path: inset(0);
   }
 }
 
 .group:focus-visible .v-bay::after,
 .v-bay[data-painted]::after {
-  clip-path: inset(0 round 1rem);
+  clip-path: inset(0);
+}
+
+/* Pe zidul deschis umbra largă a mașinii nu se vede; rămâne cea de sub roți. */
+.v-bay .v-shadow::before {
+  content: none;
 }
 
 /* Un model fără poză: emblema mărcii, ca o plăcuță prinsă pe perete, sub dungă. */

@@ -4,7 +4,7 @@ import { slugify } from "@/lib/vitrina/slug";
 import { displayName } from "@/lib/vitrina/display-name";
 import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
-import { isOtherSide, partSize, partTitle, type PartSize } from "@/lib/vitrina/part-title";
+import { joinSides, partSize, partTitle, type PartSize } from "@/lib/vitrina/part-title";
 import type { PartCount, PartIndex } from "@/lib/vitrina/fits";
 import { carName, UNIVERSAL_BRAND } from "@/lib/vitrina/phrases";
 import { translateCatalogText } from "@/lib/vitrina/russian-translation";
@@ -444,8 +444,8 @@ export const getModelData = catalogQuery(
 /** Doar cuvintele: „bază medie; 1950mm” din note e același lucru cu „bază medie, 1950mm” din titlu. */
 const words = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Câte „alte piese” stau sub o piesă: un rând pe calculator. */
-const RELATED = 4;
+/** Din câte piese se aleg cele de sub o piesă: pagina le pune întâi pe cele cu poză, stânga cu dreapta. */
+const RELATED = 16;
 
 export type ProductDetails = {
   id: string;
@@ -473,7 +473,7 @@ export type ProductDetails = {
 
 export const getProductDetails = catalogQuery(
   // Cheie nouă la fiecare schimbare de formă: o citire veche din cache ar strica pagina.
-  "product-sides",
+  "product-pairs",
   async (id: string, locale: CatalogLocale): Promise<ProductDetails | null> => {
     const product = await prisma.product.findUnique({
       where: { id },
@@ -500,14 +500,20 @@ export const getProductDetails = catalogQuery(
       }),
     );
 
-    const otherSide = (
-      await prisma.product.findMany({
-        where: { id: { not: product.id }, fitmentId: product.fitmentId, typeId: product.typeId },
-        select: { id: true, externalCode: true, description: true, salePriceLei: true },
-      })
-    ).find((entry) => isOtherSide(product, entry));
+    const siblings = await prisma.product.findMany({
+      where: { fitmentId: product.fitmentId, typeId: product.typeId },
+      select: { id: true, externalCode: true, description: true, salePriceLei: true },
+      orderBy: { description: "asc" },
+    });
+    const otherSide = joinSides(
+      siblings.map((entry) => ({ ...entry, code: entry.externalCode, description: partTitle(entry.description) })),
+      "ro",
+      () => null,
+    )
+      .find(({ cells }) => cells.some(({ part }) => part.id === product.id))
+      ?.cells.find(({ part }) => part.id !== product.id);
     const priceLei = publicPrice(product.salePriceLei);
-    const otherPrice = publicPrice(otherSide?.salePriceLei ?? null);
+    const otherPrice = publicPrice(otherSide?.part.salePriceLei ?? null);
 
     const description = partTitle(
       localizedValue(locale, product.description, product.descriptionRu),
@@ -521,7 +527,8 @@ export const getProductDetails = catalogQuery(
 
     const sameType = await prisma.product.findMany({
       where: {
-        id: { not: product.id },
+        // Cealaltă parte are deja linkul ei, lângă titlu.
+        id: { notIn: [product.id, otherSide?.part.id ?? ""] },
         OR: [
           { fitment: { carModelId: carModel.id } },
           { productFitments: { some: { fitment: { carModelId: carModel.id } } } },
@@ -536,7 +543,7 @@ export const getProductDetails = catalogQuery(
       sameType.length < RELATED
         ? await prisma.product.findMany({
             where: {
-              id: { notIn: [product.id, ...sameType.map((entry) => entry.id)] },
+              id: { notIn: [product.id, otherSide?.part.id ?? "", ...sameType.map((entry) => entry.id)] },
               OR: [
                 { fitment: { carModelId: carModel.id } },
                 { productFitments: { some: { fitment: { carModelId: carModel.id } } } },
@@ -557,9 +564,7 @@ export const getProductDetails = catalogQuery(
       notes: notes && !words(description).includes(words(notes)) ? notes : null,
       priceLei,
       pairPriceLei: priceLei != null && otherPrice != null ? priceLei + otherPrice : null,
-      otherSide: otherSide
-        ? { id: otherSide.id, side: partTitle(otherSide.description).includes("stânga") ? "left" : "right" }
-        : null,
+      otherSide: otherSide ? { id: otherSide.part.id, side: otherSide.side === "L" ? "left" : "right" } : null,
       isLocal: product.isLocal,
       type: localizedValue(locale, product.type.name, product.type.nameRu),
       typeSource: product.type.name,

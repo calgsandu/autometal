@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getModelData, getPartsByCode } from "@/lib/vitrina/queries";
 import { brandLogo, coverPhoto, modelCut, modelImage, photosFirst } from "@/lib/vitrina/images";
+import { joinSides } from "@/lib/vitrina/part-title";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import type { Metadata } from "next";
 import { catalogCopy, catalogHref, localeOf, type CatalogLocale } from "@/lib/vitrina/i18n";
@@ -190,23 +191,18 @@ export async function ModelView({ params }: { params: Params }) {
         groups={listed.map((group, groupIndex) => ({
           slug: group.slug,
           title: group.title,
-          cells: group.products.map((product, index) => {
-            const image = photoOf(product);
+          cells: joinSides(
+            group.products.map((product) => ({ ...product, image: photoOf(product) })),
+            locale,
+            ({ from, to }) => `${from}-${to}`,
+          ).map((entry, index) => {
+            const [{ part }] = entry.cells;
             return {
-              from: product.from,
-              to: product.to,
-              photo: image != null,
+              from: part.from,
+              to: part.to,
+              photo: entry.cells.some((cell) => cell.part.image),
               // Mașina e deja în titlu: sub piesă rămân doar anii ei, când merge doar la o parte din ei.
-              node: (
-                <PartCell
-                  key={product.id}
-                  locale={locale}
-                  part={product}
-                  image={image}
-                  meta={product.years}
-                  eager={groupIndex === 0 && index < 6}
-                />
-              ),
+              node: <PartCell key={part.id} locale={locale} entry={entry} meta={part.years} eager={groupIndex === 0 && index < 6} />,
             };
           }),
         }))}

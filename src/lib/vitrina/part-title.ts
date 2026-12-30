@@ -55,15 +55,75 @@ export function partSize(raw: string, locale: CatalogLocale = "ro"): PartSize | 
   };
 }
 
-type PairPart = { externalCode: string | null; description: string };
+type Side = "L" | "R" | "LR";
 
-/** Aceeași piesă pentru partea cealaltă: denumire în oglindă și cod diferit printr-un singur caracter. */
-export function isOtherSide(a: PairPart, b: PairPart): boolean {
-  const codeA = a.externalCode?.trim() ?? "";
-  const codeB = b.externalCode?.trim() ?? "";
-  if (!codeA || codeA.length !== codeB.length) return false;
-  if ([...codeA].filter((char, index) => char !== codeB[index]).length !== 1) return false;
-  const titleA = partTitle(a.description);
-  const mirrored = titleA.replace(/stânga|dreapta/, (word) => (word === "stânga" ? "dreapta" : "stânga"));
-  return mirrored !== titleA && mirrored === partTitle(b.description);
+/**
+ * Partea mașinii și denumirea fără ea: „Prag, lung, stânga” → „Prag, lung” + L. La panourile
+ * numerotate litera e lipită de cifră („1L”). `LR` e piesa bună pe oricare parte sau setul
+ * pentru amândouă. Null când denumirea nu spune nicio parte.
+ */
+export function splitSide(title: string, locale: CatalogLocale = "ro"): { side: Side; words: string; name: string } | null {
+  const { L, R, any, both } = SIDES[locale];
+  // Întâi formele lungi: „левая или правая сторона” conține și ea „правая сторона”.
+  for (const [side, words] of [["LR", any], ["LR", both], ["L", L], ["R", R]] as const) {
+    const glued = side === "LR" ? "" : `|(?<=\\d)${side}(?=[\\s,]|$)`;
+    const escaped = words.replace("+", "\\+");
+    const name = title.replace(new RegExp(`,?\\s*${escaped}${glued}`, "g"), "").replace(/^[\s,]+/, "");
+    if (name !== title) return { side, words, name };
+  }
+  return null;
+}
+
+type SidedPart = { code: string | null; description: string };
+
+/** O denumire fără parte și piesele ei. `words` spune partea cu vorbele din denumire; null la cele fără parte. */
+export type PartEntry<Part> = { name: string; cells: { side: Side | null; words: string | null; part: Part }[] };
+
+/** „P45323 3” și „P45323 4”: la același producător, părțile diferă printr-un singur caracter. */
+const areNeighbours = (a: string | null, b: string | null) =>
+  a != null && b != null && a.length === b.length && [...a].filter((char, index) => char !== b[index]).length === 1;
+
+/**
+ * Pune împreună stânga și dreapta aceleiași piese, pe locul celei care apare întâi. `same` spune
+ * ce mai trebuie să fie la fel în afară de denumire: mașina și anii. `parts` au denumirea arătată.
+ */
+export function joinSides<Part extends SidedPart>(
+  parts: Part[],
+  locale: CatalogLocale,
+  same: (part: Part) => string | null,
+): PartEntry<Part>[] {
+  const named = new Map<string, Record<"L" | "R", Part[]>>();
+  const splits = new Map<Part, NonNullable<ReturnType<typeof splitSide>>>();
+  for (const part of parts) {
+    const split = splitSide(part.description, locale);
+    if (!split) continue;
+    splits.set(part, split);
+    if (split.side === "LR") continue;
+    const key = `${split.name}|${same(part)}`;
+    if (!named.has(key)) named.set(key, { L: [], R: [] });
+    named.get(key)![split.side].push(part);
+  }
+
+  const pairs = new Map<Part, [Part, Part]>();
+  for (const { L, R } of named.values()) {
+    // Întâi codurile vecine; ce rămâne se potrivește în ordine.
+    for (const close of [true, false]) {
+      for (const left of L) {
+        if (pairs.has(left)) continue;
+        const right = R.find((part) => !pairs.has(part) && (!close || areNeighbours(left.code, part.code)));
+        if (right) for (const part of [left, right]) pairs.set(part, [left, right]);
+      }
+    }
+  }
+
+  const shown = new Set<Part>();
+  return parts.flatMap((part) => {
+    if (shown.has(part)) return [];
+    const together = pairs.get(part) ?? [part];
+    for (const one of together) shown.add(one);
+    return {
+      name: splits.get(part)?.name ?? part.description,
+      cells: together.map((one) => ({ side: splits.get(one)?.side ?? null, words: splits.get(one)?.words ?? null, part: one })),
+    };
+  });
 }

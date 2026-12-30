@@ -67,7 +67,7 @@ export function Lot({
       <li
         key={model.slug}
         // Cea mai cerută stă la mijloc, între celelalte două.
-        className={`transition-opacity duration-500 ${dark ? "opacity-20" : ""} ${index === 1 && front.length === FRONT ? "-order-1" : ""}`}
+        className={index === 1 && front.length === FRONT ? "-order-1" : undefined}
       >
         <Link
           // Anul ales merge mai departe: pagina modelului arată doar piesele din el.
@@ -75,18 +75,21 @@ export function Lot({
           className="group block"
         >
           <span className={`block ${inFront ? "relative" : "v-bay"}`}>
-            {model.cut ? <span aria-hidden className="v-shadow" /> : null}
-            <CarCutout
-              id={`${brand.slug}-${model.slug}`}
-              picture={model}
-              alt={`${brand.name} ${model.name}`}
-              arrive={lead}
-              eager={index < 7}
-              sizes={lead ? "(min-width: 768px) 44vw, 46vw" : inFront ? "(min-width: 768px) 26vw, 30vw" : "(min-width: 1024px) 300px, 32vw"}
-              className={lead ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[6%] aspect-[4/3]"}
-            />
+            {/* Se stinge doar mașina: zidul din spatele ei e al întregului rând. */}
+            <span className={`relative block transition-opacity duration-500 ${dark ? "opacity-20" : ""}`}>
+              {model.cut ? <span aria-hidden className="v-shadow" /> : null}
+              <CarCutout
+                id={`${brand.slug}-${model.slug}`}
+                picture={model}
+                alt={`${brand.name} ${model.name}`}
+                arrive={lead}
+                eager={index < 7}
+                sizes={lead ? "(min-width: 768px) 44vw, 46vw" : inFront ? "(min-width: 768px) 26vw, 30vw" : "(min-width: 1024px) 300px, 32vw"}
+                className={lead ? "aspect-[16/10]" : inFront ? "aspect-[4/3]" : "mx-[6%] aspect-[4/3]"}
+              />
+            </span>
           </span>
-          <span className={`block leading-tight ${inFront ? "h-[4.75rem] pt-4 md:h-[6.5rem] md:pt-7" : "pt-2 md:pt-3"}`}>
+          <span className={`block leading-tight transition-opacity duration-500 ${dark ? "opacity-20" : ""} ${inFront ? "h-[4.75rem] pt-4 md:h-[6.5rem] md:pt-7" : "pt-2 md:pt-3"}`}>
             <span
               className={`block font-semibold tracking-[-0.02em] transition-colors group-hover:text-(--c-accent) ${lead ? "md:text-3xl md:leading-none" : "md:text-xl md:leading-tight"}`}
             >
@@ -139,7 +142,7 @@ export function Lot({
       ) : null}
 
       {rest.length > 0 ? (
-        <ul className="v-side mt-8 grid grid-cols-3 gap-x-3 gap-y-6 md:mt-14 md:gap-x-8 md:gap-y-12 lg:grid-cols-4">
+        <ul className="v-side v-lot mt-8 grid grid-cols-3 gap-x-3 gap-y-6 [--loc:0.75rem] md:mt-14 md:gap-x-8 md:gap-y-12 md:[--loc:2rem] lg:grid-cols-4">
           {rest.map((model, index) => car(model, index + front.length))}
         </ul>
       ) : null}

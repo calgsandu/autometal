@@ -9,7 +9,7 @@ import { STORE } from "@/lib/store";
 import { catalogCopy, catalogHref, localeOf } from "@/lib/vitrina/i18n";
 import { pageMetadata } from "@/lib/vitrina/seo";
 import { storeNode, websiteNode } from "@/lib/vitrina/structured-data";
-import { CatalogOnly } from "./catalog-only";
+import { Closing } from "./closing";
 import { DriveCar } from "./drive-car";
 import { JsonLd } from "./json-ld";
 import { LanguageSwitcher } from "./language-switcher";
@@ -50,6 +50,20 @@ export default async function VitrinaLayout({
     { name: copy.info.privacy, suffix: "/confidentialitate" },
     { name: copy.info.terms, suffix: "/termeni" },
   ];
+  const contact = (
+    <div className="flex flex-wrap items-center gap-3">
+      <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
+        <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
+        {STORE.phone}
+      </a>
+      <Link
+        href={search}
+        className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
+      >
+        {copy.footer.search}
+      </Link>
+    </div>
+  );
   return (
     <div
       lang={locale}
@@ -138,31 +152,33 @@ export default async function VitrinaLayout({
 
       {/* Povestea se închide la același perete: mașina ruginită de pe prima pagină pleacă reparată. */}
       <footer className="overflow-hidden">
-        <CatalogOnly>
-          <div className="v-blue v-road v-painted">
-            <div className="v-side relative z-10 pt-12 md:pt-20">
-              <p className="v-display v-h2">{copy.footer.question}</p>
-              <p className="mt-3 text-lg md:mt-4 md:text-2xl">{copy.footer.answer}</p>
-              <div className="mt-6 flex flex-wrap items-center gap-3 md:mt-9">
-                <a href={STORE.phoneHref} className="v-button v-button-white v-press text-xl md:min-h-16 md:px-7 md:text-2xl">
-                  <PhoneIcon className="size-[0.9em] text-(--c-accent)" />
-                  {STORE.phone}
-                </a>
-                <Link
-                  href={search}
-                  className="v-press flex min-h-12 items-center rounded-lg px-5 font-semibold shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:shadow-[inset_0_0_0_2px_#fff] md:min-h-16 md:px-7 md:text-xl"
-                >
-                  {copy.footer.search}
-                </Link>
+        <Closing
+          home={
+            <div className="v-blue v-road v-painted">
+              <div className="v-side relative z-10 pt-12 md:pt-20">
+                <p className="v-display v-h2">{copy.footer.question}</p>
+                <p className="mb-6 mt-3 text-lg md:mb-9 md:mt-4 md:text-2xl">{copy.footer.answer}</p>
+                {contact}
+              </div>
+              <DriveCar
+                vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
+                body="t4-curat"
+                className="v-drive-scroll ml-auto mr-[4vw] mt-4 w-[78vw] [--drum:0.55] md:-mt-40 md:w-[46vw] md:max-w-[52rem]"
+              />
+            </div>
+          }
+          inner={
+            <div className="v-blue v-painted">
+              <div className="v-side flex flex-col gap-x-14 gap-y-6 pb-[calc(var(--floor)+2.2rem)] pt-9 md:pb-[calc(var(--floor)+3.2rem)] md:pt-13 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <p className="v-display text-3xl leading-tight md:text-[2.75rem]">{copy.footer.question}</p>
+                  <p className="mt-1.5 text-lg md:text-xl">{copy.footer.answer}</p>
+                </div>
+                {contact}
               </div>
             </div>
-            <DriveCar
-              vehicle={VEHICLES.find((vehicle) => vehicle.id === "t4")!}
-              body="t4-curat"
-              className="v-drive-scroll ml-auto mr-[4vw] mt-4 w-[78vw] [--drum:0.55] md:-mt-40 md:w-[46vw] md:max-w-[52rem]"
-            />
-          </div>
-        </CatalogOnly>
+          }
+        />
         <div className="v-side flex flex-col gap-x-10 gap-y-5 pt-6 font-medium md:flex-row md:justify-between md:pt-9">
           <nav aria-label={copy.footer.pages} className="flex flex-wrap gap-x-7 gap-y-3">
             {pages.map((page) => (

@@ -29,30 +29,30 @@ export function TypeGrid({ items }: { items: TypeItem[] }) {
           ))}
         </ul>
       </div>
-      <div className="v-side pb-14 pt-5 md:pb-28 md:pt-9">
-        <ul className="grid grid-cols-3 gap-x-3 gap-y-6 md:gap-x-8 md:gap-y-12 lg:grid-cols-4">
-          {pictured.map((item, index) => (
-            <li key={item.href}>
-              <Tile item={item} sizes="(min-width: 1024px) 300px, 32vw" eager={index < 4} />
+      <ul className="v-side v-lot grid grid-cols-3 gap-x-3 gap-y-6 pt-5 [--loc:0.75rem] md:gap-x-8 md:gap-y-12 md:pt-9 md:[--loc:2rem] lg:grid-cols-4">
+        {pictured.map((item, index) => (
+          <li key={item.href}>
+            <Tile item={item} sizes="(min-width: 1024px) 300px, 32vw" eager={index < 4} />
+          </li>
+        ))}
+      </ul>
+      {/* Pe telefon, două coloane; pe ecranul lat, cuvinte puse unul după altul, ca pe prima pagină. */}
+      {plain.length > 0 ? (
+        <ul className="v-side mt-8 gap-x-6 max-lg:columns-2 md:mt-16 md:max-lg:columns-3 lg:flex lg:flex-wrap lg:gap-x-9 lg:gap-y-1">
+          {plain.map((item) => (
+            <li key={item.href} className="break-inside-avoid">
+              <Link
+                href={item.href}
+                className="group flex min-h-11 items-baseline justify-between gap-3 py-2 font-medium leading-snug lg:gap-1.5 lg:text-2xl lg:font-semibold lg:leading-snug lg:tracking-[-0.025em]"
+              >
+                <span className="transition-colors group-hover:text-(--c-accent)">{item.name}</span>
+                <span className="font-normal text-(--c-muted-2) lg:text-base lg:tracking-normal">{item.count}</span>
+              </Link>
             </li>
           ))}
         </ul>
-        {plain.length > 0 ? (
-          <ul className="mt-8 columns-2 gap-x-6 sm:columns-3 md:mt-14 lg:columns-4 lg:gap-x-14">
-            {plain.map((item) => (
-              <li key={item.href} className="break-inside-avoid">
-                <Link
-                  href={item.href}
-                  className="flex min-h-11 items-baseline justify-between gap-3 py-2 font-medium leading-snug transition-colors hover:text-(--c-accent) md:text-lg md:leading-snug"
-                >
-                  {item.name}
-                  <span className="font-normal text-(--c-muted-2)">{item.count}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      ) : null}
+      <div className="h-14 md:h-28" />
     </>
   );
 }

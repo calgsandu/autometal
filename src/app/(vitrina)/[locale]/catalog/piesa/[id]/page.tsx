@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProductDetails, type ProductDetails } from "@/lib/vitrina/queries";
+import { photosFirst } from "@/lib/vitrina/images";
 import { getPhotoOf } from "@/lib/vitrina/photos";
 import { slugify } from "@/lib/vitrina/slug";
 import type { Metadata } from "next";
@@ -225,7 +226,8 @@ export default async function ProductPage({ params }: Props) {
           <div className="mt-6 md:mt-12">
             <PartSheet
               locale={locale}
-              parts={product.related.map((entry) => ({ ...entry, image: photoOf(entry), meta: entry.years }))}
+              parts={product.related.toSorted(photosFirst(photoOf)).map((entry) => ({ ...entry, image: photoOf(entry), meta: entry.years }))}
+              limit={4}
             />
           </div>
         </section>

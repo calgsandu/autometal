@@ -11,8 +11,7 @@ import { SearchBox } from "./search-box";
 import { BrandGrid } from "../brand-grid";
 import { MAIN_TYPES, typeCutout } from "../main-types";
 import { breakable } from "../name";
-import { PartCell } from "../part-card";
-import { SheetFrame } from "../sheet-frame";
+import { PartSheet } from "../part-card";
 import { Strip } from "../strip";
 import { TabThumb } from "../tab-thumb";
 import type { Metadata } from "next";
@@ -95,15 +94,6 @@ export default async function SearchPage({ params, searchParams }: Props) {
     return cut ? [{ ...type, cut }] : [];
   });
   const photoOf = await getPhotoOf();
-  const cells = hits.map((hit, index) => {
-    const image = photoOf(hit);
-    return {
-      photo: image != null,
-      node: (
-        <PartCell key={hit.id} locale={locale} part={hit} image={image} meta={carName({ name: hit.brand, slug: hit.brandSlug }, { name: hit.model })} eager={index < 4} />
-      ),
-    };
-  });
 
   return (
     <div data-cautare>
@@ -126,9 +116,14 @@ export default async function SearchPage({ params, searchParams }: Props) {
             {filter("marca", copy.picker.brand, brands, marca)}
           </div>
           <section className="v-side pb-14 pt-6 md:pb-32 md:pt-12">
-            <SheetFrame
-              shown={cells.filter((cell) => cell.photo).map((cell) => cell.node)}
-              plain={cells.filter((cell) => !cell.photo).map((cell) => cell.node)}
+            <PartSheet
+              locale={locale}
+              parts={hits.map((hit) => ({
+                ...hit,
+                image: photoOf(hit),
+                meta: carName({ name: hit.brand, slug: hit.brandSlug }, { name: hit.model }),
+              }))}
+              eager={4}
             />
             {total > hits.length ? (
               <p className="mt-8 text-center md:mt-14">
