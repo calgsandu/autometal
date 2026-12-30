@@ -250,7 +250,7 @@ export function Garage({
         {ownHeading ?? (
           <h1>
             <span className="v-display v-h1 block max-sm:max-w-[7em] lg:text-nowrap!">{copy.title}</span>
-            <span className="mt-1.5 block text-lg font-normal leading-snug tracking-normal text-(--c-muted) md:text-xl md:leading-snug">
+            <span className="mt-2.5 block text-lg font-normal leading-snug tracking-normal text-(--c-muted) md:mt-4 md:text-xl md:leading-snug lg:mt-5">
               {copy.lead}
             </span>
           </h1>

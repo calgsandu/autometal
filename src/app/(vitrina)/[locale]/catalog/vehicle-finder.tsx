@@ -70,6 +70,7 @@ export function VehicleFinder({
           text={model?.name ?? copy.say.model}
           empty={!model}
           value={model?.slug ?? ""}
+          after={years.length > 0 ? copy.say.comma : "."}
           onChange={(slug) => onChange({ ...choice, brand: brand.slug, model: slug, year: null, type: "" })}
         >
           <option value="">{copy.say.anyModel}</option>
@@ -81,12 +82,14 @@ export function VehicleFinder({
         </Blank>
         {years.length > 0 ? (
           <>
+            {" "}
             {copy.say.from}{" "}
             <Blank
               label={copy.story.yearLabel}
               text={choice.year ? String(choice.year) : copy.say.year}
               empty={!choice.year}
               value={String(choice.year ?? "")}
+              after="."
               onChange={(value) => onChange({ ...choice, year: Number(value) || null })}
             >
               <option value="">{copy.say.anyYear}</option>
@@ -96,7 +99,6 @@ export function VehicleFinder({
             </Blank>
           </>
         ) : null}
-        .
         {model ? (
           <>
             <br className="max-sm:hidden" />{" "}
@@ -108,6 +110,7 @@ export function VehicleFinder({
               empty={!type}
               lit={Boolean(lit)}
               value={type?.slug ?? ""}
+              after="."
               onChange={(slug) => onChange({ ...choice, type: slug })}
             >
               <option value="">{copy.say.anyPart}</option>
@@ -117,7 +120,6 @@ export function VehicleFinder({
                 </option>
               ))}
             </Blank>
-            .
           </>
         ) : null}
       </p>

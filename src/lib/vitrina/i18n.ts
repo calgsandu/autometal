@@ -23,6 +23,8 @@ type CatalogDictionary = {
   /** Propoziția de sub mașină: clientul alege cuvintele și află câte piese avem. */
   say: {
     mine: string;
+    /** Semnul dintre model și an. */
+    comma: string;
     from: string;
     need: string;
     brand: string;
@@ -205,7 +207,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     say: {
       mine: "Mașina mea e",
-      from: " din",
+      comma: "",
+      from: "din",
       need: "Îmi trebuie",
       brand: "marca",
       model: "modelul",
@@ -390,7 +393,8 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     },
     say: {
       mine: "Моя машина:",
-      from: ", год:",
+      comma: ",",
+      from: "год:",
       need: "Нужна деталь:",
       brand: "марка",
       model: "модель",

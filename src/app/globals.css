@@ -1427,7 +1427,7 @@ details > summary svg {
    să se vadă fără derulare. */
 @media (min-width: 768px) {
   .v-stage {
-    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 30rem) * 2.2), 74rem);
+    --wide: clamp(38rem, min(100vw - 5rem, (100svh - 31rem) * 2.2), 74rem);
     --floor: 2.1rem;
   }
 }
@@ -1589,6 +1589,7 @@ details > summary svg {
   position: relative;
   display: inline-block;
   max-width: 100%;
+  white-space: normal;
   line-height: 1.12;
   font-weight: 640;
   color: var(--c-accent);
