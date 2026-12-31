@@ -26,9 +26,10 @@ export const config = {
   matcher: [
     // Catalogul public nu trece pe aici: paginile lui sunt gata făcute, iar
     // `/catalog` ajunge la `/ro/catalog` prin `rewrites` din next.config.
+    // Nici `/ru`: Netlify pune garda înaintea redirecționării din next.config.
     // `opengraph-image` trebuie să rămână public: cardul de link e cerut de
     // WhatsApp/Facebook fără cookie, iar în spatele gardei primeau un 307 spre
     // sign-in și linkul apărea fără imagine.
-    "/((?!$|api/auth|auth|catalog|ru/catalog|robots.txt|sitemap.xml|llms.txt|opengraph-image|twitter-image|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!$|api/auth|auth|catalog|ru/catalog|ru$|robots.txt|sitemap.xml|llms.txt|opengraph-image|twitter-image|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
