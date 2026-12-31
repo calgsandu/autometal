@@ -29,16 +29,3 @@ export function parseExternalOrderStatus(value: string): ExternalOrderStatus {
   if (Object.hasOwn(STATUS_LABELS, value)) return value as ExternalOrderStatus;
   throw new Error("Status de comandă necunoscut.");
 }
-
-type OrderPrices = { quantity: number; salePriceLei: number | null; supplierPriceLei: number | null };
-
-/** Cât câștigăm la o comandă; `null` cât lipsește unul din prețuri. */
-export function orderMargin(order: OrderPrices): number | null {
-  if (order.salePriceLei == null || order.supplierPriceLei == null) return null;
-  return Math.round((order.salePriceLei - order.supplierPriceLei) * order.quantity * 100) / 100;
-}
-
-/** Cât plătește clientul pentru toată comanda; fără preț încă, zero. */
-export function orderTotal(order: OrderPrices): number {
-  return Math.round((order.salePriceLei ?? 0) * order.quantity * 100) / 100;
-}

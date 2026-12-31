@@ -1,7 +1,6 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
-import { Ban, PackageCheck, ShoppingCart, Tag, Truck, type LucideIcon } from "lucide-react";
+import { Ban, Inbox, PackageCheck, ShoppingCart, Tag, Truck, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
@@ -9,6 +8,7 @@ import {
   setExternalOrderStatusAction,
   type ExternalOrderActionState,
 } from "@/app/external-orders/actions";
+import { rowAction } from "@/app/components/action-toast";
 import {
   DrawerField,
   DrawerFooter,
@@ -17,22 +17,24 @@ import {
   drawerInputClassName,
   useDrawerAction,
 } from "@/app/components/operation-drawer";
-import { NEXT_STATUS } from "@/lib/external-orders/status";
+import { NEXT_STATUS, STATUS_LABELS } from "@/lib/external-orders/status";
 import type { ExternalOrderStatus } from "@/generated/prisma/enums";
 import { DeleteIconSubmit } from "@/app/components/delete-icon-submit";
-import { smallButtonCls, smallPrimaryCls } from "@/app/crm/_components/ui";
 
-/** Ce apeși ca să treci comanda în etapa următoare: fapta, nu numele statusului. */
-const STEP: Partial<Record<ExternalOrderStatus, { label: string; icon: LucideIcon }>> = {
-  OFERTAT: { label: "Am făcut oferta", icon: Tag },
-  CONFIRMAT: { label: "Am comandat-o", icon: ShoppingCart },
-  RECEPTIONAT: { label: "A sosit", icon: PackageCheck },
+/** Iconița pasului următor din flux, lângă numele lui. */
+const STATUS_ICONS: Record<ExternalOrderStatus, LucideIcon> = {
+  CERERE: Inbox,
+  OFERTAT: Tag,
+  CONFIRMAT: ShoppingCart,
+  RECEPTIONAT: PackageCheck,
+  LIVRAT: Truck,
+  ANULAT: Ban,
 };
 
 const initialState: ExternalOrderActionState = { ok: false, message: "" };
 
-/** Butonul de avans în flux. Anularea stă în meniul comenzii, să nu fie apăsată din greșeală. */
-export function OrderNextStep({
+/** Butoane de avans în flux: statusul următor + Anulează. */
+export function OrderStatusControl({
   orderId,
   status,
   canDeliver = true,
@@ -41,41 +43,33 @@ export function OrderNextStep({
   status: ExternalOrderStatus;
   canDeliver?: boolean;
 }) {
-  const next = NEXT_STATUS[status].find((one) => one !== "ANULAT");
-  if (!next) return null;
-  if (next === "LIVRAT") {
-    return canDeliver ? (
-      <DeliverControl orderId={orderId} />
-    ) : (
-      <span className="text-xs font-semibold text-(--c-muted)">o predă directorul</span>
-    );
-  }
+  const nextStatuses = NEXT_STATUS[status];
+  if (nextStatuses.length === 0) return null;
+
+  const quickStatuses = nextStatuses.filter((next) => next !== "LIVRAT");
 
   return (
-    <form action={rowAction(setExternalOrderStatusAction)}>
-      <input name="orderId" type="hidden" value={orderId} />
-      <input name="status" type="hidden" value={next} />
-      <StepButton status={next} />
-    </form>
-  );
-}
-
-/** Rând din meniul comenzii: anulează, cu întrebare. */
-export function OrderCancelButton({ orderId, orderNumber }: { orderId: string; orderNumber: number }) {
-  return (
-    <form
-      action={rowAction(setExternalOrderStatusAction)}
-      onSubmit={(event) => {
-        if (!window.confirm(`Anulezi comanda #${orderNumber}? Rămâne la încheiate, ca anulată.`)) event.preventDefault();
-      }}
-    >
-      <input name="orderId" type="hidden" value={orderId} />
-      <input name="status" type="hidden" value="ANULAT" />
-      <button type="submit" className="text-(--c-red)">
-        <Ban className="size-4" aria-hidden="true" />
-        Anulează comanda
-      </button>
-    </form>
+    <div className="grid justify-items-end gap-1">
+      {nextStatuses.includes("LIVRAT") ? (
+        canDeliver ? (
+          <DeliverControl orderId={orderId} />
+        ) : (
+          <span className="rounded-full bg-(--c-accent-soft) px-2.5 py-1 text-[11px] font-semibold text-(--c-accent-strong)">
+            Așteaptă livrare (Director)
+          </span>
+        )
+      ) : null}
+      {quickStatuses.length > 0 ? (
+        <form action={rowAction(setExternalOrderStatusAction)} className="grid justify-items-end gap-1">
+          <input name="orderId" type="hidden" value={orderId} />
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {quickStatuses.map((next) => (
+              <StatusButton key={next} status={next} />
+            ))}
+          </div>
+        </form>
+      ) : null}
+    </div>
   );
 }
 
@@ -101,11 +95,11 @@ function DeliverControl({ orderId }: { orderId: string }) {
   return (
     <>
       <button
-        className={smallPrimaryCls}
+        className="button-primary inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3 py-1.5 text-xs font-semibold text-white hover:bg-(--c-accent-hover)"
         type="button"
         onClick={() => setOpen(true)}
       >
-        <Truck aria-hidden="true" />
+        <Truck className="size-3.5" aria-hidden="true" />
         Livrează
       </button>
       {mounted ? (
@@ -142,15 +136,24 @@ function DeliverControl({ orderId }: { orderId: string }) {
   );
 }
 
-function StepButton({ status }: { status: ExternalOrderStatus }) {
+function StatusButton({ status }: { status: ExternalOrderStatus }) {
   const pending = useFormStatus().pending;
-  const step = STEP[status];
-  if (!step) return null;
-  const Icon = step.icon;
+  const cancel = status === "ANULAT";
+  const StatusIcon = STATUS_ICONS[status];
   return (
-    <button className={`${smallButtonCls} disabled:cursor-not-allowed disabled:opacity-60`} disabled={pending} type="submit">
-      <Icon aria-hidden="true" />
-      {pending ? "Se mută..." : step.label}
+    <button
+      className={`button-secondary inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+        cancel
+          ? "border-(--c-red-line) text-(--c-red) hover:bg-(--c-red-soft)"
+          : "border-(--c-line) text-(--c-ink) hover:bg-(--c-hover)"
+      }`}
+      disabled={pending}
+      name="status"
+      value={status}
+      type="submit"
+    >
+      {pending ? null : <StatusIcon className="size-3.5" aria-hidden="true" />}
+      {pending ? "..." : STATUS_LABELS[status]}
     </button>
   );
 }

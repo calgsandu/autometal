@@ -158,7 +158,7 @@ export function StickerTray() {
                             type="button"
                             onClick={() => updateCount(item.id, item.count - 1)}
                             disabled={item.count <= MIN_LABEL_COUNT}
-                            className="grid size-8 place-items-center rounded-md border border-(--c-line-strong) bg-(--c-surface) text-(--c-ink) transition-colors hover:border-(--c-faint) hover:bg-(--c-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent) disabled:cursor-not-allowed disabled:opacity-35"
+                            className="grid size-8 place-items-center rounded-full border border-(--c-line-strong) bg-(--c-surface) text-(--c-ink) transition-colors hover:border-(--c-faint) hover:bg-(--c-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent) disabled:cursor-not-allowed disabled:opacity-35"
                             aria-label={`Mai puține stickere pentru ${item.code || item.name}`}
                           >
                             <Minus aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
@@ -179,7 +179,7 @@ export function StickerTray() {
                             type="button"
                             onClick={() => updateCount(item.id, item.count + 1)}
                             disabled={item.count >= MAX_LABEL_COUNT}
-                            className="grid size-8 place-items-center rounded-md border border-(--c-line-strong) bg-(--c-surface) text-(--c-ink) transition-colors hover:border-(--c-faint) hover:bg-(--c-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent) disabled:cursor-not-allowed disabled:opacity-35"
+                            className="grid size-8 place-items-center rounded-full border border-(--c-line-strong) bg-(--c-surface) text-(--c-ink) transition-colors hover:border-(--c-faint) hover:bg-(--c-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent) disabled:cursor-not-allowed disabled:opacity-35"
                             aria-label={`Mai multe stickere pentru ${item.code || item.name}`}
                           >
                             <Plus aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
@@ -187,7 +187,7 @@ export function StickerTray() {
                           <button
                             type="button"
                             onClick={() => remove(item.id)}
-                            className="ml-1 grid size-7 place-items-center rounded-md text-(--c-faint) transition-colors hover:bg-(--c-red-soft) hover:text-(--c-red) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent)"
+                            className="ml-1 grid size-7 place-items-center rounded-full text-(--c-faint) transition-colors hover:bg-(--c-red-soft) hover:text-(--c-red) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent)"
                             aria-label={`Scoate ${item.code || item.name} din selecție`}
                           >
                             <X aria-hidden="true" className="size-4" />

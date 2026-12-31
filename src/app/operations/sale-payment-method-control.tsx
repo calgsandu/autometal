@@ -18,9 +18,9 @@ function salePaymentMethodTone(value: SalePaymentMethodStatus) {
     : value === "CARD"
       ? "border-(--c-accent-line) bg-(--c-accent-soft) text-(--c-accent-strong)"
       : value === "CREDIT"
-        ? "border-(--c-amber-line) bg-(--c-amber-soft) text-(--c-amber)"
+        ? "border-(--c-red-line) bg-(--c-red-soft) text-(--c-red)"
         : value === "TRANSFER"
-          ? "border-[#d6c9f0] bg-[#efe9fb] text-[#5b3fa0] dark:border-[#4a3b70] dark:bg-[#2a2142] dark:text-[#c7b8ef]"
+          ? "border-(--c-amber-line) bg-(--c-amber-soft) text-(--c-amber)"
           : "border-(--c-line-strong) bg-(--c-surface-2) text-(--c-muted)";
 }
 
@@ -30,7 +30,7 @@ export function SalePaymentMethodBadge({
   value: SalePaymentMethodStatus;
 }) {
   return (
-    <span className={`inline-flex whitespace-nowrap rounded-[0.25rem] border px-2 py-0.5 text-xs font-medium ${salePaymentMethodTone(value)}`}>
+    <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium ${salePaymentMethodTone(value)}`}>
       {salePaymentMethodLabel(value)}
     </span>
   );

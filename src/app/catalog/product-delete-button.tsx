@@ -1,7 +1,7 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { deleteProductAction } from "@/app/catalog/actions";
+import { rowAction } from "@/app/components/action-toast";
 import { DeleteIconSubmit } from "@/app/components/delete-icon-submit";
 
 export function ProductDeleteButton({ productId, label }: { productId: string; label: string }) {

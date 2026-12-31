@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Mail, Phone, Search } from "lucide-react";
+import { Mail, Phone, Search, ShoppingBag, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { PartnerFormDialog, type PartnerFormValue } from "@/app/partners/partner-form-dialog";
 import { PartnerDeleteButton } from "@/app/partners/partner-delete-button";
@@ -13,6 +13,7 @@ import {
   type CustomerRow,
   type CustomersData,
 } from "@/lib/partners/customers";
+import { productLineLabel } from "@/lib/catalog/product-line-label";
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
 import { STATUS_LABELS } from "@/lib/external-orders/status";
 import { canWriteCatalog } from "@/lib/roles";
@@ -20,26 +21,24 @@ import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import { CopyMessage } from "../_components/copy-message";
 import { telHref } from "@/lib/phone";
-import { getPhotoOf } from "@/lib/vitrina/photos";
-import { PartCell } from "../_components/part-cell";
-import { PartnerFacts, PartnerProfileDrawer } from "../_components/partner-profile-drawer";
-import { ShareBlocks } from "../_components/share-blocks";
+import { PartnerProfileDrawer } from "../_components/partner-profile-drawer";
 import {
-  BandFigure,
-  BandStats,
-  EmptyState,
   FilterField,
   FilterReset,
   FilterSubmit,
-  FilterTabs,
+  HeroPanel,
+  PastelCard,
+  SegmentCount,
   StatusBadge,
   TableCell,
   TableHead,
   WorkspaceSkeleton,
   filterControlCls,
-  smallButtonCls,
+  segmentCls,
+  segmentedCls,
+  type PastelTone,
 } from "../_components/ui";
-import { countOf, formatDate, formatMoney, formatNumber } from "../_components/format";
+import { formatDate, formatMoney, formatNumber, formatText } from "../_components/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -70,20 +69,12 @@ export default async function CustomersPage({
 
   return (
     <>
-      <CrmHeader
-        section="clienti"
-        role={appUser.role}
-        hero={
-          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-36 rounded-[0.375rem] bg-(--c-surface)" />}>
-            <DebtBand dataPromise={dataPromise} />
-          </Suspense>
-        }
-      >
+      <CrmHeader section="clienti" role={appUser.role}>
         {canModify ? (
           <PartnerFormDialog defaultKind="CUSTOMER" triggerLabel="Adaugă client" />
         ) : null}
       </CrmHeader>
-      <Suspense fallback={<WorkspaceSkeleton rows={8} />}>
+      <Suspense fallback={<WorkspaceSkeleton cards={3} rows={8} />}>
         <Loader
           canModify={canModify}
           dataPromise={dataPromise}
@@ -132,10 +123,15 @@ async function Loader({
 
   const debtorsCount = searched.filter((c) => c.debtLei > 0).length;
   const discountCount = searched.filter((c) => (c.discountPercent ?? 0) > 0).length;
-  const mostBought = Math.max(...data.customers.map((c) => c.boughtLei), 1);
 
   return (
-    <section className="motion-page grid grid-cols-1 gap-3 p-4 pt-3 lg:px-6">
+    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
+      <ClientsOverview
+        customers={data.customers}
+        searchQuery={searchQuery}
+        activeFilter={activeFilter}
+      />
+
       {open && detail ? (
         <CustomerProfileDrawer
           canModify={canModify}
@@ -145,24 +141,14 @@ async function Loader({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <FilterTabs
-          label="Clienți"
-          tabs={[
-            { key: "toti", label: "Toți", count: searched.length },
-            { key: "datorie", label: "Cu datorie", count: debtorsCount },
-            { key: "discount", label: "Cu discount", count: discountCount },
-          ].map((tab) => ({
-            ...tab,
-            href: buildClientiHref({ q: searchQuery, filtru: tab.key }),
-            active: activeFilter === tab.key,
-          }))}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <form action="/crm/clienti" method="get" className="flex flex-wrap items-center gap-2">
-          {activeFilter !== "toti" ? <input type="hidden" name="filtru" value={activeFilter} /> : null}
+          {activeFilter !== "toti" ? (
+            <input type="hidden" name="filtru" value={activeFilter} />
+          ) : null}
           <FilterField icon={<Search />} label="Caută client" active={Boolean(searchQuery)}>
             <input
-              className={`${filterControlCls} w-48 cursor-text sm:w-64`}
+              className={`${filterControlCls} w-48 sm:w-64 cursor-text`}
               name="q"
               defaultValue={searchQuery}
               placeholder="Nume, telefon, IDNO…"
@@ -171,29 +157,42 @@ async function Loader({
           <FilterSubmit label="Caută" />
           {searchQuery || activeFilter !== "toti" ? <FilterReset href="/crm/clienti" /> : null}
         </form>
+
+        <div className={segmentedCls}>
+          <Link
+            href={buildClientiHref({ q: searchQuery, filtru: "toti" })}
+            className={segmentCls(activeFilter === "toti")}
+          >
+            Toți <SegmentCount active={activeFilter === "toti"} value={searched.length} />
+          </Link>
+          <Link
+            href={buildClientiHref({ q: searchQuery, filtru: "datorie" })}
+            className={segmentCls(activeFilter === "datorie")}
+          >
+            Cu datorie <SegmentCount active={activeFilter === "datorie"} value={debtorsCount} />
+          </Link>
+          <Link
+            href={buildClientiHref({ q: searchQuery, filtru: "discount" })}
+            className={segmentCls(activeFilter === "discount")}
+          >
+            Cu discount <SegmentCount active={activeFilter === "discount"} value={discountCount} />
+          </Link>
+        </div>
       </div>
 
       <div className="overflow-hidden crm-card">
-        {filtered.length === 0 ? (
-          data.customers.length === 0 ? (
-            <EmptyState title="Încă niciun client" part="p14971-1">
-              Clienții apar aici singuri, când îi alegi la o vânzare, sau îi adaugi tu de sus.
-            </EmptyState>
-          ) : (
-            <EmptyState title="Niciun client găsit" part="p14971-1">Încearcă alt nume sau alt număr de telefon.</EmptyState>
-          )
-        ) : (
-          <table className="crm-table w-full border-collapse text-left text-sm">
-            <thead className="border-b border-(--c-line-2) bg-(--c-surface-2)">
+        <div className="overflow-x-auto">
+          <table className="crm-table w-full border-collapse text-left text-sm sm:min-w-[880px]">
+            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
               <tr>
                 <TableHead>Client</TableHead>
                 <TableHead secondary>Contact</TableHead>
                 <TableHead align="right" secondary>Discount</TableHead>
                 <TableHead align="right" className="max-sm:hidden">Cumpărat</TableHead>
                 <TableHead align="right" secondary>Plătit</TableHead>
-                <TableHead align="right">Datorie</TableHead>
+                <TableHead align="right">Sold / Datorie</TableHead>
                 <TableHead secondary>Ultima vânzare</TableHead>
-                {canModify ? <TableHead align="right"><span className="sr-only">Acțiuni</span></TableHead> : null}
+                {canModify ? <TableHead align="right">Acțiuni</TableHead> : null}
               </tr>
             </thead>
             <tbody>
@@ -202,13 +201,13 @@ async function Loader({
                 return (
                   <tr
                     key={customer.id}
-                    className={`motion-table-row border-t border-(--c-line-2) first:border-t-0 hover:bg-(--c-surface-2) ${
+                    className={`motion-table-row border-t border-(--c-line-2) align-top hover:bg-(--c-surface-2) ${
                       customer.id === openId ? "bg-(--c-hover)" : ""
                     }`}
                   >
-                    <TableCell>
+                    <TableCell className="font-semibold text-(--c-ink)">
                       <Link
-                        className="font-semibold underline-offset-4 hover:underline"
+                        className="text-(--c-accent-strong) hover:underline"
                         href={buildClientiHref({
                           q: searchQuery,
                           filtru: activeFilter,
@@ -218,35 +217,43 @@ async function Loader({
                       >
                         {customer.name}
                       </Link>
-                      <span className="block text-xs text-(--c-muted)">
-                        {countOf(customer.purchases, "o vânzare", "vânzări")}
-                        {customer.idno ? <span className="max-sm:hidden">, IDNO {customer.idno}</span> : null}
+                      <span className="mt-0.5 block text-xs font-normal text-(--c-muted)">
+                        {formatNumber(customer.purchases)} vânzări
+                        {customer.idno ? ` · IDNO ${customer.idno}` : ""}
+                        <span className="sm:hidden"> · {formatMoney(customer.boughtLei)} lei</span>
                       </span>
-                      {customer.notes ? <span className="block max-w-xs truncate text-xs text-(--c-muted)" title={customer.notes}>{customer.notes}</span> : null}
+                      {customer.notes ? (
+                        <span className="mt-0.5 block max-w-xs truncate text-xs font-normal text-(--c-muted-2)">
+                          {customer.notes}
+                        </span>
+                      ) : null}
                     </TableCell>
-                    <TableCell secondary>
+                    <TableCell secondary className="text-(--c-muted)">
                       {customer.phone ? (
                         phoneLink ? (
-                          <a href={phoneLink} className="block font-medium tabular-nums underline-offset-4 hover:underline">{customer.phone}</a>
+                          <a href={phoneLink} className="block font-medium text-(--c-ink-2) hover:underline">
+                            {customer.phone}
+                          </a>
                         ) : (
                           <span className="block">{customer.phone}</span>
                         )
-                      ) : null}
+                      ) : (
+                        <span className="block">-</span>
+                      )}
                       {customer.email ? (
-                        <a href={`mailto:${customer.email}`} className="block text-xs text-(--c-muted) hover:underline">{customer.email}</a>
+                        <a href={`mailto:${customer.email}`} className="mt-0.5 block text-xs hover:underline">
+                          {customer.email}
+                        </a>
                       ) : null}
                     </TableCell>
                     <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
-                      {customer.discountPercent ? `${customer.discountPercent}%` : ""}
+                      {customer.discountPercent ? `${customer.discountPercent}%` : "-"}
                     </TableCell>
-                    <TableCell align="right" className="min-w-40 whitespace-nowrap max-sm:hidden">
-                      <span className="font-semibold tabular-nums">{formatMoney(customer.boughtLei)} lei</span>
-                      <span className="crm-bar mt-1">
-                        <span style={{ width: `${(Math.max(customer.boughtLei, 0) / mostBought) * 100}%` }} />
-                      </span>
+                    <TableCell align="right" className="tabular-nums font-semibold text-(--c-ink) max-sm:hidden">
+                      {formatMoney(customer.boughtLei)}
                     </TableCell>
-                    <TableCell align="right" secondary className="whitespace-nowrap tabular-nums text-(--c-muted)">
-                      {formatMoney(customer.paidLei)} lei
+                    <TableCell align="right" secondary className="tabular-nums text-(--c-muted)">
+                      {formatMoney(customer.paidLei)}
                     </TableCell>
                     <TableCell align="right">
                       {customer.debtLei > 0 ? (
@@ -254,20 +261,35 @@ async function Loader({
                       ) : customer.debtLei < 0 ? (
                         <StatusBadge tone="blue">avans {formatMoney(-customer.debtLei)} lei</StatusBadge>
                       ) : (
-                        <span className="text-(--c-muted)">la zi</span>
+                        <span className="tabular-nums text-(--c-muted)">—</span>
                       )}
                     </TableCell>
-                    <TableCell secondary className="whitespace-nowrap text-(--c-muted)">
-                      {customer.lastPurchaseAt ? formatDate(customer.lastPurchaseAt) : ""}
+                    <TableCell secondary className="text-(--c-muted)">
+                      {customer.lastPurchaseAt ? formatDate(customer.lastPurchaseAt) : "-"}
                     </TableCell>
                     {canModify ? (
                       <TableCell align="right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <PartnerPaymentDialog compact partnerId={customer.id} partnerName={customer.name} balanceLei={customer.debtLei} />
-                          <PartnerLedgerButton compact partnerId={customer.id} partnerName={customer.name} balanceLei={customer.debtLei} />
+                        <div className="flex justify-end gap-1.5">
+                          <PartnerPaymentDialog
+                            partnerId={customer.id}
+                            partnerName={customer.name}
+                            balanceLei={customer.debtLei}
+                          />
+                          <PartnerLedgerButton
+                            partnerId={customer.id}
+                            partnerName={customer.name}
+                            balanceLei={customer.debtLei}
+                          />
                           <RowMenu label={customer.name}>
-                            <PartnerFormDialog partner={toPartnerFormValue(customer)} triggerKind="row" triggerLabel="Editează" />
-                            <PartnerDeleteButton partnerId={customer.id} partnerName={customer.name} />
+                            <PartnerFormDialog
+                              partner={toPartnerFormValue(customer)}
+                              triggerKind="row"
+                              triggerLabel="Editează"
+                            />
+                            <PartnerDeleteButton
+                              partnerId={customer.id}
+                              partnerName={customer.name}
+                            />
                           </RowMenu>
                         </div>
                       </TableCell>
@@ -277,14 +299,21 @@ async function Loader({
               })}
             </tbody>
           </table>
-        )}
+        </div>
+        {filtered.length === 0 ? (
+          <div className="px-4 py-12 text-center text-sm text-(--c-muted)">
+            {data.customers.length === 0
+              ? "Niciun client încă. Clienții adăugați la o vânzare apar aici."
+              : "Niciun client nu corespunde căutării sau filtrului ales."}
+          </div>
+        ) : null}
       </div>
     </section>
   );
 }
 
 /** Profil 360° al clientului: contact rapid, date fiscale, notițe, vânzări, retururi, proforme, comenzi și încasări. */
-async function CustomerProfileDrawer({
+function CustomerProfileDrawer({
   canModify,
   customer,
   detail,
@@ -296,17 +325,16 @@ async function CustomerProfileDrawer({
   closeHref: string;
 }) {
   const phoneLink = telHref(customer.phone);
-  const photoOf = await getPhotoOf();
   const debtReminder = `Bună ziua, ${customer.name}!\nVă reamintim soldul deschis de ${formatMoney(customer.debtLei)} lei la Autometal. Mulțumim!`;
 
   return (
     <PartnerProfileDrawer
       title={customer.name}
       subtitle={
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span>{countOf(customer.purchases, "o vânzare", "vânzări")}</span>
-          {customer.discountPercent ? <span>discount {customer.discountPercent}%</span> : null}
-          {customer.idno ? <span>IDNO {customer.idno}</span> : null}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{formatNumber(customer.purchases)} vânzări</span>
+          {customer.discountPercent ? <span>· discount {customer.discountPercent}%</span> : null}
+          {customer.idno ? <span>· IDNO {customer.idno}</span> : null}
         </span>
       }
       closeHref={closeHref}
@@ -332,19 +360,36 @@ async function CustomerProfileDrawer({
         ) : null
       }
     >
-      <div className="crm-card px-4 py-3">
-        <BandStats
-          stats={[
-            { label: "Cumpărat net", value: `${formatMoney(customer.boughtLei)} lei` },
-            { label: "Plătit", value: `${formatMoney(customer.paidLei)} lei` },
-            {
-              label: customer.debtLei < 0 ? "Avans client" : "Datorie curentă",
-              value: (
-                <span className={customer.debtLei > 0 ? "text-(--c-red)" : ""}>{formatMoney(Math.abs(customer.debtLei))} lei</span>
-              ),
-            },
-          ]}
-        />
+      {/* Sumar financiar + acțiuni de contact rapid */}
+      <div className="stat-strip grid grid-cols-3">
+        <div className="px-4 py-3">
+          <p className="text-xs text-(--c-muted-2)">Cumpărat net</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-(--c-ink)">
+            {formatMoney(customer.boughtLei)} lei
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-xs text-(--c-muted-2)">Plătit</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-(--c-green)">
+            {formatMoney(customer.paidLei)} lei
+          </p>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-xs text-(--c-muted-2)">
+            {customer.debtLei < 0 ? "Avans client" : "Datorie curentă"}
+          </p>
+          <p
+            className={`mt-0.5 text-lg font-semibold tabular-nums ${
+              customer.debtLei > 0
+                ? "text-(--c-red)"
+                : customer.debtLei < 0
+                  ? "text-(--c-accent-strong)"
+                  : "text-(--c-ink)"
+            }`}
+          >
+            {formatMoney(Math.abs(customer.debtLei))} lei
+          </p>
+        </div>
       </div>
 
       {/* Contact, date fiscale și notițe interne */}
@@ -353,7 +398,7 @@ async function CustomerProfileDrawer({
           {phoneLink ? (
             <a
               href={phoneLink}
-              className={smallButtonCls}
+              className="button-secondary inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-ink) hover:border-(--c-line-strong)"
             >
               <Phone className="size-3.5" aria-hidden="true" /> Sună ({customer.phone})
             </a>
@@ -361,7 +406,7 @@ async function CustomerProfileDrawer({
           {customer.email ? (
             <a
               href={`mailto:${customer.email}`}
-              className={smallButtonCls}
+              className="button-secondary inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-ink) hover:border-(--c-line-strong)"
             >
               <Mail className="size-3.5" aria-hidden="true" /> {customer.email}
             </a>
@@ -375,24 +420,35 @@ async function CustomerProfileDrawer({
           ) : null}
           <Link
             href={`/crm/documente?partner=${customer.id}`}
-            className={`${smallButtonCls} ml-auto`}
+            className="button-secondary ml-auto inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 py-1 text-xs font-medium text-(--c-accent-strong) hover:border-(--c-line-strong)"
           >
-            Toate documentele
+            Toate documentele →
           </Link>
         </div>
 
-        <PartnerFacts
-          facts={[
-            ["IDNO", customer.idno],
-            ["Cod TVA", customer.vatCode],
-            ["Adresă", customer.address],
-            ["IBAN", customer.iban],
-            ["Bancă", customer.bankName],
-          ]}
-        />
+        <dl className="grid gap-x-6 gap-y-2 border-t border-(--c-line-2) pt-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-(--c-muted-2)">IDNO / Cod TVA</dt>
+            <dd className="mt-0.5 font-medium text-(--c-ink)">
+              {formatText(customer.idno)}
+              {customer.vatCode ? ` · TVA ${customer.vatCode}` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-(--c-muted-2)">IBAN / Bancă</dt>
+            <dd className="mt-0.5 font-mono text-[11px] text-(--c-ink)">
+              {customer.iban ?? "—"}
+              {customer.bankName ? ` (${customer.bankName})` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-(--c-muted-2)">Adresă</dt>
+            <dd className="mt-0.5 text-(--c-ink)">{formatText(customer.address)}</dd>
+          </div>
+        </dl>
 
         {customer.notes ? (
-          <div className="rounded-[0.375rem] border border-(--c-amber-line) bg-(--c-amber-soft) px-3 py-2 text-xs text-(--c-amber)">
+          <div className="rounded-xl border border-(--c-amber-line) bg-(--c-amber-soft) px-3 py-2 text-xs text-(--c-amber)">
             <span className="font-semibold">Notiță internă:</span> {customer.notes}
           </div>
         ) : null}
@@ -405,10 +461,10 @@ async function CustomerProfileDrawer({
             <div className="crm-card p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-(--c-ink)">
-                  Proforme ({detail.proformas.length})
+                  Conturi de plată ({detail.proformas.length})
                 </h3>
                 <Link href="/crm/conturi-plata" className="text-xs font-medium text-(--c-accent-strong) hover:underline">
-                  Vezi toate
+                  Deschide →
                 </Link>
               </div>
               <ul className="mt-2.5 grid gap-2 text-xs">
@@ -457,7 +513,7 @@ async function CustomerProfileDrawer({
                   Comenzi la furnizori ({detail.externalOrders.length})
                 </h3>
                 <Link href="/crm/la-comanda" className="text-xs font-medium text-(--c-accent-strong) hover:underline">
-                  Vezi toate
+                  Deschide →
                 </Link>
               </div>
               <ul className="mt-2.5 grid gap-2 text-xs">
@@ -490,7 +546,7 @@ async function CustomerProfileDrawer({
       ) : null}
 
       {/* Vânzări, Retururi și Încasări */}
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <div className="crm-card p-4 lg:col-span-2">
           <h3 className="text-sm font-semibold text-(--c-ink)">
             Vânzări recente ({detail.sales.length})
@@ -510,20 +566,20 @@ async function CustomerProfileDrawer({
                     </span>
                   </div>
                   <p className="text-xs text-(--c-muted)">
-                    {formatDate(sale.documentDate)}, {salePaymentMethodLabel(sale.paymentMethod).toLowerCase()}
-                    {sale.discountPercent ? `, discount ${Number(sale.discountPercent)}%` : ""}
+                    {formatDate(sale.documentDate)} · {salePaymentMethodLabel(sale.paymentMethod)}
+                    {sale.discountPercent ? ` · -${Number(sale.discountPercent)}%` : ""}
                   </p>
-                  <ul className="mt-2 grid gap-1.5 text-sm">
+                  <ul className="mt-1 grid gap-0.5 text-xs text-(--c-muted)">
                     {sale.lines.map((line) => (
-                      <li key={line.id} className="flex items-center justify-between gap-3">
-                        <PartCell
-                          product={line.product}
-                          photoOf={photoOf}
-                          code={line.product?.externalCode ?? line.externalCode}
-                          name={line.product?.description ?? line.externalName}
-                          quantity={line.quantity}
-                        />
-                        <span className="shrink-0 text-xs tabular-nums text-(--c-muted)">{formatMoney(line.unitPriceEuro)} lei</span>
+                      <li key={line.id} className="flex justify-between gap-3">
+                        <span>
+                          {line.product
+                            ? productLineLabel(line.product)
+                            : `${line.externalCode ? `${line.externalCode} · ` : ""}${line.externalName ?? "Piesă externă"}`}
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {formatNumber(line.quantity)} × {formatMoney(line.unitPriceEuro)}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -541,7 +597,7 @@ async function CustomerProfileDrawer({
                 {detail.returns.map((ret) => (
                   <li key={ret.id} className="flex items-baseline justify-between gap-2">
                     <span className="text-(--c-ink-2)">
-                      <span className="font-semibold">Retur #{ret.number}</span>, {formatDate(ret.documentDate)}
+                      <span className="font-semibold">Retur #{ret.number}</span> · {formatDate(ret.documentDate)}
                     </span>
                     <span className="font-semibold tabular-nums text-(--c-green)">
                       −{formatMoney(ret.totalLei)} lei
@@ -582,56 +638,89 @@ async function CustomerProfileDrawer({
   );
 }
 
-/** Banii care trebuie să vină: suma mare și fiecare datornic, lat cât datoria lui. */
-async function DebtBand({ dataPromise }: { dataPromise: Promise<CustomersData> }) {
-  const { customers } = await dataPromise;
+const cardTones: PastelTone[] = ["green", "blue", "lilac", "yellow"];
+
+function ClientsOverview({
+  customers,
+  searchQuery,
+  activeFilter,
+}: {
+  customers: CustomerRow[];
+  searchQuery: string;
+  activeFilter: ClientFilter;
+}) {
   const debtors = customers.filter((one) => one.debtLei > 0).sort((a, b) => b.debtLei - a.debtLei);
-  const rest = debtors.slice(6);
+  const totalDebt = sum(debtors, (one) => one.debtLei);
+  const totalBought = sum(customers, (one) => one.boughtLei);
+  const top = [...customers]
+    .filter((one) => one.boughtLei > 0)
+    .sort((a, b) => b.boughtLei - a.boughtLei)
+    .slice(0, 4);
+  const restDebt = sum(debtors.slice(3), (one) => one.debtLei);
+  const segmentTones: PastelTone[] = ["red", "yellow", "blue"];
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-        <BandFigure
-          label="De încasat de la clienți"
-          value={`${formatMoney(sum(debtors, (one) => one.debtLei))} lei`}
-          note={
-            debtors.length === 0
-              ? "nimeni nu datorează"
-              : `de la ${countOf(debtors.length, "un client", "clienți")}`
-          }
-        />
-        <BandStats
-          stats={[
-            { label: "Clienți", value: formatNumber(customers.length) },
-            { label: "Au cumpărat", value: `${formatMoney(sum(customers, (one) => one.boughtLei))} lei` },
-            { label: "Au plătit", value: `${formatMoney(sum(customers, (one) => one.paidLei))} lei` },
-          ]}
-        />
-      </div>
-      <ShareBlocks
-        label="Cine cât datorează"
-        blocks={[
-          ...debtors.slice(0, 6).map((one) => ({
-            key: one.id,
-            name: one.name,
+    <>
+      <HeroPanel
+        label="De încasat de la clienți"
+        value={`${formatMoney(totalDebt)} lei`}
+        note={
+          debtors.length > 0
+            ? `de la ${formatNumber(debtors.length)} ${debtors.length === 1 ? "client" : "clienți"}`
+            : "nimeni nu datorează"
+        }
+        segments={[
+          ...debtors.slice(0, 3).map((one, index) => ({
+            label: one.name,
             value: `${formatMoney(one.debtLei)} lei`,
             amount: one.debtLei,
-            href: buildClientiHref({ client: one.id }),
+            tone: segmentTones[index],
           })),
-          ...(rest.length > 0
-            ? [
-                {
-                  key: "rest",
-                  name: rest.length === 1 ? "încă unul" : `alți ${formatNumber(rest.length)}`,
-                  value: `${formatMoney(sum(rest, (one) => one.debtLei))} lei`,
-                  amount: sum(rest, (one) => one.debtLei),
-                  href: buildClientiHref({ filtru: "datorie" }),
-                },
-              ]
+          ...(restDebt > 0
+            ? [{ label: "Alții", value: `${formatMoney(restDebt)} lei`, amount: restDebt, tone: "gray" as const }]
             : []),
         ]}
+        stats={[
+          { label: "Clienți", value: formatNumber(customers.length), icon: Users, tone: "blue" },
+          { label: "Cumpărat total", value: `${formatMoney(totalBought)} lei`, icon: ShoppingBag, tone: "green" },
+          { label: "Plătit total", value: `${formatMoney(sum(customers, (one) => one.paidLei))} lei`, icon: Wallet, tone: "lilac" },
+        ]}
       />
-    </div>
+      {top.length > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {top.map((customer, index) => (
+            <Link
+              key={customer.id}
+              href={buildClientiHref({ q: searchQuery, filtru: activeFilter, client: customer.id })}
+              scroll={false}
+              className="rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--c-accent)"
+            >
+              <PastelCard
+                tone={cardTones[index]}
+                title={customer.name}
+                subtitle={`${formatNumber(customer.purchases)} vânzări`}
+                value={`${formatMoney(customer.boughtLei)} lei`}
+                progress={totalBought > 0 ? customer.boughtLei / totalBought : 0}
+                footer={
+                  <span className="flex items-center justify-between gap-2">
+                    <span>
+                      {totalBought > 0 ? Math.round((customer.boughtLei / totalBought) * 100) : 0}% din vânzările pe clienți
+                    </span>
+                    {customer.debtLei > 0 ? (
+                      <StatusBadge tone="red">datorează {formatMoney(customer.debtLei)}</StatusBadge>
+                    ) : customer.debtLei < 0 ? (
+                      <StatusBadge tone="blue">avans {formatMoney(-customer.debtLei)}</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="green">la zi</StatusBadge>
+                    )}
+                  </span>
+                }
+              />
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </>
   );
 }
 

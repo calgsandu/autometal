@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Check, MessageCircle } from "lucide-react";
 import { viberPhone } from "@/lib/phone";
-import { smallButtonCls } from "./ui";
 
 /**
  * Mesaj gata scris (memento de plată, comandă la furnizor): îl copiază și,
@@ -41,7 +40,7 @@ export function CopyMessage({
       type="button"
       onClick={remind}
       title={viberNumber ? "Copiază mesajul și deschide Viber" : "Copiază mesajul"}
-      className={`${className} ${smallButtonCls}`}
+      className={`${className} inline-flex items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-2.5 py-1 text-xs font-medium text-(--c-ink) hover:border-(--c-line-strong)`}
     >
       {copied ? <Check className="size-3.5 text-(--c-green)" aria-hidden="true" /> : <MessageCircle className="size-3.5" aria-hidden="true" />}
       {copied ? "Copiat" : label}

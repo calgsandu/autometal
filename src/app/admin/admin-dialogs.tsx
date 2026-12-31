@@ -1,6 +1,5 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Pencil, Plus } from "lucide-react";
@@ -15,6 +14,7 @@ import {
   useModalFocus,
 } from "@/app/components/operation-drawer";
 import { useOptimisticOptions } from "@/app/components/use-optimistic-options";
+import { rowAction } from "@/app/components/action-toast";
 import {
   createBrandAction,
   updateBrandAction,
@@ -49,7 +49,7 @@ function TriggerButton({ label, kind, onClick }: { label: string; kind: "primary
     <button
       type="button"
       onClick={onClick}
-      className="button-primary button-add inline-flex h-9 items-center gap-1.5 bg-(--c-accent) px-3.5 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
+      className="button-primary button-add inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 py-2 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
     >
       {label}
     </button>
@@ -123,9 +123,6 @@ function Drawer({
       <button className="absolute inset-0 cursor-default" type="button" aria-label="Închide" onClick={() => setOpen(false)} />
       <aside
         ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
         className={modalPanelClassName("sm")}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
@@ -140,6 +137,7 @@ function Drawer({
         <form onSubmit={onSubmit} className="grid gap-4 px-5 py-4 lg:grid-cols-2">
           {children}
           <div className="flex items-center justify-end gap-2 border-t border-(--c-line) pt-5 lg:col-span-2">
+            <CloseIconButton label="Anulează" onClick={() => setOpen(false)} />
             <SubmitButton label={submitLabel} pending={pending} />
           </div>
         </form>

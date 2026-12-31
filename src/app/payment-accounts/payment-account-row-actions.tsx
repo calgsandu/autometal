@@ -1,11 +1,10 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { Copy, FileCode2, FileText, Pencil, RefreshCw, RotateCcw, Send } from "lucide-react";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
+import { rowAction } from "@/app/components/action-toast";
 import { RowMenu } from "@/app/components/row-menu";
-import { smallButtonCls, smallPrimaryCls } from "@/app/crm/_components/ui";
 import {
   cancelPaymentAccountAction,
   duplicatePaymentAccountAction,
@@ -61,7 +60,7 @@ export function PaymentAccountRowActions({
   return (
     <div className="flex max-w-md flex-wrap items-center justify-end gap-1.5">
       <a
-        className={smallButtonCls}
+        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover)"
         href={`/api/export/payment-account/${id}/pdf`}
       >
         <FileText className="size-3.5" aria-hidden="true" /> PDF
@@ -160,7 +159,7 @@ export function PaymentAccountRowActions({
 
       {fulfilled && eFacturaStatus !== "NOT_SENT" ? (
         <span
-          className={`basis-full text-right text-xs ${
+          className={`basis-full pt-1 text-right text-[11px] ${
             eFacturaStatus === "ERROR" ? "text-(--c-red)" : "text-(--c-green)"
           }`}
           title={[
@@ -171,7 +170,7 @@ export function PaymentAccountRowActions({
             .join(" · ")}
         >
           {eFacturaStatus === "PROCESSED"
-            ? "Procesat de SIA, semnează în portal"
+            ? "Procesat de SIA — semnează în portal"
             : eFacturaStatus === "SUBMITTED"
               ? "Acceptat spre executare de SIA"
               : `Eroare e-Factura${eFacturaMessage ? `: ${eFacturaMessage}` : ""}`}
@@ -229,9 +228,14 @@ function ActionButton({
   icon?: React.ReactNode;
 }) {
   const status = useFormStatus();
+  const colors = primary
+    ? "border-(--c-accent) bg-(--c-accent) text-white"
+    : danger
+      ? "border-(--c-red-line) bg-(--c-surface) text-(--c-red)"
+      : "border-(--c-line) bg-(--c-surface) text-(--c-ink)";
   return (
     <button
-      className={primary ? smallPrimaryCls : `${smallButtonCls} disabled:opacity-60 ${danger ? "text-(--c-red)" : ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${colors}`}
       disabled={status.pending}
       type="submit"
     >
@@ -267,7 +271,7 @@ function CorrectionForm({
   return (
     <>
       <button
-        className={smallButtonCls}
+        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-ink)"
         type="button"
         onClick={() => setOpen(true)}
       >

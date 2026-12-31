@@ -33,7 +33,6 @@ import {
   parseOptionalSalePaymentMethod,
   salePaymentMethodLabel,
 } from "@/lib/operations/sale-payment-method";
-import { countOf } from "@/app/crm/_components/format";
 
 export type DocumentActionState = { ok: boolean; message: string };
 
@@ -179,7 +178,7 @@ export async function deleteDocumentAction(
         });
         if (returnsCount > 0) {
           throw new Error(
-            `Vânzarea are ${countOf(returnsCount, "un retur legat. Șterge întâi returul", "retururi legate. Șterge întâi retururile")}.`,
+            `Vânzarea are ${returnsCount} retur(uri) legate. Șterge întâi retururile.`,
           );
         }
         if (doc.paymentAccount) {
@@ -215,7 +214,7 @@ export async function deleteDocumentAction(
           action: "DELETE",
           entity: "StockDocument",
           entityId: target.id,
-          summary: `${TYPE_LABEL[target.type] ?? target.type} #${target.number} ${target.type === "SALE" || target.type === "RECEIPT" ? "ștearsă" : "șters"} (${countOf(target.lines.length, "un produs", "produse")}) — stoc reversat`,
+          summary: `${TYPE_LABEL[target.type] ?? target.type} #${target.number} ștearsă (${target.lines.length} produse) — stoc reversat`,
           details: { deleted: documentSnapshot(target) },
         });
 
@@ -566,7 +565,7 @@ export async function updateDocumentLinesAction(
             .reduce((sum, line) => sum + line.quantity, 0);
           if (newQuantity < returned) {
             throw new Error(
-              `Un produs are deja ${countOf(returned, "o bucată returnată", "bucăți returnate")}: cantitatea vândută nu poate scădea sub atât. Șterge întâi returul.`,
+              `Un produs are deja ${returned} bucăți returnate — cantitatea vândută nu poate scădea sub atât. Șterge întâi returul.`,
             );
           }
         }

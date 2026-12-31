@@ -1,10 +1,9 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { RotateCcw } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { restoreDocumentAction } from "@/app/istoric/actions";
-import { smallButtonCls } from "@/app/crm/_components/ui";
+import { rowAction } from "@/app/components/action-toast";
 
 /** „Restaurează" pe intrările de ștergere din jurnal — recreează documentul. */
 export function RestoreButton({ auditId, title }: { auditId: string; title: string }) {
@@ -30,10 +29,10 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={status.pending}
-      className={`${smallButtonCls} border-(--c-green-line)! text-(--c-green)! hover:bg-(--c-green-soft)! disabled:opacity-60`}
+      className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-green-line) px-3 py-1.5 text-xs font-semibold text-(--c-green) hover:bg-(--c-green-soft) disabled:opacity-60"
     >
-      <RotateCcw aria-hidden="true" />
-      {status.pending ? "Se restaurează…" : "Restaurează"}
+      <RotateCcw className="size-3.5" aria-hidden="true" />
+      {status.pending ? "..." : "Restaurează"}
     </button>
   );
 }

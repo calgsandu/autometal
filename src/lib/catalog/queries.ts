@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { findMatchingProductIds } from "@/lib/catalog/product-match";
 import { searchedNumber } from "@/lib/searched-number";
-import { countByState } from "@/lib/catalog/stock-state";
 import type { Prisma } from "@/generated/prisma/client";
 
 /**
@@ -100,8 +99,7 @@ export async function getCatalogData(
   if (params.stoc === "0") stockFilter.push({ OR: [{ stock: null }, { stock: { lte: 0 } }] });
   const withStock = (base: Prisma.ProductWhereInput): Prisma.ProductWhereInput =>
     stockFilter.length > 0 ? { AND: [base, ...stockFilter] } : base;
-  const base = buildProductWhere(params, matchedIds);
-  const where = withStock(base);
+  const where = withStock(buildProductWhere(params, matchedIds));
   const requestedPage = normalizePage(params.page);
 
   const [
@@ -110,7 +108,6 @@ export async function getCatalogData(
     types,
     warehouses,
     fitments,
-    stockGroups,
     pagedResult,
   ] = await Promise.all([
     prisma.brand.findMany({ orderBy: { name: "asc" } }),
@@ -133,12 +130,6 @@ export async function getCatalogData(
           orderBy: [{ yearStart: "asc" }, { yearEnd: "asc" }],
         })
       : [],
-    // Starea raftului pentru banda de sus: aceleași filtre, dar fără cel de stoc.
-    prisma.product.groupBy({
-      by: ["stock", "minStock"],
-      where: options.onlyInStock ? { AND: [base, { stock: { gt: 0 } }] } : base,
-      _count: true,
-    }),
     (async () => {
       if (matchedIds) {
         // Păstrează ordinea de relevanță calculată de `findMatchingProductIds` (cod exact primul!).
@@ -202,7 +193,6 @@ export async function getCatalogData(
     types,
     warehouses,
     fitments,
-    shelf: countByState(stockGroups),
   };
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { ClipboardCheck, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { rowAction } from "@/app/components/action-toast";
 import {
   DrawerField,
   DrawerFooter,
@@ -127,7 +127,7 @@ export function DocumentRowActions({
       ) : null}
       <DeleteForm
         id={id}
-        title={isTransfer ? `${title} (transfer: se șterg ambele jumătăți)` : title}
+        title={isTransfer ? `${title} (transfer — se șterg ambele jumătăți)` : title}
       />
     </div>
   );
@@ -438,7 +438,7 @@ const EditLineRow = memo(function EditLineRow({
       style={hidden ? { display: "none" } : undefined}
     >
       <div>
-        <p className={`line-label mb-1 text-[13px] font-medium ${isExternal ? "text-(--c-accent-strong)" : "text-(--c-muted)"}`}>
+        <p className={`line-label mb-1 text-xs font-semibold leading-5 ${isExternal ? "text-(--c-accent-strong)" : "text-(--c-muted)"}`}>
           {isExternal ? `Piesă externă ${index + 1} (nu intră în stoc)` : "Produs"}
         </p>
         {isExternal ? (

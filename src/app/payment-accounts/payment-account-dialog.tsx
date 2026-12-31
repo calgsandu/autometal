@@ -211,7 +211,7 @@ export function PaymentAccountDialog({
                     {/* Fără IDNO și adresă contul nu se poate emite: spunem pe loc. */}
                     {selectedCustomer && (!selectedCustomer.idno || !selectedCustomer.address) ? (
                       <span className="text-xs font-medium text-(--c-amber)">
-                        Lipsește {!selectedCustomer.idno ? "IDNO-ul" : "adresa"}. Completează fișa clientului.
+                        Lipsește {!selectedCustomer.idno ? "IDNO-ul" : "adresa"} — completează fișa clientului.
                       </span>
                     ) : null}
                     <PartnerFormDialog
@@ -255,10 +255,10 @@ export function PaymentAccountDialog({
                       return (
                         <div
                           key={line.id}
-                          className="motion-line-item line-phone-row grid gap-2 border-t border-(--c-line-2) py-2.5 md:py-1 md:grid-cols-[minmax(0,1fr)_5rem_8rem_8rem_2.25rem] md:items-start"
+                          className="motion-line-item grid gap-2 border-t border-(--c-line-2) py-2.5 md:py-1 md:grid-cols-[minmax(0,1fr)_5rem_8rem_8rem_2.25rem] md:items-start"
                         >
                           <div>
-                            <p className="line-label mb-1 text-[13px] font-medium text-(--c-muted)">Produs</p>
+                            <p className="line-label mb-1 text-xs font-semibold leading-5 text-(--c-muted)">Produs</p>
                             <ProductSearchCombobox
                               showHint={false}
                               initialProduct={

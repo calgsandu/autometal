@@ -149,9 +149,6 @@ export function PartnerFormDialog({
               onClick={() => setOpen(false)}
             />
             <aside
-              role="dialog"
-              aria-modal="true"
-              aria-label={partner ? "Editează partenerul" : "Partener nou"}
               className={modalPanelClassName("lg")}
               onKeyDown={(event) => {
                 // Ca în celelalte panouri: Ctrl+Enter salvează, Esc închide.

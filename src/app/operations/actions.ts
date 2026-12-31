@@ -54,7 +54,6 @@ import {
   syncProductAggregateStock,
   syncProductAggregateStocks,
 } from "@/lib/operations/stock-mutations";
-import { countOf } from "@/app/crm/_components/format";
 
 export type OperationActionState = {
   ok: boolean;
@@ -148,7 +147,7 @@ export async function createReceiptAction(
         action: "CREATE",
         entity: "StockDocument",
         entityId: document.id,
-        summary: `Recepție #${document.number} creată (${productCount(lines.length)}, ${Number(document.totalLei ?? 0)} lei) — ${document.warehouse.name}${document.partner ? `, furnizor ${document.partner.name}` : ""}${costUpdates.length > 0 ? `; cost actualizat la ${costUpdates.length} produse` : ""}`,
+        summary: `Recepție #${document.number} creată (${lines.length} produse, ${Number(document.totalLei ?? 0)} lei) — ${document.warehouse.name}${document.partner ? `, furnizor ${document.partner.name}` : ""}${costUpdates.length > 0 ? `; cost actualizat la ${costUpdates.length} produse` : ""}`,
         details: { lines, costUpdates },
       });
 
@@ -296,7 +295,7 @@ export async function createTransferAction(
       await logAuditRequired(tx, user, {
         action: "CREATE",
         entity: "StockDocument",
-        summary: `Transfer #${firstNumber}/#${firstNumber + 1} creat (${productCount(lines.length)}): ${nameOf(sourceWarehouseId)} → ${nameOf(destinationWarehouseId)}`,
+        summary: `Transfer #${firstNumber}/#${firstNumber + 1} creat (${lines.length} produse): ${nameOf(sourceWarehouseId)} → ${nameOf(destinationWarehouseId)}`,
         details: { lines },
       });
     });
@@ -306,7 +305,7 @@ export async function createTransferAction(
       ok: true,
       message:
         `Transferul a fost salvat cu ${productCount(lines.length)}.` +
-        (restockDelivered > 0 ? ` ${countOf(restockDelivered, "O poziție din „De adus” s-a bifat ca adusă", "poziții din „De adus” s-au bifat ca aduse")}.` : ""),
+        (restockDelivered > 0 ? ` ${restockDelivered} poziții din „De adus” s-au bifat ca aduse.` : ""),
     };
   } catch (error) {
     return toActionError(error);
@@ -560,7 +559,7 @@ export async function createReturnAction(
         action: "CREATE",
         entity: "StockDocument",
         entityId: returnDoc.id,
-        summary: `Retur #${returnDoc.number} creat pentru Vânzare #${sale.number} (${countOf(returnLines.length, "o poziție", "poziții")}, ${totalLei} lei)`,
+        summary: `Retur #${returnDoc.number} creat pentru Vânzare #${sale.number} (${returnLines.length} poziții, ${totalLei} lei)`,
         details: {
           paymentMethod: refundMethod,
           lines: returnLines.map((l) => ({
@@ -681,7 +680,7 @@ export async function createInventoryAction(
         action: "CREATE",
         entity: "StockDocument",
         entityId: inventoryDoc.id,
-        summary: `Inventar #${inventoryDoc.number} salvat (${countOf(diffs.length, "o poziție ajustată", "poziții ajustate")}) — ${inventoryDoc.warehouse.name}`,
+        summary: `Inventar #${inventoryDoc.number} salvat (${diffs.length} poziții ajustate) — ${inventoryDoc.warehouse.name}`,
         details: { warehouseId, diffs, counts },
       });
 
@@ -697,8 +696,8 @@ export async function createInventoryAction(
       ok: true,
       message:
         adjustedCount === 0
-          ? `${countedCount === 1 ? "Produsul numărat se potrivește" : `Toate cele ${countOf(countedCount, "", "produse numărate")} se potrivesc`} cu sistemul. Numărătoarea e salvată.`
-          : `Inventarul a fost salvat: ${countOf(countedCount, "un produs numărat", "produse numărate")}, ${adjustedCount === 1 ? "unul ajustat" : `${adjustedCount} ajustate`}.`,
+          ? `Toate cele ${countedCount} produse numărate se potrivesc cu sistemul. Numărătoarea e salvată.`
+          : `Inventarul a fost salvat: ${countedCount} produse numărate, ${adjustedCount} ajustate.`,
     };
   } catch (error) {
     return toActionError(error);

@@ -1,8 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, Filter, Package, X } from "lucide-react";
-import { TabCount, TabRow } from "./tab-row";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, Filter, X, type LucideIcon } from "lucide-react";
+import { vehicleLabel, type VehicleFitmentInfo } from "@/lib/catalog/vehicle-label";
+import { productLineSubtitle, type ProductLineInfo } from "@/lib/catalog/product-line-label";
+
+export const adminRowCls =
+  "motion-table-row border-t border-(--c-line-2) align-top hover:bg-(--c-surface-2)";
 
 /**
  * Coloanele secundare dispar sub `lg`. Tabelele CRM-ului aveau `min-w-[1100px]`,
@@ -56,80 +59,111 @@ export function TableCell({
   );
 }
 
-/** Butonul mic de la capătul unui rând: „Verifică", „Sună", „Predă". */
-export const smallButtonCls =
-  "button-secondary inline-flex h-7 max-sm:h-9 shrink-0 items-center gap-1.5 whitespace-nowrap border border-(--c-line) bg-(--c-surface) px-2.5 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover) [&>svg]:size-3.5";
+/** Subtitlul unei linii de produs: „MARCĂ MODEL ani · tip". */
+export function VehicleSubline({
+  fitment,
+  product,
+}: {
+  fitment?: VehicleFitmentInfo | null;
+  product?: ProductLineInfo | null;
+}) {
+  const label = product ? productLineSubtitle(product) : vehicleLabel(fitment);
+  return label ? (
+    <span className="block text-xs font-normal text-(--c-muted)">{label}</span>
+  ) : null;
+}
 
-/** Același buton, plin: fapta principală a rândului („Livrează", „Predă marfa", „Aprobă"). */
-export const smallPrimaryCls =
-  "button-primary inline-flex h-7 max-sm:h-9 shrink-0 items-center gap-1.5 whitespace-nowrap bg-(--c-accent) px-2.5 text-xs font-semibold text-white hover:bg-(--c-accent-hover) disabled:cursor-not-allowed disabled:opacity-60 [&>svg]:size-3.5";
+export function DailyMetric({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  /** Iconița din colț: cifrele se recunosc dintr-o privire, fără să citești eticheta. */
+  icon?: LucideIcon;
+}) {
+  return (
+    <div className="min-w-0 bg-(--c-surface) px-4 py-3 max-sm:px-3 max-sm:py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-(--c-muted-2) max-sm:truncate max-sm:text-xs">{label}</p>
+        {Icon ? (
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-(--c-accent-soft) text-(--c-accent) max-sm:hidden">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-0.5 text-[1.5rem] font-medium leading-tight tracking-tight tabular-nums text-(--c-ink) max-sm:mt-0.5 max-sm:text-lg">
+        {value}
+      </p>
+      {hint ? <p className="mt-1 text-xs text-(--c-muted-2) max-sm:hidden">{hint}</p> : null}
+    </div>
+  );
+}
 
-/** Pe telefon rămâne doar iconița când stă lângă alt buton; singur, își spune numele. */
+export function RowActions({ children }: { children: ReactNode }) {
+  return <div className="flex justify-end gap-2">{children}</div>;
+}
+
 export function ExportLink({ href, label }: { href: string; label: string }) {
   return (
     <a
       href={href}
       title={label}
-      className="button-secondary group/export inline-flex h-9 items-center gap-2 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
+      className="button-secondary inline-flex items-center gap-2 rounded-full border border-(--c-line) bg-(--c-surface) px-3.5 py-2 text-sm font-medium text-(--c-ink) hover:bg-(--c-surface-2)"
     >
       <Download className="size-4" aria-hidden="true" />
-      <span className="max-sm:group-not-only/export:sr-only">{label}</span>
+      <span className="max-sm:sr-only">{label}</span>
     </a>
   );
 }
 
-/**
- * Lista goală: spune ce apare aici și de unde se începe, nu doar „nu există".
- * Piesa din poză e una adevărată din catalog (public/vitrina/piese).
- */
-export function EmptyState({
-  title,
+/** Tabelul standard al secțiunilor de nomenclator (branduri, modele, tipuri…). */
+export function AdminSection({
+  head,
   children,
-  action,
-  part = "p14902-1",
+  empty,
+  isEmpty,
+  minWidth = "640px",
 }: {
-  title: string;
-  children?: ReactNode;
-  action?: ReactNode;
-  /** Fișierul decupat din public/vitrina/piese, fără extensie. */
-  part?: string;
+  head: (string | null)[];
+  children: ReactNode;
+  empty: string;
+  isEmpty: boolean;
+  minWidth?: string;
 }) {
   return (
-    <div className="motion-page grid justify-items-center gap-1.5 px-4 py-9 text-center">
-      <Image
-        src={`/vitrina/piese/${part}.webp`}
-        alt=""
-        width={280}
-        height={140}
-        className="mb-2 h-16 w-auto max-w-56 object-contain opacity-90 dark:opacity-75"
-      />
-      <p className="font-semibold text-(--c-ink)">{title}</p>
-      {children ? <p className="max-w-[52ch] text-pretty text-sm text-(--c-muted)">{children}</p> : null}
-      {action ? <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div> : null}
-    </div>
-  );
-}
-
-/**
- * Poza piesei, în tabele. Fără poză arată sigla mărcii (se recunoaște din mers), iar
- * fără amândouă un loc gol discret; niciodată poza categoriei, care ar păcăli.
- */
-export function PartThumb({ src, logo, className = "size-11" }: { src: string | null; logo?: string | null; className?: string }) {
-  return (
-    <span
-      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[0.25rem] border border-(--c-line-2) ${
-        src || logo ? "bg-white" : "bg-(--c-surface-2)"
-      } ${className}`}
-    >
-      {src ? (
-        <Image src={src} alt="" fill sizes="96px" className="object-contain p-0.5" />
-      ) : logo ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt="" loading="lazy" className="size-[92%] object-contain opacity-80 grayscale" />
-      ) : (
-        <Package className="size-4 text-(--c-line-strong)" aria-hidden="true" />
-      )}
-    </span>
+    <section className="motion-page p-4 lg:px-6 lg:py-3">
+      <div className="overflow-hidden crm-card">
+        <div className="overflow-x-auto">
+          <table
+            className="crm-table w-full border-collapse text-left text-sm"
+            style={{ minWidth }}
+          >
+            <thead className="border-b border-(--c-line) bg-(--c-surface-2)">
+              <tr>
+                {head.map((h, i) =>
+                  h === null ? null : (
+                    <TableHead
+                      key={i}
+                      align={i === head.length - 1 && h === "Acțiuni" ? "right" : "left"}
+                    >
+                      {h}
+                    </TableHead>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>{children}</tbody>
+          </table>
+        </div>
+        {isEmpty ? (
+          <div className="px-4 py-10 text-center text-sm text-(--c-muted-2)">{empty}</div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -139,49 +173,56 @@ export function ButtonSkeleton() {
   );
 }
 
-/**
- * Scheletul folosit de `loading.tsx` al fiecărei secțiuni. Banda de sus rămâne
- * albastră și la aceeași înălțime, deci pagina nu clipește la trecere.
- */
+export function SkeletonCard() {
+  return (
+    <div className="rounded-lg border border-(--c-line) bg-(--c-surface) px-3.5 py-2.5">
+      <div className="skeleton-pulse h-3.5 w-24 rounded bg-(--c-line-2)" />
+      <div className="skeleton-pulse mt-2 h-6 w-16 rounded bg-(--c-line-2)" />
+    </div>
+  );
+}
+
+/** Scheletul folosit de `loading.tsx` al fiecărei secțiuni. */
 export function WorkspaceSkeleton({
   cards = 0,
   filters = 0,
   rows = 5,
-  band = false,
 }: {
-  /** Câte cifre are banda. */
   cards?: number;
   filters?: number;
   rows?: number;
-  /** Banda, doar în `loading.tsx`; cât se încarcă datele unei pagini, banda ei e deja desenată. */
-  band?: boolean;
 }) {
   return (
-    <div aria-label="Se încarcă datele" aria-live="polite" aria-busy="true">
-      {band ? <div className="crm-band crm-head flex flex-wrap items-center gap-x-8 gap-y-3 px-4 pb-4 pt-3 lg:px-6">
-        <div className="skeleton-pulse mr-auto h-9 w-44 rounded-[0.25rem] bg-(--c-surface)" />
-        {Array.from({ length: cards }, (_, index) => (
-          <div key={index} className="skeleton-pulse h-9 w-24 rounded-[0.25rem] bg-(--c-surface) max-sm:hidden" />
-        ))}
-      </div> : null}
-      <div className="grid gap-3 p-4 lg:px-6">
-        {filters > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {Array.from({ length: filters }, (_, index) => (
-              <div key={index} className="skeleton-pulse h-9 w-36 rounded-[0.375rem] bg-(--c-line)" />
-            ))}
-          </div>
-        ) : null}
-        <div className="overflow-hidden crm-card">
-          <div className="h-9 border-b border-(--c-line) bg-(--c-surface-2)" />
-          <div className="grid gap-2 p-3">
-            {Array.from({ length: rows }, (_, index) => (
-              <div key={index} className="skeleton-pulse h-9 rounded-[0.25rem] bg-(--c-line-2)" />
-            ))}
-          </div>
+    <section
+      aria-label="Se încarcă datele"
+      aria-live="polite"
+      className="grid gap-4 p-4 lg:px-6 lg:py-3"
+    >
+      {cards > 0 ? (
+        <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: cards }, (_, index) => (
+            <SkeletonCard key={index} />
+          ))}
+        </div>
+      ) : null}
+
+      {filters > 0 ? (
+        <div className="grid gap-3 rounded-lg border border-(--c-line) bg-(--c-surface-2) p-4 sm:grid-cols-2 lg:grid-cols-5">
+          {Array.from({ length: filters }, (_, index) => (
+            <div key={index} className="skeleton-pulse h-10 rounded-md bg-(--c-line-2)" />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="overflow-hidden crm-card">
+        <div className="h-9 border-b border-(--c-line) bg-(--c-surface-2)" />
+        <div className="grid gap-2 p-3">
+          {Array.from({ length: rows }, (_, index) => (
+            <div key={index} className="skeleton-pulse h-9 rounded-md bg-(--c-line-2)" />
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -212,7 +253,7 @@ export function Pagination({
 }) {
   if (pageCount <= 1) return summary ? <p className="text-sm text-(--c-muted)">{summary}</p> : null;
   const cell =
-    "grid h-8 min-w-8 place-items-center rounded-[0.375rem] border px-2 text-sm font-medium tabular-nums";
+    "grid h-8 min-w-8 place-items-center rounded-full border px-2 text-sm font-medium tabular-nums";
   const idle = `${cell} border-(--c-line) bg-(--c-surface) text-(--c-ink-2) hover:bg-(--c-hover)`;
   const disabled = `${cell} border-(--c-line-2) text-(--c-line-strong)`;
   const step = (target: number, label: string, icon: ReactNode) =>
@@ -250,8 +291,8 @@ export function Pagination({
 
 /*
  * Bara de filtre a paginilor (același aspect ca filtrele de la Produse): fiecare
- * filtru e un câmp cu iconiță, eticheta e pentru cititoarele de ecran, iar
- * câmpul se colorează când filtrul e activ. Merge în formulare GET simple.
+ * filtru e o „pastilă" cu iconiță, eticheta e pentru cititoarele de ecran, iar
+ * pastila se colorează când filtrul e activ. Merge în formulare GET simple.
  */
 export const filterControlCls =
   "min-w-0 cursor-pointer bg-transparent font-medium text-inherit outline-none [color-scheme:inherit] [&>option]:bg-(--c-surface) [&>option]:text-(--c-ink)";
@@ -269,7 +310,7 @@ export function FilterField({
 }) {
   return (
     <label
-      className={`field-control inline-flex h-9 items-center gap-2 rounded-[0.375rem] border px-3 text-sm focus-within:border-(--c-accent) ${
+      className={`field-control inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm ${
         active ? "border-(--c-accent-line) bg-(--c-accent-soft) text-(--c-accent-strong)" : "border-(--c-line) bg-(--c-surface) text-(--c-ink-2)"
       }`}
     >
@@ -286,7 +327,7 @@ export function FilterSubmit({ label = "Aplică" }: { label?: string }) {
   return (
     <button
       type="submit"
-      className="button-secondary inline-flex h-9 items-center gap-1.5 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
+      className="button-secondary inline-flex h-9 items-center gap-1.5 rounded-full border border-(--c-line) bg-(--c-surface) px-3 text-sm font-medium text-(--c-ink) hover:bg-(--c-hover)"
     >
       <Filter className="size-4 text-(--c-muted-2)" aria-hidden="true" />
       {label}
@@ -298,167 +339,207 @@ export function FilterReset({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex h-9 items-center gap-1.5 rounded-[0.375rem] px-3 text-sm font-medium text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
     >
       <X className="size-4" aria-hidden="true" /> Resetează
     </Link>
   );
 }
 
-export type FilterTab = {
-  key: string;
-  label: ReactNode;
-  count?: number;
-  active: boolean;
-  tone?: PartTone;
-  note?: string;
-  /** Filtrul stă în adresă (`href`) sau în pagină (`onSelect`), pentru listele care filtrează pe loc. */
-} & ({ href: string; onSelect?: undefined } | { href?: undefined; onSelect: () => void });
+/** Comutator segmentat (depozite, filtre de listă): un grup, nu pastile separate. */
+// Pe telefon un singur rând care se derulează, nu trei rânduri de depozite.
+export const segmentedCls =
+  "inline-flex max-w-full flex-wrap gap-0.5 rounded-full border border-(--c-line) bg-(--c-surface) p-1 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap";
 
-/** Filtrele unei liste: taburi text cu o linie sub cel activ, ca secțiunile de sus. */
-export function FilterTabs({ label, tabs, className = "" }: { label: string; tabs: FilterTab[]; className?: string }) {
+export function segmentCls(active: boolean) {
+  return `rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+    active ? "bg-(--c-accent) text-white" : "text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink)"
+  }`;
+}
+
+/** Numărul din interiorul unei pastile de filtru („Deschise 4"). */
+export function SegmentCount({ active, value }: { active: boolean; value: number }) {
   return (
-    <nav aria-label={label} className={`min-w-0 max-w-full ${className}`}>
-      <TabRow>
-        {tabs.map((tab) => {
-          const current = tab.active ? "true" : undefined;
-          const text = (
-            <>
-              {tab.tone ? <span className={`size-2 rounded-[2px] ${partToneCls[tab.tone]}`} aria-hidden="true" /> : null}
-              {tab.label}
-              {tab.count !== undefined ? <TabCount value={tab.count} /> : null}
-              {tab.note ? <span className="font-normal text-(--c-muted)">{tab.note}</span> : null}
-            </>
-          );
-          return tab.href !== undefined ? (
-            <Link key={tab.key} href={tab.href} aria-current={current} className="crm-tab" scroll={false}>{text}</Link>
-          ) : (
-            <button key={tab.key} type="button" aria-current={current} className="crm-tab" onClick={tab.onSelect}>{text}</button>
-          );
-        })}
-      </TabRow>
-    </nav>
+    <span
+      className={`ml-1 inline-grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${
+        active ? "bg-(--c-surface) text-(--c-accent-strong)" : "bg-(--c-accent-soft) text-(--c-accent-strong)"
+      }`}
+    >
+      {value}
+    </span>
   );
 }
 
 export type BadgeTone = "blue" | "green" | "amber" | "red" | "gray" | "purple";
 
 const badgeTones: Record<BadgeTone, string> = {
-  blue: "bg-(--c-accent-soft) text-(--c-accent-strong)",
-  green: "bg-(--c-green-soft) text-(--c-green)",
-  amber: "bg-(--c-amber-soft) text-(--c-amber)",
-  red: "bg-(--c-red-soft) text-(--c-red)",
+  blue: "bg-[#e3eaf8] text-[#2f4f8f] dark:bg-[#1c2a4a] dark:text-[#a9c1f5]",
+  green: "bg-[#dff1e4] text-[#1f6b3a] dark:bg-[#15301f] dark:text-[#8fd9a6]",
+  amber: "bg-[#fbefc9] text-[#7a5300] dark:bg-[#33280f] dark:text-[#f3cf6e]",
+  red: "bg-[#fde4de] text-[#a8321d] dark:bg-[#3a1d18] dark:text-[#f4a493]",
   gray: "bg-(--c-line-2) text-(--c-ink-2)",
-  purple: "bg-[#efe9fb] text-[#5b3fa0] dark:bg-[#2a2142] dark:text-[#c7b8ef]",
+  purple: "bg-[#ece6fa] text-[#5b3fa0] dark:bg-[#2a2142] dark:text-[#c7b8ef]",
 };
 
 /** Insigna de status din tabele (aceeași formă peste tot: În stoc, Activ, Creare…). */
 export function StatusBadge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[0.25rem] px-1.5 py-0.5 text-xs font-medium [&>svg]:size-3.5 ${badgeTones[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium [&>svg]:size-3.5 ${badgeTones[tone]}`}
     >
       {children}
     </span>
   );
 }
 
-/** Culorile părților dintr-un întreg, pe banda albastră (verificate și pentru daltonism). */
-export type PartTone = "green" | "blue" | "yellow" | "lilac" | "red" | "gray";
+/** Culorile pastel ale segmentelor și cardurilor colorate (stil „Keel"). */
+export type PastelTone = "red" | "yellow" | "blue" | "lilac" | "green" | "gray";
 
-export const partToneCls: Record<PartTone, string> = {
-  green: "bg-[#34a06c]",
-  blue: "bg-[#5a88f0]",
-  yellow: "bg-[#c08718]",
-  lilac: "bg-[#a277e6]",
-  red: "bg-[#e0654c]",
-  gray: "bg-[#7c8db5]",
+const barTones: Record<PastelTone, string> = {
+  red: "bg-[#f2a08f]",
+  yellow: "bg-[#f3d37a]",
+  blue: "bg-[#a9bde6]",
+  lilac: "bg-[#c7b8ef]",
+  green: "bg-[#a8d8b4]",
+  gray: "bg-(--c-muted-2)",
 };
 
-export type BandStat = { label: string; value: ReactNode; hint?: ReactNode };
+const cardTones: Record<PastelTone, string> = {
+  red: "bg-[#fbe3dc]",
+  yellow: "bg-[#faefcc]",
+  blue: "bg-[#dfe6f6]",
+  lilac: "bg-[#e9e3f9]",
+  green: "bg-[#dcefe1]",
+  gray: "bg-(--c-surface)",
+};
 
-/** Cifrele din banda paginii, una lângă alta, despărțite de linii subțiri. */
-export function BandStats({ stats }: { stats: BandStat[] }) {
-  // Pe telefon încap trei pe un rând; de la patru în sus se așază câte două.
-  const pairs = stats.length > 3;
+export type HeroSegment = { label: string; value: string; amount: number; tone: PastelTone; note?: ReactNode };
+export type HeroStat = { label: string; value: string; hint?: ReactNode; icon?: LucideIcon; tone?: PastelTone };
+
+/**
+ * Blocul negru din capul paginii: cifra principală, din ce e compusă (bara
+ * segmentată) și câteva cifre de lângă ea. Unul singur pe pagină.
+ */
+export function HeroPanel({
+  label,
+  value,
+  note,
+  corner,
+  segments = [],
+  stats = [],
+}: {
+  label: string;
+  value: string;
+  note?: ReactNode;
+  /** Ceva mic în colțul din dreapta-sus (o pastilă albă, un link). */
+  corner?: ReactNode;
+  segments?: HeroSegment[];
+  stats?: HeroStat[];
+}) {
+  const total = segments.reduce((sum, segment) => sum + Math.max(segment.amount, 0), 0);
   return (
-    <dl className={`flex flex-wrap gap-y-3 max-sm:w-full ${pairs ? "max-sm:grid max-sm:grid-cols-2" : ""}`}>
-      {stats.map(({ label, value, hint }) => (
-        <div
-          key={label}
-          className={`min-w-0 border-l border-(--c-line) px-4 first:border-l-0 first:pl-0 last:pr-0 max-sm:flex-1 max-sm:px-3 ${
-            pairs ? "max-sm:odd:border-l-0 max-sm:odd:pl-0" : ""
-          }`}
-        >
-          <dt className="whitespace-nowrap text-xs text-(--c-muted)">{label}</dt>
-          <dd className="text-lg font-semibold leading-tight">{value}</dd>
-          {hint ? <dd className="text-xs text-(--c-muted) max-sm:hidden">{hint}</dd> : null}
+    <section className="crm-hero motion-page rounded-2xl bg-(--c-hero) px-4 py-3 text-white lg:px-5">
+      {/* Un singur rând pe desktop: cifra principală, apoi cifrele de lângă ea. */}
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+        <div className="mr-auto min-w-0">
+          <p className="text-xs text-(--c-faint)">{label}</p>
+          <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <span className="text-[1.625rem] font-normal leading-tight tracking-tight tabular-nums lg:text-[1.875rem]">{value}</span>
+            {note ? <span className="text-sm text-(--c-faint)">{note}</span> : null}
+          </p>
         </div>
-      ))}
-    </dl>
-  );
-}
-
-/** Cifra mare a paginii, cu explicația ei. Una singură pe pagină. */
-export function BandFigure({ label, value, note }: { label: string; value: string; note?: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-sm text-(--c-muted)">{label}</p>
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="v-display text-[2.5rem] leading-none lg:text-[3.25rem]">{value}</span>
-        {note ? <span className="text-sm text-(--c-muted)">{note}</span> : null}
-      </p>
-    </div>
-  );
-}
-
-export type BandPart = { label: string; value: string; amount: number; tone: PartTone; note?: ReactNode; href?: string; active?: boolean };
-
-/** Din ce e făcut întregul: bara împărțită și, sub ea, fiecare parte cu numele și suma ei. */
-export function BandParts({ parts, label }: { parts: BandPart[]; label: string }) {
-  const shown = parts.filter((part) => part.amount > 0);
-  if (shown.length === 0) return null;
-  return (
-    <div className="mt-4" role="group" aria-label={label}>
-      <div className="flex h-2 gap-0.5" aria-hidden="true">
-        {shown.map((part) => (
-          <span key={part.label} className={`min-w-1.5 basis-0 first:rounded-l-full last:rounded-r-full ${partToneCls[part.tone]}`} style={{ flexGrow: part.amount }} />
-        ))}
+        {stats.length > 0 ? (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 max-sm:w-full sm:flex sm:flex-wrap sm:gap-x-8">
+            {stats.map(({ label: statLabel, value: statValue, hint, icon: Icon, tone = "gray" }) => (
+              <div key={statLabel} className="flex min-w-0 items-center gap-2.5">
+                {Icon ? (
+                  <span className={`grid size-7 shrink-0 place-items-center rounded-full text-(--c-ink) max-sm:hidden ${tone === "gray" ? "bg-(--c-surface)" : `crm-on-light ${cardTones[tone]}`}`}>
+                    <Icon className="size-3.5" aria-hidden="true" />
+                  </span>
+                ) : null}
+                <div className="min-w-0">
+                  <p className="truncate text-xs text-(--c-faint)">{statLabel}</p>
+                  <p className="font-medium leading-tight tabular-nums">
+                    {statValue}
+                    {hint ? <span className="ml-1.5 text-xs font-normal text-(--c-faint) max-sm:hidden">{hint}</span> : null}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {corner}
       </div>
-      <PartLegend parts={shown} />
-    </div>
+
+      {segments.length > 0 && total > 0 ? (
+        <div
+          className="mt-2.5 grid gap-3"
+          style={{
+            gridTemplateColumns: segments
+              .map((s) => `minmax(0, ${s.amount > 0 ? Math.max(s.amount, total * 0.08) : total * 0.06}fr)`)
+              .join(" "),
+          }}
+        >
+          {segments.map((segment) => (
+            <div key={segment.label} className="min-w-0">
+              <div className={`h-1 rounded-full ${segment.amount > 0 ? barTones[segment.tone] : "bg-white/20"}`} />
+              <p className="mt-1 truncate text-xs">
+                <span className="text-(--c-faint)">{segment.label}</span>{" "}
+                <span className="font-medium tabular-nums">{segment.value}</span>
+                {segment.note ? <span className="ml-1.5 text-(--c-faint)">{segment.note}</span> : null}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
-export function PartLegend({ parts, className = "" }: { parts: BandPart[]; className?: string }) {
+/** Card colorat pastel cu o cifră și o bară de progres (depozite, mărci, ținte). */
+export function PastelCard({
+  tone,
+  title,
+  subtitle,
+  value,
+  of,
+  progress,
+  footer,
+  icon: Icon,
+}: {
+  tone: PastelTone;
+  title: string;
+  subtitle?: ReactNode;
+  value: string;
+  of?: string;
+  /** 0–1; lipsă = fără bară. */
+  progress?: number;
+  footer?: ReactNode;
+  icon?: LucideIcon;
+}) {
   return (
-    <ul className={`mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm ${className}`}>
-      {parts.map((part) => {
-        const text = (
-          <>
-            <span className={`size-2 shrink-0 rounded-[2px] ${partToneCls[part.tone]}`} aria-hidden="true" />
-            <span className="text-(--c-muted)">{part.label}</span>
-            <span className="font-semibold">{part.value}</span>
-            {part.note ? <span className="text-(--c-muted)">{part.note}</span> : null}
-          </>
-        );
-        return (
-          <li key={part.label}>
-            {part.href ? (
-              <Link
-                href={part.href}
-                scroll={false}
-                aria-current={part.active ? "true" : undefined}
-                className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline aria-[current]:underline aria-[current]:decoration-2"
-              >
-                {text}
-              </Link>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">{text}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className={`motion-card min-w-0 rounded-[1.25rem] p-4 lg:p-5 ${tone === "gray" ? "" : "crm-on-light"} ${cardTones[tone]}`}>
+      <div className="flex items-center gap-3">
+        {Icon ? (
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--c-surface) text-(--c-ink)">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+        ) : null}
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-(--c-ink)">{title}</p>
+          {subtitle ? <p className="truncate text-xs text-(--c-muted)">{subtitle}</p> : null}
+        </div>
+      </div>
+      <p className="mt-4 flex items-baseline gap-2">
+        <span className="text-[1.5rem] font-normal leading-none tracking-tight tabular-nums text-(--c-ink)">{value}</span>
+        {of ? <span className="text-sm text-(--c-muted)">{of}</span> : null}
+      </p>
+      {progress !== undefined ? (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/80">
+          <div className="h-full rounded-full bg-(--c-accent)" style={{ width: `${Math.round(Math.min(Math.max(progress, 0), 1) * 100)}%` }} />
+        </div>
+      ) : null}
+      {footer ? <div className="mt-3 text-xs text-(--c-muted)">{footer}</div> : null}
+    </div>
   );
 }

@@ -13,5 +13,9 @@ export default async function AuthPage({
   const { path } = await params;
   if (path !== "sign-in") redirect("/auth/sign-in");
 
-  return <LoginForm />;
+  return (
+    <main className="auth-shell flex min-h-screen items-center justify-center bg-(--c-bg) px-4 py-10">
+      <LoginForm />
+    </main>
+  );
 }

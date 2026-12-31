@@ -47,8 +47,8 @@ export function modalPanelClassName(width: ModalWidth = "md") {
 
 /** Antetul lipit sus: titlu în stânga, salvare/închidere în dreapta. */
 export function modalHeaderClassName(modal: boolean) {
-  return `sticky top-0 z-10 flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 sm:py-3 ${
-    modal ? "border-b border-(--c-line) bg-(--c-surface)" : "crm-band crm-head"
+  return `sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-(--c-line) px-4 py-2.5 sm:px-5 sm:py-3 ${
+    modal ? "bg-(--c-surface)" : "bg-(--c-surface-2)"
   }`;
 }
 
@@ -178,7 +178,6 @@ export function OperationDrawer({
   pending,
   draft,
   modal,
-  summary,
 }: {
   title: string;
   /** Iconița operațiunii, lângă titlu (aceeași ca pe butonul care o deschide). */
@@ -194,8 +193,6 @@ export function OperationDrawer({
   draft?: DrawerDraftBanner;
   /** Dat = formular mic, deschis ca modal centrat de lățimea asta. */
   modal?: ModalWidth;
-  /** Dat = foaie de citit, nu formular: panou îngust, cu rezumatul ăsta sub titlu, în bandă. */
-  summary?: ReactNode;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const dirtyRef = useRef(false);
@@ -270,16 +267,13 @@ export function OperationDrawer({
               target.blur();
             }
           }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          className={modal ? modalPanelClassName(modal) : summary ? sheetPanelClassName : drawerPanelClassName}
+          className={modal ? modalPanelClassName(modal) : drawerPanelClassName}
         >
-          <div className={`${modalHeaderClassName(Boolean(modal))} ${summary ? "flex-wrap" : ""}`}>
-            <div className="min-w-0 flex-1">
-              <h2 className={`flex items-center gap-2.5 text-(--c-ink) ${modal ? "text-lg font-semibold tracking-tight" : "v-display text-2xl leading-tight"}`}>
+          <div className={modalHeaderClassName(Boolean(modal))}>
+            <div>
+              <h2 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-(--c-ink)">
                 {Icon ? (
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-(--c-accent) text-white">
+                  <span className="grid size-8 place-items-center rounded-lg bg-(--c-accent) text-white">
                     <Icon className="size-4" aria-hidden="true" />
                   </span>
                 ) : null}
@@ -291,7 +285,7 @@ export function OperationDrawer({
                 </p>
               ) : null}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex items-center gap-2">
               {submitLabel ? (
                 // requestSubmit() = aceeași validare + același onSubmit ca butonul din josul formularului.
                 <SaveButton
@@ -302,7 +296,6 @@ export function OperationDrawer({
               ) : null}
               <CloseIconButton onClick={onClose} />
             </div>
-            {summary ? <div className="basis-full">{summary}</div> : null}
           </div>
           <DraftBanner draft={draft} />
           <DrawerModalContext.Provider value={Boolean(modal)}>{children}</DrawerModalContext.Provider>
@@ -508,9 +501,9 @@ export function DrawerSection({
 }
 
 const OFFLINE_MESSAGE =
-  "Fără conexiune. Ciorna e salvată local; reîncearcă după ce revine internetul.";
+  "Fără conexiune. Ciorna e salvată local — reîncearcă după ce revine internetul.";
 const NO_ANSWER_MESSAGE =
-  "Serverul n-a răspuns. Ciorna e salvată; apasă Reîncearcă.";
+  "Serverul n-a răspuns. Ciorna e salvată — apasă Reîncearcă.";
 
 /**
  * Trimite acțiunea FĂRĂ resetul automat pe care React îl face la `<form action>`:
@@ -716,19 +709,15 @@ export function handleEnterNavigation(
  * rândurile de compatibilitate și tabelele documentelor își înghesuiau textul,
  * iar pe monitor rămâneau două treimi de ecran nefolosite.
  */
-const panelClassName = "motion-drawer-panel relative flex h-full w-full flex-col overflow-y-auto bg-(--c-surface-2) shadow-xl";
-/** Formularele de lucru: late, cu loc pentru rândurile de produse. */
-export const drawerPanelClassName = `${panelClassName} md:max-w-[90vw] 2xl:max-w-[84rem]`;
-/** Fișele de citit (piesă, partener, document): înguste, pe orice ecran. */
-export const sheetPanelClassName = `${panelClassName} md:max-w-[52rem]`;
-export const sheetHeaderClassName = "crm-band crm-head sticky top-0 z-10 px-5 py-4";
+export const drawerPanelClassName =
+  "motion-drawer-panel relative flex h-full w-full flex-col overflow-y-auto bg-(--c-surface-2) shadow-xl md:max-w-[90vw] 2xl:max-w-[84rem]";
 export const drawerFormClassName = "grid gap-3 px-5 py-3.5";
 export const drawerInputClassName =
   "field-control h-9 w-full rounded-md border border-(--c-line) bg-(--c-surface) px-2.5 text-sm outline-none placeholder:text-(--c-muted-2)";
 export const drawerSecondaryButton =
   "button-secondary flex items-center gap-2 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-surface-2)";
 export const drawerDangerButton =
-  "button-danger line-offset mt-[calc(19.5px+0.25rem)] grid size-9 place-items-center rounded-md text-(--c-muted-2) hover:bg-(--c-red-soft) hover:text-(--c-red) disabled:cursor-not-allowed disabled:opacity-35";
+  "button-danger line-offset mt-6 grid size-9 place-items-center rounded-md text-(--c-muted-2) hover:bg-(--c-red-soft) hover:text-(--c-red) disabled:cursor-not-allowed disabled:opacity-35";
 /** Marchează un rând de produs, ca navigarea cu Enter să știe unde se află. */
 const DRAWER_LINE_MARKER = "motion-line-item";
 export const drawerLineClassName =

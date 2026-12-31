@@ -102,7 +102,7 @@ export function RowMenu({
         className={
           triggerClassName ??
           `button-secondary relative grid place-items-center rounded-md border border-(--c-line) bg-(--c-surface) text-(--c-muted) hover:bg-(--c-hover) hover:text-(--c-ink) ${
-            size === "header" ? "h-9 min-w-9 grid-flow-col gap-1.5 px-2" : "size-8 max-lg:size-10"
+            size === "header" ? "size-9 rounded-lg" : "size-7"
           }`
         }
         title={trigger ? undefined : (ariaLabel ?? "Mai multe acțiuni")}
@@ -113,7 +113,9 @@ export function RowMenu({
           <>
             <Icon className="size-4" aria-hidden="true" />
             {badge > 0 ? (
-              <span className="text-sm font-semibold leading-none text-(--c-ink)">{badge}</span>
+              <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-(--c-accent) px-1 text-[10px] font-bold leading-4 tabular-nums text-white">
+                {badge}
+              </span>
             ) : null}
           </>
         )}

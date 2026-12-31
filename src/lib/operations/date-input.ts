@@ -26,9 +26,3 @@ export function firstOfMonthOffset(now: Date, monthsBack: number): Date {
   const [year, month] = formatDateInputValue(now).split("-").map(Number);
   return new Date(Date.UTC(year, month - 1 - monthsBack, 1));
 }
-
-/** Câte zile calendaristice sunt până la `target` (cu minus dacă au trecut), în Europe/Chisinau. */
-export function daysUntil(target: Date, now: Date = new Date()): number {
-  const day = (date: Date) => Date.parse(`${formatDateInputValue(date)}T00:00:00Z`);
-  return Math.round((day(target) - day(now)) / 86_400_000);
-}

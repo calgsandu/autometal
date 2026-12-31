@@ -283,7 +283,6 @@ export async function getInventoryData(params: {
           include: {
             product: {
               select: {
-                id: true,
                 externalCode: true,
                 description: true,
                 salePriceLei: true,

@@ -15,7 +15,6 @@ import {
   drawerInputClassName,
 } from "@/app/components/operation-drawer";
 import { useDrawerDraft } from "@/app/components/use-drawer-draft";
-import { smallButtonCls } from "@/app/crm/_components/ui";
 import { formatDateInputValue } from "@/lib/operations/date-input";
 
 const initial: PartnerActionState = { ok: false, message: "" };
@@ -25,13 +24,10 @@ export function PartnerPaymentDialog({
   partnerId,
   partnerName,
   balanceLei,
-  compact = false,
 }: {
   partnerId: string;
   partnerName: string;
   balanceLei: number;
-  /** Pe rândurile de tabel: pe telefon rămâne doar iconița. */
-  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Panoul rămâne montat după prima deschidere: ciorna nesalvată nu se pierde.
@@ -70,13 +66,13 @@ export function PartnerPaymentDialog({
           setOpen(true);
         }}
         title="Încasează"
-        className={`button-icon-cash relative ${smallButtonCls} ${compact ? "max-sm:size-10! max-sm:justify-center max-sm:px-0!" : ""}`}
+        className="button-secondary button-icon-cash relative inline-flex items-center gap-1.5 rounded-md border border-(--c-line) px-3 py-1.5 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover) max-sm:size-8 max-sm:justify-center max-sm:px-0"
       >
-        <span className={compact ? "max-sm:sr-only" : ""}>Încasează</span>
+        <span className="max-sm:sr-only">Încasează</span>
       </button>
       {mounted ? (
         <OperationDrawer
-          title={`Încasare de la ${partnerName}`}
+          title={`Încasare — ${partnerName}`}
           icon={Wallet}
           open={open}
           pending={pending}

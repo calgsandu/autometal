@@ -1,5 +1,3 @@
-import { displayName } from "@/lib/vitrina/display-name";
-
 export type VehicleFitmentInfo = {
   yearStart: number | null;
   yearEnd: number | null;
@@ -20,13 +18,6 @@ export function vehicleLabel(fitment: VehicleFitmentInfo | null | undefined): st
   return [fitment.carModel.brand.name, fitment.carModel.name, years]
     .filter(Boolean)
     .join(" ");
-}
-
-/** Aceeași mașină, scrisă îngrijit pentru ecran: „Mercedes-Benz W201 1982–1993". */
-export function vehicleName(fitment: VehicleFitmentInfo | null | undefined): string | null {
-  if (!fitment) return null;
-  const { name, brand } = fitment.carModel;
-  return vehicleLabel({ ...fitment, carModel: { name: displayName(name), brand: { name: displayName(brand.name) } } });
 }
 
 /**

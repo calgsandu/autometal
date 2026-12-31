@@ -4,7 +4,7 @@ import { canWriteCatalog } from "@/lib/roles";
 import { CrmHeader } from "../_components/section-header";
 import { requireCrmSection } from "../_components/guard";
 import { ButtonSkeleton, WorkspaceSkeleton } from "../_components/ui";
-import { StockAddButton, StockWorkspace, TransfersBand } from "../_components/stock-workspace";
+import { StockAddButton, StockWorkspace } from "../_components/stock-workspace";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,16 +16,7 @@ export default async function TransfersPage() {
 
   return (
     <>
-      <CrmHeader
-        section="transferuri"
-        role={appUser.role}
-        shelves
-        hero={
-          <Suspense fallback={<div aria-hidden="true" className="skeleton-pulse mt-4 h-36 rounded-[0.375rem] bg-(--c-surface)" />}>
-            <TransfersBand operationsPromise={operationsPromise} />
-          </Suspense>
-        }
-      >
+      <CrmHeader section="transferuri" role={appUser.role}>
         {canModify ? (
           <Suspense fallback={<ButtonSkeleton />}>
             <StockAddButton activeSectionId="transferuri" operationsPromise={operationsPromise} />

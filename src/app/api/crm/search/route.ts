@@ -203,7 +203,7 @@ export async function GET(request: NextRequest) {
             : p.fulfilledAt
               ? "Predat, neachitat"
               : p.paidAt
-                ? "Achitat, de predat"
+                ? "Achitat — de predat"
                 : "Neachitat";
       const tone =
         p.status === "CANCELLED"

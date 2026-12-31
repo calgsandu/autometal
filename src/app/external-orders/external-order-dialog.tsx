@@ -105,7 +105,7 @@ export function ExternalOrderDialog({
 
       {mounted ? (
         <OperationDrawer
-          title={order ? "Editează comanda" : "Comandă nouă"}
+          title={order ? "Editează comanda" : "Comandă nouă la furnizor"}
           icon={Truck}
           open={open}
           pending={pending}
@@ -192,7 +192,7 @@ export function ExternalOrderDialog({
                         className={inputClassName}
                         defaultValue={order?.supplierId ?? ""}
                         name="supplierId"
-                        noneLabel="de stabilit"
+                        noneLabel="— de stabilit —"
                         suppliers={suppliers}
                         canCreate={canCreateSupplier}
                       />

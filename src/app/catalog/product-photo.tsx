@@ -86,7 +86,10 @@ export function ProductPhotoButton({
     <label
       title={label}
       className={`${
-        kind === "row" ? rowIconButtonCls : buttonCls
+        kind === "row"
+          ? // Pe listă se vede dintr-o privire care piese n-au poză.
+            `${rowIconButtonCls} ${photo ? "" : "!border-(--c-accent) !bg-(--c-accent-soft) !text-(--c-accent)"}`
+          : buttonCls
       } focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--c-accent) ${
         pending ? "pointer-events-none opacity-60" : "cursor-pointer"
       }`}

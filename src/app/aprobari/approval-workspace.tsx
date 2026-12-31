@@ -1,162 +1,270 @@
 import Link from "next/link";
-import { ApproveButton, RejectButton } from "@/app/aprobari/approval-buttons";
-import { countOf, dateTimeFormat, formatDate, formatMoney, formatNumber } from "@/app/crm/_components/format";
-import { EmptyState, PartThumb, StatusBadge, TableCell, TableHead } from "@/app/crm/_components/ui";
+import { CircleCheck, CircleX, Clock } from "lucide-react";
+import {
+  ApproveButton,
+  RejectButton,
+} from "@/app/aprobari/approval-buttons";
 import type { ApprovalsData } from "@/lib/audit/queries";
 import { salePaymentMethodLabel } from "@/lib/operations/sale-payment-method";
-import { getPhotoOf, type PhotoOf } from "@/lib/vitrina/photos";
+import { DailyMetric, StatusBadge } from "@/app/crm/_components/ui";
+
+const dateTimeFormat = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+const moneyFormat = new Intl.NumberFormat("ro-MD", {
+  maximumFractionDigits: 2,
+});
 
 type ApprovalItem = ApprovalsData["pending"][number];
 
-export async function ApprovalWorkspace({ data }: { data: ApprovalsData }) {
-  const photoOf = await getPhotoOf();
-  const decided = [...data.approved, ...data.rejected].sort(
-    (a, b) => (b.reviewedAt?.getTime() ?? 0) - (a.reviewedAt?.getTime() ?? 0),
-  );
-
+export function ApprovalWorkspace({ data }: { data: ApprovalsData }) {
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6">
-      {data.pending.length === 0 ? (
-        <div className="crm-card">
-          <EmptyState title="Nimic de aprobat" part="p14921-1w">
-            Când un angajat face o vânzare sau predă marfa de pe o proformă, cererea vine aici. Stocul se mișcă abia după ce o aprobi.
-          </EmptyState>
-        </div>
-      ) : (
-        data.pending.map((entry) => <Request key={entry.id} entry={entry} photoOf={photoOf} />)
-      )}
-      {decided.length > 0 ? <Decided entries={decided} /> : null}
+    <section className="motion-page grid gap-4 p-4">
+      <div className="stat-strip grid grid-cols-1 sm:grid-cols-3">
+        <DailyMetric icon={Clock} label="În așteptare" value={String(data.pending.length)} />
+        <DailyMetric icon={CircleX} label="Respinse recent" value={String(data.rejected.length)} />
+        <DailyMetric icon={CircleCheck} label="Aprobate recent" value={String(data.approved.length)} />
+      </div>
+
+      <ApprovalList
+        title="De aprobat"
+        entries={data.pending}
+        empty="Nu există cereri în așteptare."
+        mode="pending"
+      />
+
+      {data.rejected.length > 0 ? (
+        <ApprovalList
+          title="Respinse recent"
+          entries={data.rejected}
+          empty=""
+          mode="rejected"
+        />
+      ) : null}
+
+      {data.approved.length > 0 ? (
+        <ApprovalList
+          title="Aprobate recent"
+          entries={data.approved}
+          empty=""
+          mode="approved"
+        />
+      ) : null}
     </section>
   );
 }
 
-/** O cerere: cine, cui, câți bani, apoi piesele cu ce ar putea opri aprobarea. */
-function Request({ entry, photoOf }: { entry: ApprovalItem; photoOf: PhotoOf }) {
-  const { details } = entry;
-  const who = entry.requestedByName || entry.requestedByEmail || "Un angajat";
-  const facts = [
-    `din ${details.warehouseName}`,
-    details.kind === "SALE" ? `plată: ${salePaymentMethodLabel(entry.details.kind === "SALE" ? entry.details.paymentMethod : null).toLowerCase()}` : null,
-    details.kind === "SALE" && details.discountPercent ? `discount ${details.discountPercent}%` : null,
-    details.kind === "SALE" && details.externalNumber ? `factura ${details.externalNumber}` : null,
-    details.kind === "SALE" ? `cu data de ${formatDate(new Date(`${details.documentDate}T12:00:00`))}` : null,
-  ].filter(Boolean);
 
+function ApprovalList({
+  title,
+  entries,
+  empty,
+  mode,
+}: {
+  title: string;
+  entries: ApprovalItem[];
+  empty: string;
+  mode: "pending" | "rejected" | "approved";
+}) {
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-base font-semibold text-(--c-ink)">{title}</h2>
+      {entries.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-(--c-line) bg-(--c-surface) px-5 py-12 text-center text-sm text-(--c-muted)">
+          {empty}
+        </div>
+      ) : (
+        <div className="grid gap-3">
+          {entries.map((entry) => (
+            <ApprovalCard key={entry.id} entry={entry} mode={mode} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ApprovalCard({
+  entry,
+  mode,
+}: {
+  entry: ApprovalItem;
+  mode: "pending" | "rejected" | "approved";
+}) {
   return (
     <article className="overflow-hidden crm-card">
-      <header className="flex flex-wrap items-start gap-x-8 gap-y-3 p-4">
-        <div className="mr-auto min-w-0 max-w-[70ch]">
-          <h2 className="text-pretty text-base font-semibold">
-            {who} {details.kind === "SALE" ? "vrea să vândă către" : `vrea să predea proforma #${details.accountNumber ?? "?"} către`} {details.customerName}
-          </h2>
-          <p className="text-pretty text-sm text-(--c-muted)">
-            {facts.join(", ")}. Cerut {dateTimeFormat.format(entry.createdAt)}.
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-(--c-line-2) px-4 py-3.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <ModeBadge mode={mode} />
+            <StatusBadge tone="gray">{entry.kind === "SALE" ? "Vânzare" : "Predare cont"}</StatusBadge>
+          </div>
+          <h3 className="mt-2 font-semibold text-(--c-ink)">{entry.summary}</h3>
+          <p className="mt-1 text-xs text-(--c-muted-2)">
+            Cerut de {entry.requestedByName || entry.requestedByEmail || "Utilizator"} ·{" "}
+            {dateTimeFormat.format(entry.createdAt)}
+            {mode !== "pending" && entry.reviewedAt ? (
+              <>
+                {" · "}
+                {mode === "approved" ? "Aprobat" : "Respins"} de{" "}
+                {entry.reviewedByName || "Director"} (
+                {dateTimeFormat.format(entry.reviewedAt)})
+              </>
+            ) : null}
           </p>
-          {details.kind === "SALE" && details.notes ? <p className="mt-1 text-pretty text-sm">„{details.notes}”</p> : null}
         </div>
-        <p className="v-display text-[1.75rem] leading-none tabular-nums sm:pt-1">{formatMoney(details.totalLei)} lei</p>
-        <div className="flex flex-wrap items-start justify-end gap-2 max-sm:w-full">
-          <RejectButton operationId={entry.id} />
-          <ApproveButton operationId={entry.id} />
-        </div>
+        {mode === "pending" ? (
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            <ApproveButton operationId={entry.id} />
+            <RejectButton operationId={entry.id} />
+          </div>
+        ) : null}
       </header>
 
-      {entry.lastError ? (
-        <p role="alert" className="mx-4 mb-3 rounded-[0.375rem] bg-(--c-red-soft) px-3 py-2 text-sm text-(--c-red)">
-          Ultima încercare nu a putut fi aplicată: {entry.lastError}
-        </p>
-      ) : null}
+      <div className="grid gap-4 px-4 py-4">
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          <Detail label="Locație" value={entry.details.warehouseName} />
+          <Detail label="Client" value={entry.details.customerName} />
+          <Detail
+            label="Total"
+            value={`${moneyFormat.format(entry.details.totalLei)} lei`}
+          />
+          {entry.details.kind === "SALE" ? (
+            <>
+              <Detail label="Data documentului" value={entry.details.documentDate} />
+              <Detail
+                label="Metoda de plată"
+                value={salePaymentMethodLabel(entry.details.paymentMethod)}
+              />
+              {entry.details.discountPercent ? (
+                <Detail label="Discount aplicat" value={`${entry.details.discountPercent}%`} />
+              ) : null}
+              {entry.details.externalNumber ? (
+                <Detail label="Nr. factură externă" value={entry.details.externalNumber} />
+              ) : null}
+              {entry.details.notes ? (
+                <Detail label="Notițe" value={entry.details.notes} />
+              ) : null}
+            </>
+          ) : (
+            <Detail
+              label="Cont de plată"
+              value={
+                entry.details.accountNumber
+                  ? `#${entry.details.accountNumber}`
+                  : "Indisponibil"
+              }
+            />
+          )}
+        </div>
 
-      <ul className="border-t border-(--c-line-2) text-sm">
-        {details.lines.map((line, index) => {
-          const belowCost = line.costLei !== null && line.costLei > 0 && line.unitPriceLei < line.costLei;
-          const offShelf = line.catalogPriceLei !== null ? Math.round((line.catalogPriceLei - line.unitPriceLei) * 100) / 100 : 0;
-          const missing = line.availableStock !== null && line.availableStock < line.quantity;
-          return (
-            <li
-              key={`${line.productId ?? "ext"}-${index}`}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 border-t border-(--c-line-2) px-4 py-2 first:border-t-0 md:grid-cols-[minmax(0,1fr)_10rem_9rem_7rem]"
+        <div className="overflow-x-auto rounded-lg border border-(--c-line-2)">
+          <table className="crm-table w-full min-w-[680px] border-collapse text-left text-sm">
+            <thead className="bg-(--c-surface-2) text-xs text-(--c-muted)">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Produs</th>
+                <th className="px-3 py-2 text-right font-semibold">Stoc locație</th>
+                <th className="px-3 py-2 text-right font-semibold">Cantitate</th>
+                <th className="px-3 py-2 text-right font-semibold">Preț cerut</th>
+                <th className="px-3 py-2 text-right font-semibold">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entry.details.lines.map((line, index) => {
+                const belowCost =
+                  line.costLei !== null && line.costLei > 0 && line.unitPriceLei < line.costLei;
+                const belowCatalog =
+                  !belowCost &&
+                  line.catalogPriceLei !== null &&
+                  line.unitPriceLei < line.catalogPriceLei;
+                const insufficientStock =
+                  mode === "pending" &&
+                  line.availableStock !== null &&
+                  line.availableStock < line.quantity;
+
+                return (
+                  <tr key={`${line.productId ?? "ext"}-${index}`} className="border-t border-(--c-line-2)">
+                    <td className="px-3 py-2.5 font-medium">{line.productLabel}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {line.availableStock === null ? (
+                        <span className="text-xs text-(--c-muted-2)">extern</span>
+                      ) : insufficientStock ? (
+                        <StatusBadge tone="red">
+                          {line.availableStock} buc. (lipsă!)
+                        </StatusBadge>
+                      ) : (
+                        <span className="text-xs text-(--c-muted)">{line.availableStock} buc.</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {line.quantity}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <div>{moneyFormat.format(line.unitPriceLei)} lei</div>
+                      {belowCost ? (
+                        <div className="mt-0.5 text-xs font-semibold text-(--c-red)">
+                          Sub cost ({moneyFormat.format(line.costLei!)} lei)!
+                        </div>
+                      ) : belowCatalog ? (
+                        <div className="mt-0.5 text-xs text-(--c-yellow)">
+                          Raft: {moneyFormat.format(line.catalogPriceLei!)} lei
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                      {moneyFormat.format(line.quantity * line.unitPriceLei)} lei
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {entry.lastError ? (
+          <p role="alert" className="rounded-lg bg-(--c-red-soft) px-3 py-2 text-sm text-(--c-red)">
+            Ultima încercare nu a putut fi aplicată: {entry.lastError}
+          </p>
+        ) : null}
+
+        {mode === "rejected" && entry.reviewNote ? (
+          <p className="rounded-lg bg-(--c-red-soft) px-3 py-2 text-sm text-(--c-red)">
+            Motiv: {entry.reviewNote}
+          </p>
+        ) : null}
+
+        {mode === "approved" && entry.appliedEntityId ? (
+          <div className="flex justify-end">
+            <Link
+              href={`/crm/istoric?doc=${entry.appliedEntityId}`}
+              className="text-sm font-semibold text-(--c-accent-strong) underline decoration-(--c-accent-line) underline-offset-4"
             >
-              <div className="flex min-w-0 items-center gap-3 leading-snug">
-                <PartThumb src={photoOf({ id: line.productId ?? undefined, code: line.code })} />
-                <span className="min-w-0">
-                  {line.code ? <span className="font-semibold">{line.code} </span> : null}
-                  {line.name}
-                  {line.car ? <span className="block text-xs text-(--c-muted)">{line.car}</span> : null}
-                </span>
-              </div>
-              <div className="max-md:order-2">
-                {line.availableStock === null ? (
-                  <span className="text-xs text-(--c-muted)">piesă de la furnizor</span>
-                ) : missing ? (
-                  <StatusBadge tone="red">ai doar {formatNumber(line.availableStock)} din {line.quantity}</StatusBadge>
-                ) : (
-                  <span className="text-xs text-(--c-muted)">{countOf(line.availableStock, "o bucată", "bucăți")} pe stoc</span>
-                )}
-              </div>
-              <div className="text-right tabular-nums max-md:order-2">
-                {line.quantity} × {formatMoney(line.unitPriceLei)}
-                {belowCost ? (
-                  <span className="block text-xs font-semibold text-(--c-red)">sub cost, {formatMoney(line.costLei)} lei</span>
-                ) : offShelf > 0 ? (
-                  <span className="block text-xs text-(--c-muted)">{formatMoney(offShelf)} sub raft</span>
-                ) : null}
-              </div>
-              <div className="text-right font-semibold tabular-nums">{formatMoney(line.quantity * line.unitPriceLei)} lei</div>
-            </li>
-          );
-        })}
-      </ul>
+              Vezi documentul în istoric
+            </Link>
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 }
 
-/** Ce s-a hotărât deja, de cine și de ce. */
-function Decided({ entries }: { entries: ApprovalItem[] }) {
+function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <section className="overflow-hidden crm-card">
-      <h2 className="px-4 pb-2 pt-3 font-semibold">Hotărâte recent</h2>
-      <table className="crm-table w-full border-collapse text-left text-sm">
-        <thead className="border-y border-(--c-line-2) bg-(--c-surface-2)">
-          <tr>
-            <TableHead>Cererea</TableHead>
-            <TableHead secondary>Cerută de</TableHead>
-            <TableHead>Hotărârea</TableHead>
-            <TableHead align="right">Total</TableHead>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <tr key={entry.id} className="motion-table-row border-t border-(--c-line-2) first:border-t-0 hover:bg-(--c-surface-2)">
-              <TableCell>
-                <span className="font-semibold">{entry.details.customerName}</span>
-                <span className="block text-xs text-(--c-muted)">
-                  {entry.details.kind === "SALE" ? "vânzare" : `proforma #${entry.details.accountNumber ?? "?"}`},{" "}
-                  {countOf(entry.details.lines.length, "o piesă", "piese")}, din {entry.details.warehouseName}
-                </span>
-              </TableCell>
-              <TableCell secondary>
-                {entry.requestedByName || entry.requestedByEmail || "Angajat"}
-                <span className="block text-xs text-(--c-muted)">{dateTimeFormat.format(entry.createdAt)}</span>
-              </TableCell>
-              <TableCell>
-                {entry.status === "APPROVED" ? <StatusBadge tone="green">Aprobată</StatusBadge> : <StatusBadge tone="red">Respinsă</StatusBadge>}
-                <span className="block text-xs text-(--c-muted)">
-                  {entry.reviewNote ? <span className="text-(--c-ink)">{entry.reviewNote.replace(/[.\s]+$/, "")}. </span> : null}
-                  {entry.reviewedByName || "Director"}
-                  {entry.reviewedAt ? `, ${dateTimeFormat.format(entry.reviewedAt)}` : ""}
-                </span>
-                {entry.status === "APPROVED" && entry.appliedEntityId ? (
-                  <Link href={`/crm/istoric?doc=${entry.appliedEntityId}`} className="text-xs font-semibold text-(--c-accent-strong) underline-offset-4 hover:underline">
-                    Vezi documentul
-                  </Link>
-                ) : null}
-              </TableCell>
-              <TableCell align="right" className="whitespace-nowrap font-semibold tabular-nums">{formatMoney(entry.details.totalLei)} lei</TableCell>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    <div>
+      <p className="text-xs font-medium text-(--c-muted-2)">{label}</p>
+      <p className="mt-1 font-medium text-(--c-ink)">{value}</p>
+    </div>
   );
+}
+
+function ModeBadge({ mode }: { mode: "pending" | "rejected" | "approved" }) {
+  if (mode === "pending") return <StatusBadge tone="blue">În așteptare</StatusBadge>;
+  if (mode === "rejected") return <StatusBadge tone="red">Respinsă</StatusBadge>;
+  return <StatusBadge tone="green">Aprobată</StatusBadge>;
 }

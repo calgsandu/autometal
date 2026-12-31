@@ -1,285 +1,380 @@
 "use client";
 
-import { useState, ViewTransition } from "react";
-import { Phone, Search } from "lucide-react";
-import { CopyMessage } from "@/app/crm/_components/copy-message";
-import { countOf, formatDate, formatMoney } from "@/app/crm/_components/format";
+import { useMemo, useState } from "react";
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock, PackageCheck, Phone, Search, Truck } from "lucide-react";
 import {
-  EmptyState,
   FilterField,
-  FilterTabs,
-  PartThumb,
+  HeroPanel,
+  SegmentCount,
+  StatusBadge,
   filterControlCls,
+  segmentCls,
+  segmentedCls,
 } from "@/app/crm/_components/ui";
 import { PaymentAccountRowActions } from "@/app/payment-accounts/payment-account-row-actions";
-import { vehicleName } from "@/lib/catalog/vehicle-label";
-import { daysUntil, formatDateInputValue } from "@/lib/operations/date-input";
-import type { PaymentAccountsData } from "@/lib/payment-accounts/queries";
-import { paymentAccountStage, type PaymentAccountStage } from "@/lib/payment-accounts/status";
+import { CopyMessage } from "@/app/crm/_components/copy-message";
 import { telHref } from "@/lib/phone";
+import type { PaymentAccountsData } from "@/lib/payment-accounts/queries";
+import { vehicleLabel } from "@/lib/catalog/vehicle-label";
+import { formatDateInputValue } from "@/lib/operations/date-input";
 
-type Account = PaymentAccountsData["accounts"][number];
+const money = new Intl.NumberFormat("ro-MD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat("ro-MD", {
+  timeZone: "Europe/Chisinau",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
 
-/** Grupele listei, în ordinea grabei: întâi ce e restant, la sfârșit ce s-a terminat. */
-const GROUPS: { stage: PaymentAccountStage; title: string; hint: string }[] = [
-  { stage: "restante", title: "Restante", hint: "termenul de plată a trecut" },
-  { stage: "neachitate", title: "De achitat", hint: "în termen" },
-  { stage: "de-predat", title: "Achitate, de predat", hint: "banii au venit, marfa încă nu a plecat" },
-  { stage: "finalizate", title: "Încheiate", hint: "achitate și predate" },
-  { stage: "anulate", title: "Anulate", hint: "" },
-];
+type ProformaFilter = "toate" | "neachitate" | "restante" | "de-predat" | "finalizate" | "anulate";
 
-const FILTERS: { id: string; label: string; stages: PaymentAccountStage[] }[] = [
-  { id: "toate", label: "Toate", stages: GROUPS.map((group) => group.stage) },
-  { id: "neachitate", label: "Neachitate", stages: ["restante", "neachitate"] },
-  { id: "restante", label: "Restante", stages: ["restante"] },
-  { id: "de-predat", label: "De predat", stages: ["de-predat"] },
-  { id: "finalizate", label: "Încheiate", stages: ["finalizate"] },
-  { id: "anulate", label: "Anulate", stages: ["anulate"] },
-];
+function dayDiffFromToday(target: Date, todayKey: string) {
+  const targetKey = formatDateInputValue(new Date(target));
+  const targetUtc = new Date(`${targetKey}T12:00:00Z`).getTime();
+  const todayUtc = new Date(`${todayKey}T12:00:00Z`).getTime();
+  return Math.round((targetUtc - todayUtc) / DAY);
+}
 
 export function PaymentAccountsWorkspace({
   data,
-  photos,
   canSubmitEFactura,
 }: {
   data: PaymentAccountsData;
-  /** Poza fiecărei linii, după id-ul ei. */
-  photos: Record<string, string | null>;
   canSubmitEFactura: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState(FILTERS[0]);
+  const [filter, setFilter] = useState<ProformaFilter>("toate");
+  const todayKey = useMemo(() => formatDateInputValue(new Date()), []);
+  const monthPrefix = todayKey.slice(0, 7);
 
-  const needle = query.trim().toLowerCase();
-  const found = data.accounts
-    .filter(
-      (account) =>
-        !needle ||
+  const live = data.accounts.filter((account) => !account.cancelledAt);
+  const unpaid = live.filter((account) => !account.paidAt);
+  const sum = (rows: typeof live) => rows.reduce((total, account) => total + Number(account.totalGross), 0);
+  const overdue = unpaid.filter(
+    (account) => account.dueDate && dayDiffFromToday(account.dueDate, todayKey) < 0,
+  );
+  const dueSoon = unpaid.filter((account) => {
+    if (!account.dueDate) return false;
+    const diff = dayDiffFromToday(account.dueDate, todayKey);
+    return diff >= 0 && diff <= 7;
+  });
+  const later = unpaid.filter((account) => !overdue.includes(account) && !dueSoon.includes(account));
+  const paidThisMonth = live.filter(
+    (account) => account.paidAt && formatDateInputValue(new Date(account.paidAt)).startsWith(monthPrefix),
+  );
+  const toDeliver = live.filter((account) => account.paidAt && !account.fulfilledAt);
+
+  const qLower = query.trim().toLowerCase();
+  const searched = qLower
+    ? data.accounts.filter((acc) =>
         [
-          `#${account.number}`,
-          account.customerName,
-          account.customerIdno,
-          account.customerPhone,
-          account.notes,
-          ...account.lines.map((line) => `${line.productCode ?? ""} ${line.description}`),
-        ].some((field) => field?.toLowerCase().includes(needle)),
-    )
-    .map((account) => ({ account, stage: paymentAccountStage(account) }));
-  const groups = GROUPS.filter((group) => filter.stages.includes(group.stage))
-    .map((group) => ({ ...group, accounts: found.filter((one) => one.stage === group.stage).map((one) => one.account) }))
-    .filter((group) => group.accounts.length > 0);
+          `#${acc.number}`,
+          String(acc.number),
+          acc.customerName,
+          acc.customerIdno,
+          acc.customerPhone,
+          acc.notes,
+          ...acc.lines.map((l) => `${l.productCode ?? ""} ${l.description}`),
+        ]
+          .filter(Boolean)
+          .some((field) => field!.toLowerCase().includes(qLower)),
+      )
+    : data.accounts;
 
-  if (data.accounts.length === 0) {
-    return (
-      <section className="p-4 lg:px-6">
-        <div className="crm-card">
-          <EmptyState title="Nicio proformă încă" part="p14903-1">
-            Când o firmă plătește prin bancă, îi emiți de sus un cont de plată. Aici vezi apoi dacă a achitat și dacă i-ai predat marfa.
-          </EmptyState>
-        </div>
-      </section>
-    );
-  }
+  const matchesFilter = (acc: PaymentAccountsData["accounts"][number], f: ProformaFilter) => {
+    if (f === "anulate") return Boolean(acc.cancelledAt);
+    if (f === "neachitate") return !acc.cancelledAt && !acc.paidAt;
+    if (f === "restante") {
+      return !acc.cancelledAt && !acc.paidAt && Boolean(acc.dueDate && dayDiffFromToday(acc.dueDate, todayKey) < 0);
+    }
+    if (f === "de-predat") return !acc.cancelledAt && Boolean(acc.paidAt) && !acc.fulfilledAt;
+    if (f === "finalizate") return !acc.cancelledAt && Boolean(acc.paidAt) && Boolean(acc.fulfilledAt);
+    return true;
+  };
+
+  const filtered = searched.filter((acc) => matchesFilter(acc, filter));
+
+  const filterTabs: { id: ProformaFilter; label: string }[] = [
+    { id: "toate", label: "Toate" },
+    { id: "neachitate", label: "Neachitate" },
+    { id: "restante", label: "Restante" },
+    { id: "de-predat", label: "De predat" },
+    { id: "finalizate", label: "Finalizate" },
+    { id: "anulate", label: "Anulate" },
+  ];
 
   return (
-    <section className="motion-page grid grid-cols-1 gap-4 p-4 pt-3 lg:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <FilterTabs
-          label="Proforme"
-          tabs={FILTERS.map((one) => ({
-            key: one.id,
-            label: one.label,
-            count: found.filter(({ stage }) => one.stages.includes(stage)).length,
-            active: one.id === filter.id,
-            onSelect: () => setFilter(one),
-          }))}
+    <section className="motion-page grid grid-cols-1 gap-4 p-4 lg:px-6 lg:py-3">
+      {live.length > 0 ? (
+        <HeroPanel
+          label="Neachitate"
+          value={`${money.format(sum(unpaid))} lei`}
+          note={`în ${unpaid.length} ${unpaid.length === 1 ? "proformă" : "proforme"}`}
+          segments={[
+            { label: "Restante", value: `${money.format(sum(overdue))} lei`, amount: sum(overdue), tone: "red" as const, note: `${overdue.length} proforme` },
+            { label: "Scadente în 7 zile", value: `${money.format(sum(dueSoon))} lei`, amount: sum(dueSoon), tone: "yellow" as const, note: `${dueSoon.length} proforme` },
+            { label: "Mai târziu", value: `${money.format(sum(later))} lei`, amount: sum(later), tone: "blue" as const, note: `${later.length} proforme` },
+          ].filter((segment) => segment.amount > 0)}
+          stats={[
+            { label: "Achitate luna aceasta", value: `${money.format(sum(paidThisMonth))} lei`, hint: `${paidThisMonth.length} proforme`, icon: CheckCircle2, tone: "green" },
+            { label: "Achitate, de predat", value: String(toDeliver.length), hint: toDeliver.length > 0 ? `${money.format(sum(toDeliver))} lei` : "nimic de predat", icon: Truck, tone: "yellow" },
+            { label: "Emise în total", value: String(live.length), icon: PackageCheck, tone: "lilac" },
+          ]}
         />
-        <div className="grid max-sm:w-full">
-          <FilterField icon={<Search />} label="Caută proformă" active={Boolean(needle)}>
-            <input
-              className={`${filterControlCls} w-full cursor-text sm:w-64`}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="#nr, client, IDNO, piesă…"
-            />
-          </FilterField>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FilterField icon={<Search />} label="Caută proformă" active={Boolean(qLower)}>
+          <input
+            className={`${filterControlCls} w-48 sm:w-64 cursor-text`}
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            placeholder="#nr, client, IDNO, piesă…"
+          />
+        </FilterField>
+
+        <div className={segmentedCls}>
+          {filterTabs.map((tab) => {
+            const count = searched.filter((acc) => matchesFilter(acc, tab.id)).length;
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={segmentCls(active)}
+              >
+                {tab.label} <SegmentCount active={active} value={count} />
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {groups.map((group) => (
-        <section key={group.stage} aria-label={group.title}>
-          <h2 className="flex flex-wrap items-baseline gap-x-2 px-1 pb-1.5 font-semibold">
-            <span className={group.stage === "restante" ? "text-(--c-red)" : ""}>
-              {group.title} <span className="tabular-nums">{group.accounts.length}</span>
-            </span>
-            <span className="text-sm font-normal text-(--c-muted)">{group.hint}</span>
-            <span className="ml-auto text-sm tabular-nums">
-              {formatMoney(group.accounts.reduce((sum, account) => sum + Number(account.totalGross), 0))} lei
-            </span>
-          </h2>
-          <ul className="overflow-hidden crm-card">
-            {group.accounts.map((account) => (
-              // Achitată sau predată, proforma alunecă în grupa ei nouă.
-              <ViewTransition key={account.id} name={`proforma-${account.id}`} share="muta" default="none">
-                <li className="border-t border-(--c-line-2) first:border-t-0">
-                  <AccountRow account={account} photos={photos} canSubmitEFactura={canSubmitEFactura} />
-                </li>
-              </ViewTransition>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {groups.length === 0 ? <p className="px-1 py-6 text-sm text-(--c-muted)">Nicio proformă aici. Schimbă filtrul sau căutarea.</p> : null}
+      <div className="overflow-hidden crm-card">
+        <div className="overflow-x-auto">
+          <table className="crm-table w-full min-w-[960px] border-collapse text-left text-sm">
+            <thead className="border-b border-(--c-line) bg-(--c-surface-2) text-xs text-(--c-muted)">
+              <tr>
+                <Head>Cont</Head>
+                <Head>Client</Head>
+                <Head>Marfă</Head>
+                <Head>Status</Head>
+                <Head right>Total</Head>
+                <Head right>Acțiuni</Head>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((account) => {
+                const phoneLink = telHref(account.customerPhone);
+                const daysUntilDue = account.dueDate
+                  ? dayDiffFromToday(account.dueDate, todayKey)
+                  : null;
+                return (
+                  <tr key={account.id} className="border-t border-(--c-line-2) align-top hover:bg-(--c-surface-2)">
+                    <Cell>
+                      <span className="font-semibold">#{account.number}</span>
+                      <span className="mt-1 block text-xs text-(--c-muted)">{date.format(new Date(account.issueDate))}</span>
+                      {account.dueDate ? (
+                        <span className="block text-xs text-(--c-muted-2)">
+                          scadent {date.format(new Date(account.dueDate))}
+                        </span>
+                      ) : null}
+                      {account.saleDocument ? (
+                        <span className="mt-0.5 block text-xs font-medium text-(--c-accent-strong)">
+                          Vânzare #{account.saleDocument.number}
+                        </span>
+                      ) : null}
+                    </Cell>
+                    <Cell>
+                      <div className="flex items-center gap-3">
+                        <Initials name={account.customerName} />
+                        <div className="min-w-0">
+                          <span className="block font-semibold">{account.customerName}</span>
+                          <span className="block text-xs tabular-nums text-(--c-muted-2)">
+                            IDNO {account.customerIdno}
+                          </span>
+                          {account.customerPhone ? (
+                            phoneLink ? (
+                              <a
+                                href={phoneLink}
+                                className="mt-0.5 inline-flex items-center gap-1 text-xs text-(--c-muted) hover:text-(--c-ink) hover:underline"
+                              >
+                                <Phone className="size-3" aria-hidden="true" />
+                                {account.customerPhone}
+                              </a>
+                            ) : (
+                              <span className="mt-0.5 block text-xs text-(--c-muted)">
+                                {account.customerPhone}
+                              </span>
+                            )
+                          ) : null}
+                        </div>
+                      </div>
+                    </Cell>
+                    <Cell>
+                      <div className="grid gap-1">
+                        {account.lines.map((line) => {
+                          const vehicle = vehicleLabel(line.product?.fitment);
+                          return (
+                            <span key={line.id}>
+                              {line.productCode ? `${line.productCode} ` : ""}
+                              {line.description}{" "}
+                              <span className="tabular-nums text-(--c-muted)">×{line.quantity}</span>
+                              {vehicle ? <span className="block text-xs text-(--c-muted)">{vehicle}</span> : null}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <span className="mt-1.5 block text-xs text-(--c-muted-2)">
+                        Din {account.warehouse.name}
+                      </span>
+                      {account.notes ? (
+                        <span className="mt-0.5 block max-w-xs text-xs text-(--c-muted)">
+                          Notă: {account.notes}
+                        </span>
+                      ) : null}
+                    </Cell>
+                    <Cell>
+                      <Flow account={account} daysUntilDue={daysUntilDue} />
+                      {!account.cancelledAt && !account.paidAt && daysUntilDue !== null && daysUntilDue <= 7 ? (
+                        <CopyMessage
+                          className="mt-2"
+                          label="Amintește clientului"
+                          text={reminderText(account, daysUntilDue)}
+                          phone={account.customerPhone}
+                        />
+                      ) : null}
+                    </Cell>
+                    <Cell right>
+                      <span className="tabular-nums font-semibold">
+                        {money.format(Number(account.totalGross))} lei
+                      </span>
+                    </Cell>
+                    <Cell right>
+                      <PaymentAccountRowActions
+                        cancelled={Boolean(account.cancelledAt)}
+                        canSubmitEFactura={canSubmitEFactura}
+                        dueDate={account.dueDate ? formatDateInputValue(new Date(account.dueDate)) : ""}
+                        notes={account.notes ?? ""}
+                        eFacturaMessage={account.eFacturaMessage}
+                        eFacturaResponseCode={account.eFacturaResponseCode}
+                        eFacturaStatus={account.eFacturaStatus}
+                        fulfilled={Boolean(account.fulfilledAt)}
+                        id={account.id}
+                        number={account.number}
+                        paid={Boolean(account.paidAt)}
+                      />
+                    </Cell>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length === 0 ? (
+          <p className="px-4 py-12 text-center text-sm text-(--c-muted)">
+            {data.accounts.length === 0
+              ? "Nu există conturi de plată."
+              : "Niciun cont de plată nu corespunde căutării sau filtrului."}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }
 
-function AccountRow({
-  account,
-  photos,
-  canSubmitEFactura,
-}: {
-  account: Account;
-  photos: Record<string, string | null>;
-  canSubmitEFactura: boolean;
-}) {
-  const phone = telHref(account.customerPhone);
-  const left = account.dueDate ? daysUntil(new Date(account.dueDate)) : null;
+const DAY = 24 * 60 * 60 * 1000;
 
-  return (
-    <article className="grid gap-x-6 gap-y-3 p-3 text-sm sm:px-4 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,20rem)] xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,19rem)_19rem]">
-      <div className="min-w-0">
-        <h3 className="flex items-baseline justify-between gap-3 text-[0.9375rem] font-semibold">
-          <span className="min-w-0 text-pretty">{account.customerName}</span>
-          <span className="whitespace-nowrap tabular-nums xl:hidden">{formatMoney(account.totalGross)} lei</span>
-        </h3>
-        <p className="text-xs text-(--c-muted)">
-          Proforma <span className="font-semibold text-(--c-ink)">#{account.number}</span>,{" "}
-          <span className="whitespace-nowrap">IDNO {account.customerIdno}</span>
-        </p>
-        {account.customerPhone ? (
-          phone ? (
-            <a href={phone} className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium tabular-nums underline-offset-4 hover:underline">
-              <Phone className="size-3 text-(--c-muted)" aria-hidden="true" />
-              {account.customerPhone}
-            </a>
-          ) : (
-            <span className="block text-xs text-(--c-muted)">{account.customerPhone}</span>
-          )
-        ) : null}
-      </div>
-
-      <div className="min-w-0">
-        <ul className="grid gap-2">
-          {account.lines.map((line) => {
-            const car = vehicleName(line.product?.fitment);
-            return (
-              <li key={line.id} className="flex items-center gap-3 leading-snug">
-                <PartThumb src={photos[line.id] ?? null} />
-                <span className="min-w-0">
-                  {line.productCode ? <span className="font-semibold">{line.productCode} </span> : null}
-                  {line.description}
-                  <span className="whitespace-nowrap font-semibold"> × {line.quantity}</span>
-                  {car ? <span className="block text-xs text-(--c-muted)">{car}</span> : null}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {account.notes ? <p className="mt-1.5 text-pretty text-xs text-(--c-muted)">{account.notes}</p> : null}
-      </div>
-
-      <div>
-        <Steps account={account} left={left} />
-        {!account.cancelledAt && !account.paidAt && left !== null && left <= 7 ? (
-          <CopyMessage
-            className="mt-2.5"
-            label="Amintește clientului"
-            text={reminderText(account, left)}
-            phone={account.customerPhone}
-          />
-        ) : null}
-      </div>
-
-      <div className="flex flex-col items-end gap-2 lg:col-span-3 xl:col-span-1">
-        <span className="text-base font-semibold tabular-nums max-xl:hidden">{formatMoney(account.totalGross)} lei</span>
-        <PaymentAccountRowActions
-          cancelled={Boolean(account.cancelledAt)}
-          canSubmitEFactura={canSubmitEFactura}
-          dueDate={account.dueDate ? formatDateInputValue(new Date(account.dueDate)) : ""}
-          notes={account.notes ?? ""}
-          eFacturaMessage={account.eFacturaMessage}
-          eFacturaResponseCode={account.eFacturaResponseCode}
-          eFacturaStatus={account.eFacturaStatus}
-          fulfilled={Boolean(account.fulfilledAt)}
-          id={account.id}
-          number={account.number}
-          paid={Boolean(account.paidAt)}
-        />
-      </div>
-    </article>
-  );
-}
-
-/** Unde a ajuns proforma: emisă, achitată, predată, fiecare cu data ei. */
-function Steps({ account, left }: { account: Account; left: number | null }) {
-  const day = (value: Date) => formatDate(new Date(value));
-  if (account.cancelledAt) {
-    return (
-      <p className="text-(--c-muted)">
-        Emisă {day(account.issueDate)}, anulată {day(account.cancelledAt)}
-      </p>
-    );
-  }
-  const late = !account.paidAt && left !== null && left < 0;
-  const steps: { state: "done" | "next" | "late" | "todo"; label: string; note: string }[] = [
-    { state: "done", label: "Emisă", note: day(account.issueDate) },
-    account.paidAt
-      ? { state: "done", label: "Achitată", note: day(account.paidAt) }
-      : {
-          state: late ? "late" : "next",
-          label: late ? "Neachitată" : "De achitat",
-          note:
-            left === null || !account.dueDate
-              ? "fără termen"
-              : late
-                ? `restantă de ${countOf(-left, "o zi", "zile")}`
-                : left === 0
-                  ? "scade azi"
-                  : left <= 7
-                    ? `în ${countOf(left, "o zi", "zile")}`
-                    : `până la ${day(account.dueDate)}`,
-        },
-    account.fulfilledAt
-      ? { state: "done", label: "Predată", note: account.saleDocument ? `vânzarea #${account.saleDocument.number}` : day(account.fulfilledAt) }
-      : { state: account.paidAt ? "next" : "todo", label: "De predat", note: `din ${account.warehouse.name}` },
-  ];
-
-  return (
-    <ol className="crm-steps text-xs">
-      {steps.map((step) => (
-        <li key={step.label} data-state={step.state}>
-          <span className={`block font-semibold ${step.state === "late" ? "text-(--c-red)" : step.state === "todo" ? "text-(--c-muted)" : ""}`}>
-            {step.label}
-          </span>
-          <span className={step.state === "late" ? "text-(--c-red)" : "text-(--c-muted)"}>{step.note}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function reminderText(account: Account, left: number) {
-  const due = formatDate(new Date(account.dueDate!));
+function reminderText(account: PaymentAccountsData["accounts"][number], daysUntilDue: number) {
+  const due = new Date(account.dueDate!);
+  const late = -daysUntilDue;
   const term =
-    left < 0
-      ? `Termenul de plată (${due}) a fost depășit cu ${countOf(-left, "o zi", "zile")}.`
-      : `Termenul de plată este ${due}.`;
+    late > 0
+      ? `Termenul de plată (${date.format(due)}) a fost depășit cu ${late} ${late === 1 ? "zi" : "zile"}.`
+      : `Termenul de plată este ${date.format(due)}.`;
   return [
     "Bună ziua!",
-    `Vă reamintim de contul de plată nr. ${account.number} din ${formatDate(new Date(account.issueDate))}, în sumă de ${formatMoney(account.totalGross)} lei. ${term}`,
+    `Vă reamintim de contul de plată nr. ${account.number} din ${date.format(new Date(account.issueDate))}, în sumă de ${money.format(Number(account.totalGross))} lei. ${term}`,
     "Dacă ați achitat deja, vă rugăm să ignorați acest mesaj. Mulțumim!",
     "Autometal",
   ].join("\n");
+}
+
+function Flow({
+  account,
+  daysUntilDue,
+}: {
+  account: PaymentAccountsData["accounts"][number];
+  daysUntilDue: number | null;
+}) {
+  if (account.cancelledAt) return <StatusBadge tone="gray">Anulat</StatusBadge>;
+  if (account.fulfilledAt && account.paidAt) {
+    return (
+      <StatusBadge tone="green">
+        <CheckCircle2 aria-hidden="true" />
+        Achitat și predat
+      </StatusBadge>
+    );
+  }
+  if (account.fulfilledAt && !account.paidAt) {
+    return (
+      <StatusBadge tone="amber">
+        <Clock aria-hidden="true" />
+        Predat, neachitat
+      </StatusBadge>
+    );
+  }
+  if (account.paidAt) {
+    return (
+      <StatusBadge tone="blue">
+        <Truck aria-hidden="true" />
+        Achitat, de predat
+      </StatusBadge>
+    );
+  }
+  if (daysUntilDue === null) return <StatusBadge tone="gray">Emis</StatusBadge>;
+  if (daysUntilDue < 0) {
+    const late = -daysUntilDue;
+    return (
+      <StatusBadge tone="red">
+        <AlertTriangle aria-hidden="true" />
+        Restant de {late} {late === 1 ? "zi" : "zile"}
+      </StatusBadge>
+    );
+  }
+  return (
+    <StatusBadge tone={daysUntilDue <= 7 ? "amber" : "gray"}>
+      <CalendarClock aria-hidden="true" />
+      {daysUntilDue === 0
+        ? "Scadent azi"
+        : `Scadent în ${daysUntilDue} ${daysUntilDue === 1 ? "zi" : "zile"}`}
+    </StatusBadge>
+  );
+}
+
+function Initials({ name }: { name: string }) {
+  const letters = name
+    .replace(/["„”«»]/g, "")
+    .split(/\s+/)
+    .filter((part) => part.length > 1)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-(--c-line-2) text-xs font-semibold text-(--c-ink-2)"
+    >
+      {letters || "?"}
+    </span>
+  );
+}
+
+function Head({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
+  return <th className={`px-3 py-2.5 font-semibold ${right ? "text-right" : ""}`}>{children}</th>;
+}
+function Cell({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
+  return <td className={`px-3 py-3 ${right ? "text-right" : ""}`}>{children}</td>;
 }

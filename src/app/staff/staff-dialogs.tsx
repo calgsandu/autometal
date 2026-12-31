@@ -1,10 +1,10 @@
 "use client";
 
 import { Check, Copy, Wand2 } from "lucide-react";
-import { useActionState, useRef, useState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { DrawerPortal } from "@/app/components/drawer-portal";
-import { modalBackdropClassName, modalHeaderClassName, modalPanelClassName, useModalFocus } from "@/app/components/operation-drawer";
+import { modalBackdropClassName, modalHeaderClassName, modalPanelClassName } from "@/app/components/operation-drawer";
 import { rowAction, useActionToast } from "@/app/components/action-toast";
 import {
   createStaffUserAction,
@@ -14,18 +14,22 @@ import {
   setStaffActiveAction,
   type StaffActionState,
 } from "@/app/staff/actions";
-import { ALL_ROLES, ROLE_LABELS } from "@/lib/roles";
+import type { AppRole } from "@/generated/prisma/enums";
 import { CloseIconButton, SaveButton } from "@/app/components/icon-buttons";
-import { smallButtonCls } from "@/app/crm/_components/ui";
 
 const initialState: StaffActionState = { ok: false, message: "" };
+const ROLE_OPTIONS: { value: AppRole; label: string }[] = [
+  { value: "ADMIN", label: "Administrator" },
+  { value: "DIRECTOR", label: "Director" },
+  { value: "ANGAJAT", label: "Angajat" },
+];
 
 export function CreateStaffDialog() {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
-        className="button-primary button-add inline-flex h-9 items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
+        className="button-primary button-add inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 py-2 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
         type="button"
         onClick={() => setOpen(true)}
       >
@@ -63,14 +67,14 @@ function CreateStaffDrawer({ onClose }: { onClose: () => void }) {
             </Field>
             <Field label="Rol">
               <select className={inputClassName} name="role" defaultValue="ANGAJAT">
-                {ALL_ROLES.map((role) => (
-                  <option key={role} value={role}>{ROLE_LABELS[role]}</option>
+                {ROLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
             </Field>
           </div>
           <PasswordField value={password} onChange={setPassword} />
-          <DrawerActions submitLabel="Creează utilizator" />
+          <DrawerActions onClose={onClose} submitLabel="Creează utilizator" />
         </form>
       )}
     </StaffDrawer>
@@ -94,14 +98,14 @@ function ResetPasswordDrawer({ userId, username, onClose }: { userId: string; us
   useActionToast(state);
   const [password, setPassword] = useState("");
   return (
-    <StaffDrawer title={`Parolă nouă pentru ${username}`} onClose={onClose}>
+    <StaffDrawer title={`Parolă nouă — ${username}`} onClose={onClose}>
       {state.ok && state.revealedPassword ? (
         <RevealedPassword password={state.revealedPassword} onClose={onClose} />
       ) : (
         <form action={formAction} className="grid gap-5">
           <input type="hidden" name="userId" value={userId} />
           <PasswordField value={password} onChange={setPassword} />
-          <DrawerActions submitLabel="Resetează parola" />
+          <DrawerActions onClose={onClose} submitLabel="Resetează parola" />
         </form>
       )}
     </StaffDrawer>
@@ -162,7 +166,7 @@ function IssueTwoFactorActivationDrawer({
   useActionToast(state);
 
   return (
-    <StaffDrawer title={`Activare 2FA pentru ${username}`} onClose={onClose}>
+    <StaffDrawer title={`Activare 2FA — ${username}`} onClose={onClose}>
       {state.revealedActivationCode && state.activationExpiresAt ? (
         <div className="grid gap-4">
           <RevealedActivationCode
@@ -178,7 +182,7 @@ function IssueTwoFactorActivationDrawer({
           <div className="rounded-lg border border-(--c-amber-line) bg-(--c-amber-soft) p-4 text-sm leading-6 text-(--c-amber)">
             Un cod nou îl invalidează pe cel emis anterior și orice configurare QR nefinalizată.
           </div>
-          <DrawerActions submitLabel="Emite cod 2FA" />
+          <DrawerActions onClose={onClose} submitLabel="Emite cod 2FA" />
         </form>
       )}
     </StaffDrawer>
@@ -198,7 +202,7 @@ function ResetTwoFactorDrawer({
   useActionToast(state);
 
   return (
-    <StaffDrawer title={`Resetare 2FA pentru ${username}`} onClose={onClose}>
+    <StaffDrawer title={`Resetare 2FA — ${username}`} onClose={onClose}>
       {state.revealedActivationCode && state.activationExpiresAt ? (
         <div className="grid gap-4">
           <RevealedActivationCode
@@ -226,7 +230,7 @@ function ResetTwoFactorDrawer({
               placeholder={username}
             />
           </Field>
-          <DrawerActions submitLabel="Resetează 2FA" />
+          <DrawerActions onClose={onClose} submitLabel="Resetează 2FA" />
         </form>
       )}
     </StaffDrawer>
@@ -251,24 +255,11 @@ export function StaffActiveButton({ userId, active, label }: { userId: string; a
 }
 
 function StaffDrawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const panelRef = useRef<HTMLElement>(null);
-  useModalFocus(panelRef, true);
   return (
     <DrawerPortal>
       <div className={modalBackdropClassName}>
         <button className="absolute inset-0 cursor-default" type="button" aria-label="Închide" onClick={onClose} />
-        <aside
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          className={modalPanelClassName("sm")}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.stopPropagation();
-            onClose();
-          }}
-        >
+        <aside className={modalPanelClassName("sm")}>
           <div className={modalHeaderClassName(true)}>
             <h2 className="text-lg font-semibold text-(--c-ink)">{title}</h2>
             <CloseIconButton onClick={onClose} />
@@ -382,9 +373,10 @@ function RevealedActivationCode({
   );
 }
 
-function DrawerActions({ submitLabel }: { submitLabel: string }) {
+function DrawerActions({ onClose, submitLabel }: { onClose: () => void; submitLabel: string }) {
   return (
     <div className="flex justify-end gap-2 border-t border-(--c-line) pt-5">
+      <CloseIconButton label="Anulează" onClick={onClose} />
       <PendingSubmit label={submitLabel} />
     </div>
   );
@@ -401,7 +393,7 @@ function ActiveSubmit({ active }: { active: boolean }) {
 }
 
 function RowButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return <button className={smallButtonCls} type="button" onClick={onClick}>{children}</button>;
+  return <button className="button-secondary rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-2 text-xs font-semibold text-(--c-ink) hover:bg-(--c-hover)" type="button" onClick={onClick}>{children}</button>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

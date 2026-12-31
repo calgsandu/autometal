@@ -1,5 +1,5 @@
 import { WorkspaceSkeleton } from "../_components/ui";
 
 export default function Loading() {
-  return <WorkspaceSkeleton band filters={5} rows={8} />;
+  return <WorkspaceSkeleton filters={5} rows={8} />;
 }

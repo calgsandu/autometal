@@ -208,8 +208,8 @@ export function InventoryDialog({
       <button
         className={
           prefill
-            ? "button-secondary inline-flex h-9 items-center gap-1.5 border border-(--c-line) bg-(--c-surface) px-3 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
-            : "button-primary inline-flex h-9 items-center gap-1.5 bg-(--c-accent) px-3 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
+            ? "button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-line) bg-(--c-surface) px-3 py-2 text-sm font-semibold text-(--c-ink) hover:bg-(--c-hover)"
+            : "button-primary inline-flex items-center gap-1.5 rounded-md bg-(--c-accent) px-3 py-2 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
         }
         type="button"
         onClick={openDialog}
@@ -337,7 +337,7 @@ const InventoryLineRow = memo(function InventoryLineRow({
       style={hidden ? { display: "none" } : undefined}
     >
       <div>
-        <p className="line-label mb-1 text-[13px] font-medium text-(--c-muted)">Produs</p>
+        <p className="line-label mb-1 text-xs font-semibold leading-5 text-(--c-muted)">Produs</p>
         <ProductSearchCombobox
           showHint={false}
           initialProduct={line.productId ? { id: line.productId, label: line.label } : null}

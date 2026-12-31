@@ -8,14 +8,12 @@
  */
 export function EntrySkeleton() {
   return (
-    <div aria-busy="true" aria-live="polite" className="min-h-[100dvh] bg-(--background)">
+    <div aria-busy="true" aria-live="polite" className="min-h-[100dvh] bg-(--c-hover)">
       <span className="sr-only">Se încarcă</span>
-      {/* Aceeași bandă albastră în care apar imediat meniul și titlul: ecranul nu clipește din alb. */}
-      <div className="crm-band h-56 px-4 pt-20 lg:px-6">
-        <div className="skeleton-pulse h-9 w-48 rounded-[0.25rem] bg-(--c-surface)" />
-      </div>
-      <div className="p-4 lg:px-6">
-        <div className="crm-card skeleton-pulse h-64" />
+      <div className="h-14 border-b border-(--c-line) bg-(--c-surface)" />
+      <div className="mx-auto grid max-w-6xl gap-3 p-4 lg:p-6">
+        <div className="skeleton-pulse h-8 w-48 rounded-md bg-(--c-line-2)" />
+        <div className="skeleton-pulse h-64 rounded-xl bg-(--c-line-2)" />
       </div>
     </div>
   );

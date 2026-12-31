@@ -15,7 +15,6 @@ import {
   parseTranslatedName,
   parseWarehouse,
 } from "@/lib/admin/validate";
-import { countOf } from "@/app/crm/_components/format";
 
 export type AdminActionState = {
   ok: boolean;
@@ -105,7 +104,7 @@ export async function deleteBrandAction(_s: AdminActionState, fd: FormData): Pro
     const deleted = await prisma.$transaction(async (tx) => {
       await lockRow(tx, "Brand", brandId);
       const models = await tx.carModel.count({ where: { brandId } });
-      if (models > 0) throw new Error(`Brandul are ${countOf(models, "un model", "modele")} și nu poate fi șters.`);
+      if (models > 0) throw new Error(`Brandul are ${models} modele și nu poate fi șters.`);
       return tx.brand.delete({ where: { id: brandId } });
     });
     await logAudit(prisma, user, {
@@ -170,7 +169,7 @@ export async function deleteTypeAction(_s: AdminActionState, fd: FormData): Prom
     const typeId = id(fd);
     if (!typeId) throw new Error("Tip lipsă.");
     const products = await prisma.product.count({ where: { typeId } });
-    if (products > 0) throw new Error(`Tipul are ${countOf(products, "un produs", "produse")} și nu poate fi șters.`);
+    if (products > 0) throw new Error(`Tipul are ${products} produse și nu poate fi șters.`);
     const deleted = await prisma.productType.delete({ where: { id: typeId } });
     await logAudit(prisma, user, {
       action: "DELETE",
@@ -317,7 +316,7 @@ export async function deleteFitmentAction(_s: AdminActionState, fd: FormData): P
           OR: [{ fitmentId }, { productFitments: { some: { fitmentId } } }],
         },
       });
-      if (products > 0) throw new Error(`Compatibilitatea are ${countOf(products, "un produs", "produse")} și nu poate fi ștearsă.`);
+      if (products > 0) throw new Error(`Compatibilitatea are ${products} produse și nu poate fi ștearsă.`);
       return tx.vehicleFitment.delete({ where: { id: fitmentId } });
     });
     await logAudit(prisma, user, {

@@ -1,32 +1,31 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, Manrope, Roboto_Mono } from "next/font/google";
+import { Manrope, Outfit, Roboto_Mono } from "next/font/google";
 import { Toaster } from "@/app/components/action-toast";
 import { SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
-// CRM-ul și intrarea în cont: o singură familie, cu lățime variabilă. Titlurile sunt
-// varianta îngustă (`.v-display`); are și chirilice. Vitrina are litera ei, în layout-ul
-// ei, deci asta nu se mai descarcă din start pe telefonul clientului.
-const plexFont = IBM_Plex_Sans({
-  variable: "--font-plex",
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  axes: ["wdth"],
-  preload: false,
-});
-
-// Doar pe paginile din afara lor și de rezervă, deci nu se descarcă din start.
+// Fără `preload`: layoutul ăsta e și deasupra vitrinei, care are fontul ei. Altfel
+// fiecare client ar descărca degeaba și fonturile CRM-ului.
 const appFont = Manrope({
+  preload: false,
   variable: "--font-app",
   subsets: ["latin", "latin-ext", "cyrillic"],
+});
+
+// CRM-ul: Outfit, geometric, cu cifre mari și aerisite (vezi `.crm-main` în
+// globals.css). Vitrina are fontul ei, Onest, în layoutul ei.
+const crmFont = Outfit({
   preload: false,
+  variable: "--font-crm",
+  subsets: ["latin", "latin-ext"],
 });
 
 // Self-hostat: stickerele folosesc mono, iar un mono de sistem are alte lățimi
 // de caracter pe fiecare OS/browser → text tăiat altfel la print.
 const monoFont = Roboto_Mono({
+  preload: false,
   variable: "--font-app-mono",
   subsets: ["latin", "latin-ext", "cyrillic"],
-  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -58,7 +57,7 @@ export default function RootLayout({
     <html
       lang="ro"
       suppressHydrationWarning
-      className={`${plexFont.variable} ${appFont.variable} ${monoFont.variable} h-full antialiased`}
+      className={`${appFont.variable} ${crmFont.variable} ${monoFont.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-(--c-bg) text-(--c-ink)">
         {children}

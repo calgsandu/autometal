@@ -1,6 +1,5 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { Check, X, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -8,16 +7,17 @@ import {
   approvePendingOperationAction,
   rejectPendingOperationAction,
 } from "@/app/aprobari/actions";
+import { rowAction } from "@/app/components/action-toast";
 
 export function ApproveButton({ operationId }: { operationId: string }) {
   return (
-    <form action={rowAction(approvePendingOperationAction)} className="grid max-sm:flex-1">
+    <form action={rowAction(approvePendingOperationAction)} className="grid justify-items-end gap-1.5">
       <input type="hidden" name="operationId" value={operationId} />
       <PendingAwareButton
         icon={Check}
         idleLabel="Aprobă și aplică"
         pendingLabel="Se aplică…"
-        className="button-primary inline-flex h-9 items-center justify-center gap-1.5 bg-(--c-accent) px-3.5 text-sm font-semibold text-white hover:bg-(--c-accent-hover) disabled:cursor-wait disabled:opacity-60 max-sm:w-full"
+        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-green-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-green) hover:bg-(--c-green-soft) disabled:cursor-wait disabled:opacity-60"
       />
     </form>
   );
@@ -31,7 +31,7 @@ export function RejectButton({ operationId }: { operationId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="button-secondary inline-flex h-9 items-center gap-1.5 border border-(--c-line) bg-(--c-surface) px-3.5 text-sm font-semibold text-(--c-red) hover:bg-(--c-red-soft)"
+        className="button-secondary inline-flex items-center gap-1.5 rounded-md border border-(--c-red-line) bg-(--c-surface) px-3 py-1.5 text-xs font-semibold text-(--c-red) hover:bg-(--c-red-soft)"
       >
         <X className="size-3.5" aria-hidden="true" />
         Respinge
@@ -40,7 +40,7 @@ export function RejectButton({ operationId }: { operationId: string }) {
   }
 
   return (
-    <form action={rowAction(rejectPendingOperationAction)} className="grid w-full gap-1.5 text-left sm:w-72">
+    <form action={rowAction(rejectPendingOperationAction)} className="grid w-64 gap-1.5 text-left">
       <input type="hidden" name="operationId" value={operationId} />
       <label className="grid gap-1 text-xs font-semibold text-(--c-muted)">
         Motivul respingerii
@@ -50,14 +50,14 @@ export function RejectButton({ operationId }: { operationId: string }) {
           required
           autoFocus
           placeholder="Ex.: cantitate sau client greșit"
-          className="w-full rounded-md border border-(--c-line) bg-(--c-surface) px-2.5 py-2 text-sm text-(--c-ink) outline-none focus:border-(--c-accent) focus:ring-2 focus:ring-(--c-accent)/20"
+          className="w-full rounded-md border border-(--c-line) bg-(--c-surface) px-2 py-1.5 text-xs text-(--c-ink) outline-none focus:border-(--c-accent) focus:ring-2 focus:ring-(--c-accent)/20"
         />
       </label>
       <div className="flex justify-end gap-1.5">
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="h-9 rounded-[0.375rem] px-3 text-sm font-semibold text-(--c-muted) hover:bg-(--c-hover)"
+          className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-(--c-muted) hover:bg-(--c-hover)"
         >
           Renunță
         </button>
@@ -65,7 +65,7 @@ export function RejectButton({ operationId }: { operationId: string }) {
           icon={X}
           idleLabel="Confirmă respingerea"
           pendingLabel="Se respinge…"
-          className="button-primary inline-flex h-9 items-center gap-1.5 bg-(--c-red) px-3 text-sm font-semibold text-(--c-surface) disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-md bg-(--c-red) px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-(--c-red) disabled:cursor-wait disabled:opacity-60"
         />
       </div>
     </form>

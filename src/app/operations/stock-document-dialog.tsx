@@ -38,7 +38,6 @@ import { formatDateInputValue } from "@/lib/operations/date-input";
 import { PRICE_CATEGORIES, applyDiscount } from "@/lib/operations/sale-pricing";
 import { DEFAULT_QUANTITY, quantityAfterSelect } from "@/lib/operations/default-quantity";
 import type { RestockTransferPrefill } from "@/lib/operations/restock";
-import { countOf } from "@/app/crm/_components/format";
 
 export type WarehouseOption = {
   id: string;
@@ -316,7 +315,7 @@ export function StockDocumentDialog({ warehouses, suppliers, openFromUrl }: Stoc
                       className="motion-line-item line-phone-row grid gap-2 border-t border-(--c-line-2) py-2.5 md:py-1 md:grid-cols-[minmax(0,1fr)_5rem_7.5rem_8rem_2.25rem] md:items-start"
                     >
                       <div>
-                        <p className="line-label mb-1 text-[13px] font-medium text-(--c-muted)">Produs</p>
+                        <p className="line-label mb-1 text-xs font-semibold leading-5 text-(--c-muted)">Produs</p>
                         <ProductSearchCombobox
                           showHint={false}
                           initialProduct={initialProductOf(line)}
@@ -566,7 +565,7 @@ export function StockTransferDialog({
 
               {prefill && missingFromSource > 0 ? (
                 <p className="rounded-md bg-(--c-amber-soft) px-3 py-2 text-sm text-(--c-amber)">
-                  {missingFromSource === 1 ? "O piesă de adus nu e" : `${countOf(missingFromSource, "", "piese")} de adus nu sunt`} în depozitul
+                  {missingFromSource === 1 ? "O piesă de adus nu e" : `${missingFromSource} piese de adus nu sunt`} în depozitul
                   ales. Alege alt depozit sus pentru ele.
                 </p>
               ) : null}
@@ -588,7 +587,7 @@ export function StockTransferDialog({
                       className="motion-line-item line-phone-row grid gap-2 border-t border-(--c-line-2) py-2.5 md:py-1 md:grid-cols-[minmax(0,1fr)_7rem_2.25rem] md:items-start"
                     >
                       <div>
-                        <p className="line-label mb-1 text-[13px] font-medium text-(--c-muted)">Produs</p>
+                        <p className="line-label mb-1 text-xs font-semibold leading-5 text-(--c-muted)">Produs</p>
                         <ProductSearchCombobox
                           showHint={false}
                           initialProduct={initialProductOf(line)}
@@ -1122,7 +1121,7 @@ export function StockSaleDialog({
                     return (
                     <div key={line.id} className="motion-line-item line-phone-row grid gap-2 border-t border-(--c-line-2) py-2.5 md:py-1 md:grid-cols-[minmax(0,1fr)_5rem_7.5rem_8rem_2.25rem] md:items-start">
                       <div>
-                        <p className="line-label mb-1 text-[13px] font-medium text-(--c-muted)">Produs</p>
+                        <p className="line-label mb-1 text-xs font-semibold leading-5 text-(--c-muted)">Produs</p>
                         <input name="externalName" type="hidden" value="" />
                         <input name="externalCode" type="hidden" value="" />
                         <input name="externalSupplierId" type="hidden" value="" />
@@ -1264,10 +1263,10 @@ function LineControls({
   onRemove: () => void;
 }) {
   return (
-    <div className="line-offset mt-[calc(19.5px+0.25rem)] flex items-start">
+    <div className="line-offset mt-6 flex items-start">
       <button
         aria-label={`Șterge poziția ${index + 1}`}
-        className={dangerButtonClassName.replace("line-offset mt-[calc(19.5px+0.25rem)] ", "")}
+        className={dangerButtonClassName.replace("line-offset mt-6 ", "")}
         disabled={total === 1}
         type="button"
         onClick={onRemove}

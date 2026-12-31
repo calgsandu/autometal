@@ -1,7 +1,7 @@
 "use client";
 
-import { rowAction } from "@/app/components/action-toast";
 import { deletePartnerAction } from "@/app/partners/actions";
+import { rowAction } from "@/app/components/action-toast";
 import { DeleteIconSubmit } from "@/app/components/delete-icon-submit";
 
 export function PartnerDeleteButton({
