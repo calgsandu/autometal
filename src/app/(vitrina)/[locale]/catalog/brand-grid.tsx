@@ -26,16 +26,13 @@ export async function BrandGrid({
     if (cut) cars.set(model.brandSlug, cut);
   }
   const items: Listed[] = brands ?? showroom.brands.map(({ slug, name }) => ({ slug, name, href: catalogHref(locale, `/${slug}`) }));
-  return (
-    <BrandStage
-      title={title}
-      brands={items.map(({ slug, name, href }) => ({
-        slug,
-        name,
-        href,
-        logo: brandLogo(slug),
-        car: cars.get(slug) ?? brandCut(slug),
-      }))}
-    />
-  );
+  const stage = items.map(({ slug, name, href }) => ({
+    slug,
+    name,
+    href,
+    logo: brandLogo(slug),
+    car: cars.get(slug) ?? brandCut(slug),
+  }));
+  // Cele fără emblemă stau împreună la sfârșit, ca emblemele să rămână un singur șir.
+  return <BrandStage title={title} brands={[...stage.filter((brand) => brand.logo), ...stage.filter((brand) => !brand.logo)]} />;
 }

@@ -7,7 +7,7 @@ import { slugify } from "@/lib/vitrina/slug";
  * Citește discul, deci merge doar în componente de server.
  */
 export function brandLogoSrc(name: string) {
-  return brandLogo(slugify(name))?.replace("/branduri/", "/branduri/mici/") ?? null;
+  return brandLogo(slugify(name))?.replace("/vitrina/sigle/", "/branduri/mici/").replace(".webp", ".png") ?? null;
 }
 
 export function BrandLogo({ name, className = "size-6" }: { name: string; className?: string }) {
@@ -31,4 +31,14 @@ export function brandLabel(name: string) {
   return name
     .toLocaleLowerCase("ro")
     .replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, letter: string) => sep + letter.toLocaleUpperCase("ro"));
+}
+
+/** Logo + numele mărcii, pe un rând. */
+export function BrandName({ name, className = "" }: { name: string; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2.5 ${className}`}>
+      <BrandLogo name={name} />
+      {brandLabel(name)}
+    </span>
+  );
 }

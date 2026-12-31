@@ -14,6 +14,12 @@ export type BrandItem = {
   car: CarCut | null;
 };
 
+/** Câte coloane lasă ultimul rând cel mai plin; la egalitate, prima din listă. */
+function columns(count: number, options: number[]) {
+  const empty = (option: number) => (option - (count % option)) % option;
+  return options.reduce((best, option) => (empty(option) < empty(best) ? option : best));
+}
+
 /**
  * Mărcile, doar cu emblema lor; numele se scrie unde emblema lipsește. Pe ecranul lat,
  * lângă ele e un perete vopsit pe care intră mașina mărcii de sub mouse.
@@ -27,8 +33,11 @@ export function BrandStage({ brands, title }: { brands: BrandItem[]; title?: str
   const next = wanted === shown ? null : brands[wanted].car;
   const sizes = "42vw";
 
-  /** Câte mărci din față iau două locuri, ca ultimul rând să fie plin. */
-  const wide = (columns: number) => (columns - (brands.length % columns)) % columns;
+  const grid = {
+    "--tel": columns(brands.length, [4, 3]),
+    "--tab": columns(brands.length, [6, 7, 8, 5]),
+    "--lat": columns(brands.length, title ? [6, 5, 4] : [8, 7, 6]),
+  } as CSSProperties;
 
   return (
     <div className={title ? "grid lg:grid-cols-[5fr_7fr] lg:gap-x-10" : ""}>
@@ -63,29 +72,31 @@ export function BrandStage({ brands, title }: { brands: BrandItem[]; title?: str
         </div>
       ) : null}
 
-      <ul className={`grid grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-6 ${title ? "lg:pr-(--side)" : "lg:grid-cols-8"}`}>
+      <ul
+        style={grid}
+        className={`grid auto-rows-fr grid-cols-[repeat(var(--tel),minmax(0,1fr))] sm:grid-cols-[repeat(var(--tab),minmax(0,1fr))] lg:grid-cols-[repeat(var(--lat),minmax(0,1fr))] ${title ? "lg:pr-(--side)" : ""}`}
+      >
         {brands.map((entry, index) => {
           const show = () => (entry.car ? setWanted(index) : undefined);
-          const big = index < wide(title ? 6 : 8);
           return (
-            <li
-              key={entry.slug}
-              className={`${index < wide(4) ? "max-sm:col-span-2" : ""} ${index < wide(6) ? "sm:max-lg:col-span-2" : ""} ${big ? "lg:col-span-2" : ""}`}
-            >
+            <li key={entry.slug}>
               <Link
                 href={entry.href}
                 onPointerEnter={(event) => event.pointerType === "mouse" && show()}
                 onFocus={show}
-                className="v-press group flex h-full flex-col items-center justify-center gap-1 rounded-(--corner) px-2 py-3 text-center text-sm font-medium leading-tight text-(--c-ink-2) md:py-5 md:text-base md:leading-tight"
+                className="v-press group flex h-full items-center justify-center rounded-(--corner) px-1 py-2 text-center text-sm font-medium leading-none text-(--c-ink-2) md:text-base md:leading-none"
               >
-                <span className={`v-schelet v-schelet-sigla relative block w-full ${entry.logo ? "h-10 md:h-14" : "h-7 md:h-9"} ${big ? "lg:h-20" : ""}`}>
-                  {entry.logo ? (
-                    <Photo src={entry.logo} alt="" fill sizes="(min-width: 1024px) 200px, 112px" className="v-lift object-contain" />
-                  ) : entry.car ? (
-                    <Photo src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
-                  ) : null}
+                {/* Aceeași căsuță pentru toate; unde nu e emblemă, numele încape tot în ea. */}
+                <span className="flex aspect-[3/2] w-full max-w-28 flex-col">
+                  <span className="v-schelet v-schelet-sigla relative block w-full flex-1">
+                    {entry.logo ? (
+                      <Photo src={entry.logo} alt="" fill sizes="112px" className="v-lift object-contain" />
+                    ) : entry.car ? (
+                      <Photo src={entry.car.src} alt="" fill sizes="112px" className="v-lift object-contain object-bottom" />
+                    ) : null}
+                  </span>
+                  <span className={entry.logo ? "sr-only" : "pt-1.5 transition-colors group-hover:text-(--c-accent)"}>{entry.name}</span>
                 </span>
-                <span className={entry.logo ? "sr-only" : "transition-colors group-hover:text-(--c-accent)"}>{entry.name}</span>
               </Link>
             </li>
           );

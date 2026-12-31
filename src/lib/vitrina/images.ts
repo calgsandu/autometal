@@ -73,9 +73,9 @@ export function latestPhotos(keys: string[]): Record<string, string> {
 
 // ponytail: cache brand-logo filenames per process like product files
 let logoCache: Set<string> | null = null;
-const LOGO_DIR = path.join(process.cwd(), "public", "branduri");
+const LOGO_DIR = path.join(process.cwd(), "public", "vitrina", "sigle");
 
-/** Logo real al mărcii (public/branduri/<slug>.png), null dacă lipsește. */
+/** Logo real al mărcii (public/vitrina/sigle, făcut de scripts/sigle-egale.py), null dacă lipsește. */
 export function brandLogo(brandSlug: string): string | null {
   if (!logoCache) {
     try {
@@ -84,7 +84,7 @@ export function brandLogo(brandSlug: string): string | null {
       logoCache = new Set();
     }
   }
-  return logoCache.has(`${brandSlug}.png`) ? `/branduri/${brandSlug}.png` : null;
+  return logoCache.has(`${brandSlug}.webp`) ? `/vitrina/sigle/${brandSlug}.webp` : null;
 }
 
 // ponytail: cache model-image filenames per process
