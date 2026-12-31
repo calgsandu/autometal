@@ -58,7 +58,7 @@ export default async function TodayPage() {
       <CrmHeader section="azi" role={appUser.role}>
         <Link
           href="/crm/vanzari?nou=1"
-          className="button-primary inline-flex h-9 items-center gap-1.5 px-3.5 text-sm font-semibold text-white"
+          className="button-primary inline-flex h-9 items-center gap-1.5 rounded-md bg-(--c-accent) px-3.5 text-sm font-semibold text-white hover:bg-(--c-accent-hover)"
         >
           <Plus className="size-4" aria-hidden="true" /> Vânzare nouă
         </Link>
