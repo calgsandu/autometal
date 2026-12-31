@@ -139,7 +139,6 @@ export function partNodes({
   name,
   description,
   category,
-  code,
   image,
   priceLei,
 }: {
@@ -148,7 +147,6 @@ export function partNodes({
   name: string;
   description: string;
   category: string;
-  code: string | null;
   image: string | null;
   priceLei: number | null;
 }): Node[] {
@@ -172,7 +170,6 @@ export function partNodes({
       description,
       category,
       url,
-      ...(code ? { sku: code } : {}),
       ...(picture ? { image: picture } : {}),
       offers: {
         "@type": "Offer",

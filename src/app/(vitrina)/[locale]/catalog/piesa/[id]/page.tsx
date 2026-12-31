@@ -14,7 +14,6 @@ import { JsonLd } from "../../json-ld";
 import { PhoneIcon } from "../../phone-icon";
 import { PartSheet } from "../../part-card";
 import { Trail } from "../../trail";
-import { CopyCode } from "./copy-code";
 import { PartPhoto } from "./part-photo";
 
 export const revalidate = 3600;
@@ -43,7 +42,6 @@ function describe(product: ProductDetails, locale: CatalogLocale) {
     description: product.description,
     car: carName(product.brand, product.model),
     years: product.years,
-    code: product.code,
     price: product.priceLei != null ? catalogCopy(locale).common.price(product.priceLei) : null,
   };
 }
@@ -75,7 +73,6 @@ export default async function ProductPage({ params }: Props) {
           name: partName(words),
           description: partMeta(locale, words).description,
           category: product.type,
-          code: product.code,
           image,
           priceLei: product.priceLei,
         })}
@@ -113,15 +110,7 @@ export default async function ProductPage({ params }: Props) {
             <h1 className={`v-display leading-[1.06] ${image ? "text-[clamp(1.9rem,3.3vw,3.1rem)]" : "v-h2 max-w-[22ch]"}`}>
               {product.description}
             </h1>
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-lg text-(--c-muted) md:mt-6">
-              {product.code ? (
-                <>
-                  {copy.product.code}
-                  <CopyCode code={product.code} copy={copy.product.copyCode} copied={copy.product.copied} />
-                </>
-              ) : null}
-              {product.isLocal ? <span>{copy.common.local}</span> : null}
-            </div>
+            {product.isLocal ? <p className="mt-4 text-lg text-(--c-muted) md:mt-6">{copy.common.local}</p> : null}
 
             {/* Aceeași piesă există pentru ambele părți: clientul o alege pe a lui. */}
             {otherSide ? (
@@ -148,9 +137,7 @@ export default async function ProductPage({ params }: Props) {
                   <p className="mt-2 text-(--c-muted)">{copy.product.pairPrice(copy.common.price(product.pairPriceLei))}</p>
                 ) : null}
               </div>
-            ) : (
-              <p className="mt-5 md:mt-7 md:text-lg">{copy.product.askPrice}</p>
-            )}
+            ) : null}
 
             <dl className="mt-4 grid gap-3 md:mt-6">
               {product.notes ? (

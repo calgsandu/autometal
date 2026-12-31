@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildMatcher, matchesCode, narrowToCar, searchEntry, SIDE_WORDS, typeRank, type SearchEntry } from "@/lib/vitrina/search";
+import { buildMatcher, narrowToCar, searchEntry, SIDE_WORDS, typeRank, type SearchEntry } from "@/lib/vitrina/search";
 
 const entry = searchEntry(
   ["Prag / lung / întreg / L", "Порог / длинный / L", "Prag", "Порог", "MERCEDES-BENZ", "VITO W638"],
@@ -42,11 +42,6 @@ assert.ok(rank("крылья гольф", "Aripă", "Крыло") > 0);
 assert.ok(rank("praguri", "Prag") > rank("praguri", "Prag + arcă"));
 assert.ok(rank("prag arca", "Prag + arcă") > rank("prag arca", "Prag"));
 assert.equal(rank("golf", "Aripă", "Крыло"), 0);
-
-// Codul se arată în rezultate doar când a fost căutat; un an sau un cuvânt nu e cod.
-for (const query of ["P14623 1", "p146231", "4623", "prag vito P14623"]) assert.equal(matchesCode(query, "P14623 1"), true, query);
-for (const query of ["prag vito", "2006", "golf 4", ""]) assert.equal(matchesCode(query, "P2006 4"), false, query);
-assert.equal(matchesCode("506584", null), false);
 
 // Numărul mașinii, cum îl scrie clientul; în catalog e „Golf IV”, „T-4”, „RAV-4”, „Vito W639”.
 const cars = (...names: string[]) => names.map((name) => ({ entry: searchEntry(["Prag 4/5 uși", name], [null], [], [name]) }));

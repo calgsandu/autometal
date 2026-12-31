@@ -74,28 +74,28 @@ assert.equal(partSize("Panou reparație gură alimentare combustibil 20 x 25cm")
 assert.equal(partSize("Etanșant ușă portbagaj / 5X400 /"), null);
 assert.equal(partSize("Panou lateral 2R 4 X 4 / bază medie /"), null);
 
-// Pe liste, codul și anii apar doar unde două piese ar arăta la fel.
+// Pe liste, anii apar doar unde două piese ar arăta la fel.
 const row = (id: string, code: string | null, description: string, meta: string | null, years: string | null, isLocal = false) => ({
   id, code, description, meta, years, isLocal,
 });
 const listed = (...parts: ReturnType<typeof row>[]) =>
   listEntries(parts, "ro", ({ meta, years }) => `${meta} ${years}`).map(
-    ({ name, meta, exact, cells }) => `${name} | ${meta} | ${exact ? "cu cod" : "fără"} | ${cells.map(({ side, part }) => `${side ?? "-"}${part.id}`).join(" ")}`,
+    ({ name, meta, exact, cells }) => `${name} | ${meta} | ${exact ? "seamănă" : "fără"} | ${cells.map(({ side, part }) => `${side ?? "-"}${part.id}`).join(" ")}`,
   );
 assert.deepEqual(
   listed(row("a", "1", "Prag stânga", "Vito", "1995"), row("b", "2", "Prag dreapta", "Vito", "1995"), row("c", "3", "Arcă stânga sau dreapta", "Vito", "1995")),
   ["Prag | Vito | fără | La Rb", "Arcă | Vito | fără | -c"],
 );
-// Aceeași mașină, alți ani: se scriu anii. Aceiași ani, alt furnizor: se scrie codul.
+// Aceeași mașină, alți ani: se scriu anii. Aceiași ani, alt cod: rămân două, fără cod scris.
 assert.deepEqual(listed(row("a", "1", "Aripă", "Transit", "2000-2006"), row("b", "2", "Aripă", "Transit", "2006-2014")), [
   "Aripă | Transit, 2000-2006 | fără | -a",
   "Aripă | Transit, 2006-2014 | fără | -b",
 ]);
-assert.deepEqual(listed(row("a", "1", "Aripă", null, null), row("b", "2", "Aripă", null, null)), ["Aripă | null | cu cod | -a", "Aripă | null | cu cod | -b"]);
+assert.deepEqual(listed(row("a", "1", "Aripă", null, null), row("b", "2", "Aripă", null, null)), ["Aripă | null | fără | -a", "Aripă | null | fără | -b"]);
 // Trecută de două ori, fără cod: o singură dată. Una locală și una cumpărată rămân două.
 assert.deepEqual(listed(row("a", null, "Arcă", null, null, true), row("b", null, "Arcă", null, null, true)), ["Arcă | null | fără | -a"]);
-assert.equal(listed(row("a", null, "Arcă", null, null, true), row("b", "7", "Arcă", null, null)).length, 2);
-// Din patru carduri arătate, codul e pentru cele care seamănă între ele, nu cu unul ascuns.
-assert.equal(listEntries([row("a", "1", "Arcă", null, null), row("b", "2", "Arcă", null, null)], "ro", () => null, 1)[0].exact, false);
+assert.deepEqual(listed(row("a", null, "Arcă", null, null, true), row("b", "7", "Arcă", null, null)), ["Arcă | null | seamănă | -a", "Arcă | null | seamănă | -b"]);
+// Din patru carduri arătate se compară doar ele între ele, nu cu unul ascuns.
+assert.equal(listEntries([row("a", null, "Arcă", null, null, true), row("b", "2", "Arcă", null, null)], "ro", () => null, 1)[0].exact, false);
 
 console.log("part title tests passed");

@@ -218,7 +218,7 @@ export function termsDoc(locale: CatalogLocale): InfoDoc {
           {
             title: "Подойдёт ли деталь",
             body: [
-              "Мы указываем машину, годы, сторону и код детали по данным производителей и нашему опыту. У одной модели бывают разные кузова, поэтому перед покупкой сверьте код или старую деталь либо позвоните нам.",
+              "Мы указываем машину, годы и сторону детали по данным производителей и нашему опыту. У одной модели бывают разные кузова, поэтому перед покупкой сравните фото со старой деталью либо позвоните нам.",
               "Фото показывают тип детали. Оттенок, покрытие и мелкие элементы могут отличаться.",
             ],
           },
@@ -268,7 +268,7 @@ export function termsDoc(locale: CatalogLocale): InfoDoc {
           {
             title: "Dacă piesa se potrivește",
             body: [
-              "Trecem mașina, anii, partea și codul piesei după datele producătorilor și experiența noastră. Același model poate avea mai multe caroserii, așa că, înainte să cumperi, compară codul sau piesa veche ori sună-ne.",
+              "Trecem mașina, anii și partea piesei după datele producătorilor și experiența noastră. Același model poate avea mai multe caroserii, așa că, înainte să cumperi, compară poza cu piesa veche ori sună-ne.",
               "Pozele arată tipul piesei. Nuanța, stratul de protecție și detaliile mici pot fi diferite.",
             ],
           },
@@ -331,7 +331,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
             ? null
             : {
                 question: "Как узнать цену?",
-                answer: `Цен на сайте нет. Позвоните ${phone} и назовите код детали или марку, модель и год машины.`,
+                answer: `Цен на сайте нет. Позвоните ${phone} и назовите марку, модель и год машины.`,
               },
           {
             question: "Деталь из каталога есть в наличии?",
@@ -340,7 +340,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
           {
             question: "Как понять, что деталь подойдёт к моей машине?",
             answer:
-              "На странице детали указаны машина, годы выпуска, сторона и код, а также другие машины, к которым она подходит. Сравните код со старой деталью. Если сомневаетесь, позвоните и назовите марку, модель, год и число дверей.",
+              "На странице детали указаны машина, годы выпуска и сторона, а также другие машины, к которым она подходит. Сравните фото со старой деталью. Если сомневаетесь, позвоните и назовите марку, модель, год и число дверей.",
           },
           {
             question: "Левая сторона — это с какой стороны?",
@@ -370,7 +370,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
             ? null
             : {
                 question: "Cum aflu prețul?",
-                answer: `Pe site nu sunt prețuri. Sună la ${phone} și spune-ne codul piesei sau marca, modelul și anul mașinii.`,
+                answer: `Pe site nu sunt prețuri. Sună la ${phone} și spune-ne marca, modelul și anul mașinii.`,
               },
           {
             question: "Piesa din catalog e pe stoc?",
@@ -379,7 +379,7 @@ export function faqItems(locale: CatalogLocale, facts: FaqFacts) {
           {
             question: "De unde știu că piesa se potrivește la mașina mea?",
             answer:
-              "Pe pagina piesei scriu mașina, anii de fabricație, partea și codul, plus celelalte mașini la care se potrivește. Compară codul cu cel de pe piesa veche. Dacă nu ești sigur, sună-ne și spune-ne marca, modelul, anul și câte uși are mașina.",
+              "Pe pagina piesei scriu mașina, anii de fabricație și partea, plus celelalte mașini la care se potrivește. Compară poza cu piesa veche. Dacă nu ești sigur, sună-ne și spune-ne marca, modelul, anul și câte uși are mașina.",
           },
           {
             question: "Partea stângă din ce poziție se socotește?",

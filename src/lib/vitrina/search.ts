@@ -145,14 +145,6 @@ export function narrowToCar<Row extends { entry: SearchEntry }>(query: string, r
   return rows;
 }
 
-/** Codul piesei a fost căutat, singur („506584”) sau între alte cuvinte („prag 506584”). */
-export function matchesCode(query: string, code: string | null): boolean {
-  const wanted = [query, ...query.split(/[\s,;/]+/)]
-    .map(compact)
-    .filter((text) => text.length >= 4 && /\d/.test(text) && !/^(19|20)\d\d$/.test(text));
-  return code != null && wanted.some((text) => compact(code).includes(text));
-}
-
 function compact(value: string) {
   return fold(value).replace(/[^\p{L}\p{N}]/gu, "");
 }

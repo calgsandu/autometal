@@ -128,7 +128,6 @@ type CatalogDictionary = {
     clear: string;
   };
   product: {
-    code: string;
     availability: string;
     compatibility: string;
     category: string;
@@ -146,9 +145,6 @@ type CatalogDictionary = {
     right: string;
     zoomIn: string;
     zoomOut: string;
-    copyCode: string;
-    copied: string;
-    askPrice: string;
   };
   notFound: {
     title: string;
@@ -284,7 +280,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     home: { bodyTitle: "Toată caroseria, bucată cu bucată", brandsTitle: "Alege marca mașinii" },
     search: {
       title: "Caută piesa potrivită.",
-      placeholder: "ex. prag Golf 4 sau 506584",
+      placeholder: "ex. prag Golf 4",
       button: "Caută",
       results: (count) => `${count} rezultate`,
       emptyQuery: "Introdu cel puțin două caractere pentru a începe căutarea.",
@@ -293,11 +289,10 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allBrands: "Toate mărcile",
       more: (count) => `Arată încă ${count}`,
       noResultsFor: (query) =>
-        `Nimic găsit pentru „${query}”. Încearcă un cod, o categorie sau numele modelului.`,
+        `Nimic găsit pentru „${query}”. Încearcă o categorie sau numele modelului.`,
       clear: "Șterge",
     },
     product: {
-      code: "Cod",
       availability: "Disponibilitate",
       compatibility: "Se potrivește la",
       category: "Categorie",
@@ -315,9 +310,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       right: "Dreapta",
       zoomIn: "Mărește poza",
       zoomOut: "Micșorează poza",
-      copyCode: "Copiază codul",
-      copied: "Copiat",
-      askPrice: "Prețul și stocul ți le spunem la telefon.",
     },
     notFound: {
       title: "Piesa nu mai e aici",
@@ -334,9 +326,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     metadata: {
       title: "Piese de caroserie auto în Chișinău — Autometal",
       description:
-        "Praguri, panouri, arce și aripi noi pentru Mercedes-Benz, Volkswagen, Ford, Opel și alte mărci. Caută piesa după mașină sau cod. Magazin în Chișinău, telefon 068 677 885.",
+        "Praguri, panouri, arce și aripi noi pentru Mercedes-Benz, Volkswagen, Ford, Opel și alte mărci. Caută piesa după mașină. Magazin în Chișinău, telefon 068 677 885.",
       searchTitle: "Caută piese auto — Autometal",
-      searchDescription: "Caută piese de caroserie după cod, denumire, marcă sau model.",
+      searchDescription: "Caută piese de caroserie după denumire, marcă sau model.",
     },
   },
   ru: {
@@ -451,7 +443,7 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     home: { bodyTitle: "Весь кузов, деталь за деталью", brandsTitle: "Выберите марку автомобиля" },
     search: {
       title: "Найдите подходящую деталь.",
-      placeholder: "напр. порог Golf 4 или 506584",
+      placeholder: "напр. порог Golf 4",
       button: "Найти",
       results: (count) => `${count} ${russianPlural(count, "результат", "результата", "результатов")}`,
       emptyQuery: "Введите не менее двух символов, чтобы начать поиск.",
@@ -460,11 +452,10 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       allBrands: "Все марки",
       more: (count) => `Показать ещё ${count}`,
       noResultsFor: (query) =>
-        `По запросу «${query}» ничего не найдено. Попробуйте код, категорию или модель.`,
+        `По запросу «${query}» ничего не найдено. Попробуйте категорию или модель.`,
       clear: "Очистить",
     },
     product: {
-      code: "Код",
       availability: "Наличие",
       compatibility: "Подходит на",
       category: "Категория",
@@ -482,9 +473,6 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
       right: "Правая",
       zoomIn: "Увеличить фото",
       zoomOut: "Уменьшить фото",
-      copyCode: "Скопировать код",
-      copied: "Скопировано",
-      askPrice: "Цену и наличие подскажем по телефону.",
     },
     notFound: {
       title: "Этой детали здесь больше нет",
@@ -501,9 +489,9 @@ const dictionaries: Record<CatalogLocale, CatalogDictionary> = {
     metadata: {
       title: "Кузовные детали в Кишинёве — Autometal",
       description:
-        "Новые пороги, панели, арки и крылья для Mercedes-Benz, Volkswagen, Ford, Opel и других марок. Поиск по автомобилю или коду. Магазин в Кишинёве, телефон 068 677 885.",
+        "Новые пороги, панели, арки и крылья для Mercedes-Benz, Volkswagen, Ford, Opel и других марок. Поиск по автомобилю. Магазин в Кишинёве, телефон 068 677 885.",
       searchTitle: "Поиск автозапчастей — Autometal",
-      searchDescription: "Поиск кузовных деталей по коду, названию, марке или модели.",
+      searchDescription: "Поиск кузовных деталей по названию, марке или модели.",
     },
   },
 };

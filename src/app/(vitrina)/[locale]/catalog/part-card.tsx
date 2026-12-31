@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { catalogCopy, catalogHref, type CatalogLocale } from "@/lib/vitrina/i18n";
 import { listEntries, type ListEntry } from "@/lib/vitrina/part-title";
-import { matchesCode } from "@/lib/vitrina/search";
 import { Photo } from "./photo";
 import { SheetFrame } from "./sheet-frame";
 
@@ -18,7 +17,7 @@ export type CardPart = {
 /**
  * O piesă din listă (model, categorie, căutare, „alte piese”): poza și denumirea; tot cardul duce
  * la ea. Stânga și dreapta sunt un singur card, iar partea se alege pe pagina piesei: aici se scrie
- * doar când avem numai una. Codul apare doar când fără el două piese ar arăta la fel (`exact`).
+ * doar când avem numai una. Codul nu se arată nicăieri pe site: rămâne în CRM.
  */
 export function PartCell({
   locale,
@@ -38,7 +37,7 @@ export function PartCell({
       {words ? (
         <span className="block first-letter:uppercase">{side === "L" ? copy.product.left : side === "R" ? copy.product.right : words}</span>
       ) : null}
-      {exact && (part.code || part.isLocal) ? <span className="wrap-anywhere">{part.code ?? copy.common.local}</span> : null}
+      {exact && part.isLocal ? <span>{copy.common.local}</span> : null}
       {part.priceLei != null ? <span className="font-bold tabular-nums">{copy.common.price(part.priceLei)}</span> : null}
     </span>
   );
@@ -84,21 +83,15 @@ export function PartCell({
 export function PartSheet({
   locale,
   parts,
-  query = "",
   limit,
 }: {
   locale: CatalogLocale;
   /** `fitmentId`: mașina și anii ei; fără el, perechile se fac după `meta`. */
   parts: (CardPart & { meta?: string | null; years?: string | null; fitmentId?: string })[];
-  /** Ce s-a căutat: piesa găsită după cod își arată codul. */
-  query?: string;
   /** Câte carduri se văd cel mult; o pereche e un singur card. */
   limit?: number;
 }) {
-  const entries = listEntries(parts, locale, ({ fitmentId, meta }) => fitmentId ?? meta ?? null, limit).map((entry) => ({
-    ...entry,
-    exact: entry.exact || entry.cells.some(({ part }) => matchesCode(query, part.code)),
-  }));
+  const entries = listEntries(parts, locale, ({ fitmentId, meta }) => fitmentId ?? meta ?? null, limit);
   const pictured = ({ cells }: (typeof entries)[number]) => cells.some(({ part }) => part.image);
   const cell = (entry: (typeof entries)[number]) => <PartCell key={entry.cells[0].part.id} locale={locale} entry={entry} />;
   return <SheetFrame shown={entries.filter(pictured).map(cell)} plain={entries.filter((entry) => !pictured(entry)).map(cell)} />;

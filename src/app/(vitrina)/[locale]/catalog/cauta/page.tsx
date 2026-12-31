@@ -125,7 +125,6 @@ export default async function SearchPage({ params, searchParams }: Props) {
           <section className="v-side pb-14 pt-6 md:pb-32 md:pt-12">
             <PartSheet
               locale={locale}
-              query={query}
               parts={onlyCar ? parts.map((part) => ({ ...part, meta: null })) : parts}
             />
             {total > hits.length ? (

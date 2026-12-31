@@ -135,7 +135,7 @@ type ListPart = SidedPart & {
   years?: string | null;
 };
 
-/** O intrare cum se scrie în listă. `exact`: are nevoie și de cod, ca să se deosebească de alta. */
+/** O intrare cum se scrie în listă. `exact`: alta arată la fel, deci se scrie și ce le deosebește. */
 export type ListEntry<Part> = PartEntry<Part> & { meta: string | null; exact: boolean };
 
 /** Valorile diferite ale lui `value`, pe grupuri cu aceeași `key`. */
@@ -146,7 +146,7 @@ function distinct<T>(items: T[], key: (item: T) => string, value: (item: T) => s
 }
 
 /**
- * Perechile unei liste, cu cât mai puțin text pe ele: anii și codul apar doar unde două piese
+ * Perechile unei liste, cu cât mai puțin text pe ele: anii apar doar unde două piese
  * ar arăta la fel, iar „stânga sau dreapta” nu se scrie, fiindcă nu e nimic de ales. Ce arată
  * la fel și cu ele e aceeași piesă, trecută de două ori: rămâne una.
  */
@@ -160,12 +160,13 @@ export function listEntries<Part extends ListPart>(
   type Entry = PartEntry<Part>;
   const short = ({ name, cells }: Entry) => `${name}|${cells[0].part.meta}`;
   const long = (entry: Entry) => `${short(entry)}|${entry.cells[0].part.years}`;
-  const marks = ({ cells }: Entry) => cells.map(({ words, part }) => `${words}|${part.code}|${part.isLocal}`).join();
+  const marks = ({ cells }: Entry) => cells.map(({ words, part }) => `${words}|${part.isLocal}`).join();
+  const codes = ({ cells }: Entry) => cells.map(({ part }) => part.code).join();
 
   const seen = new Set<string>();
   const entries = joinSides(parts, locale, same)
     .filter((entry) => {
-      const look = `${long(entry)}|${marks(entry)}`;
+      const look = `${long(entry)}|${marks(entry)}|${codes(entry)}`;
       return !seen.has(look) && seen.add(look);
     })
     .slice(0, limit);

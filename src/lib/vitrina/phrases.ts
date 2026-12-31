@@ -122,17 +122,13 @@ type PartWords = {
   /** null = piesă universală. */
   car: string | null;
   years: string | null;
-  code: string | null;
   price: string | null;
 };
 
 export function partMeta(locale: CatalogLocale, part: PartWords) {
-  const { product } = catalogCopy(locale);
   const facts = [
     [partName(part), metaYears(part.years)].filter(Boolean).join(", "),
-    part.code ? `${product.code} ${part.code}` : null,
     part.price,
-    part.price ? null : product.askPrice,
   ].filter(Boolean);
   return {
     title: `${partName(part)} — Autometal`,

@@ -82,9 +82,9 @@ assert.equal(
   carTypeMeta("ro", { type: "Praguri", car: golf.car, years: "1997-2003", count: 2 }).title,
   "Praguri Volkswagen Golf 4, 1997 – 2003 — Autometal",
 );
-const part = { description: "Prag stânga", car: golf.car, years: null, code: "506584", price: null };
+const part = { description: "Prag stânga", car: golf.car, years: null, price: null };
 assert.equal(partMeta("ro", part).title, "Prag stânga, Volkswagen Golf 4 — Autometal");
-assert.match(partMeta("ro", part).description, /Cod 506584\. Prețul și stocul ți le spunem la telefon\. Magazin/);
+assert.match(partMeta("ro", part).description, /^Prag stânga, Volkswagen Golf 4\. Magazin/);
 const page = pageMetadata({ locale: "ru", suffix: "/ford", title: "T", description: "D" });
 assert.equal(page.alternates?.canonical, "/ru/catalog/ford");
 assert.deepEqual(page.alternates?.languages, {
@@ -99,7 +99,7 @@ assert.deepEqual(pageMetadata({ locale: "ro", title: "T", description: "D", inde
 });
 
 // Date structurate: `Product` doar cu preț, iar denumirile nu pot închide scriptul.
-const node = { locale: "ro", suffix: "/piesa/1", name: "Prag", description: "D", category: "Prag", code: null, image: null } as const;
+const node = { locale: "ro", suffix: "/piesa/1", name: "Prag", description: "D", category: "Prag", image: null } as const;
 assert.deepEqual(partNodes({ ...node, priceLei: null }).map((entry) => entry["@type"]), ["ItemPage"]);
 assert.deepEqual(partNodes({ ...node, priceLei: 700 }).map((entry) => entry["@type"]), ["ItemPage", "Product"]);
 assert.ok(!jsonLd([{ name: "</script><script>" }]).includes("<"));
