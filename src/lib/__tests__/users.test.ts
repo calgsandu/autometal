@@ -4,10 +4,10 @@ import { getAdminEmails, resolveInitialRole } from "@/lib/auth/bootstrap";
 import { isActiveAppUser } from "@/lib/users";
 
 // resolveInitialRole: configured admin emails become ADMIN on first sign-in.
-const admins = ["calugareanusandu@gmail.com"];
-assert.equal(resolveInitialRole("calugareanusandu@gmail.com", admins), "ADMIN");
+const admins = ["patron@example.com"];
+assert.equal(resolveInitialRole("patron@example.com", admins), "ADMIN");
 // Case-insensitive + trimmed match.
-assert.equal(resolveInitialRole("  Calugareanusandu@Gmail.com ", admins), "ADMIN");
+assert.equal(resolveInitialRole("  Patron@Example.com ", admins), "ADMIN");
 // Everyone else starts as ANGAJAT.
 assert.equal(resolveInitialRole("altcineva@gmail.com", admins), "ANGAJAT");
 assert.equal(resolveInitialRole(null, admins), "ANGAJAT");

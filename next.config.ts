@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import { companyBank } from "./src/lib/company-bank";
+
+// Fără contul bancar, conturile de plată nu s-ar mai face: publicarea se oprește aici,
+// iar pe site rămâne versiunea dinainte.
+if (process.env.CONTEXT === "production") companyBank();
 
 /**
  * `'unsafe-inline'` la scripturi rămâne: paginile vitrinei sunt statice, iar un nonce

@@ -256,7 +256,7 @@ export function PartnerFormDialog({
                     name="idno"
                     defaultValue={partner?.idno ?? ""}
                     inputMode="numeric"
-                    placeholder="ex. 1006600052073"
+                    placeholder="ex. 1000000000001"
                     onChange={(event) => setIdno(event.currentTarget.value)}
                   />
                   {idnoProblem ? <span className="text-xs font-medium text-(--c-amber)">{idnoProblem}</span> : null}

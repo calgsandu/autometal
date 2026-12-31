@@ -6,11 +6,11 @@ const xml = buildEFacturaXml({
   reference: "payment-account:account-1",
   supplier: {
     idno: "1017600020085",
-    bankAccount: "MD59AG000000022513141479",
+    bankAccount: "MD00XX000000000000000001",
   },
   buyer: {
-    idno: "1006600052073",
-    bankAccount: "MD17MO2224ASV48168667100",
+    idno: "1000000000001",
+    bankAccount: "MD00XX000000000000000002",
   },
   lines: [
     {
@@ -30,8 +30,8 @@ const xml = buildEFacturaXml({
 assert.match(xml, /^<\?xml version="1\.0" encoding="utf-8"\?>/);
 assert.match(xml, /<Documents><Document><SupplierInfo>/);
 assert.match(xml, /<DeliveryDate>2026-07-14T12:00:00\.000Z<\/DeliveryDate>/);
-assert.match(xml, /<Supplier IDNO="1017600020085"><BankAccount Account="MD59AG000000022513141479"\/><\/Supplier>/);
-assert.match(xml, /<Buyer IDNO="1006600052073"><BankAccount Account="MD17MO2224ASV48168667100"\/><\/Buyer>/);
+assert.match(xml, /<Supplier IDNO="1017600020085"><BankAccount Account="MD00XX000000000000000001"\/><\/Supplier>/);
+assert.match(xml, /<Buyer IDNO="1000000000001"><BankAccount Account="MD00XX000000000000000002"\/><\/Buyer>/);
 assert.match(xml, /Code="A&amp;B&quot;1"/);
 assert.match(xml, /Name="Prag stânga &lt;VW&gt; &amp; Caddy"/);
 assert.match(xml, /UnitPriceWithoutTVA="1041\.67"/);
